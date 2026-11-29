@@ -187,6 +187,7 @@ export interface HexcoreMonolithCoreProps {
 
 export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
   isDeepDive,
+  isHovered = false,
 }) => {
   const masterGroupRef = useRef<THREE.Group>(null)
   const coreLightRef = useRef<THREE.PointLight>(null)
@@ -196,6 +197,9 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
   const basaltMat = useMemo(() => createBasaltStoneMaterial(), [])
   const emissiveMat = useMemo(() => createEmissiveFractureMaterial(), [])
   const materials = useMemo(() => [basaltMat, emissiveMat], [basaltMat, emissiveMat])
+
+  // Smooth hover light lerp ref — avoids touching spring physics, only affects lighting and spin
+  const hoverLightRef = useRef(0)
 
   const materialsRef = useRef({
     basalt: basaltMat,
@@ -279,6 +283,10 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
     const shudderAmp = isLocked ? (isIgnited ? 0.024 : 0.015) : 0.0
     uniforms.uShudder.value = shudderAmp
 
+    // Hover light progress: smooth lerp on the isHovered prop — only affects lighting and spin,
+    // never the spring physics, so it costs one lerp and two multiplies per frame
+    hoverLightRef.current = THREE.MathUtils.lerp(hoverLightRef.current, isHovered ? 1.0 : 0.0, delta * 3.0)
+
     // 4. Update each shard transform
     let sampleIdx = 0
 
@@ -339,8 +347,8 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
 
     // 5. Master Core Orientation & Float
     if (masterGroupRef.current) {
-      // Slow ambient spin
-      const rotSpeed = isLockdown ? 0.02 : (isIgnited ? 0.45 : 0.18)
+      // Slow ambient spin — accelerates slightly on hover via hoverLightRef
+      const rotSpeed = isLockdown ? 0.02 : (isIgnited ? 0.45 : 0.18 + hoverLightRef.current * 0.12)
       masterGroupRef.current.rotation.y += delta * rotSpeed
 
       // Zero-G Antigravity Float Drift
@@ -371,8 +379,8 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
 
       coreLightRef.current.color.lerp(_scratchLightCol, delta * 6.0)
 
-      // Light intensifies when tension locked to cast vivid electric illumination through the cleavage seams
-      const baseIntensity = isActive ? 5.8 : 4.0
+      // Light intensifies when tension locked; also brightens on hover via hoverLightRef
+      const baseIntensity = isActive ? 5.8 : 4.0 + hoverLightRef.current * 1.4
       const targetIntensity = isLockdown ? 0.4 : (isIgnited ? 7.0 : baseIntensity)
       coreLightRef.current.intensity = THREE.MathUtils.lerp(
         coreLightRef.current.intensity,

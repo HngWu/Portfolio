@@ -141,9 +141,10 @@ export function SeraphicWings() {
     // Genesis Assembly Unfurl interpolation: [0.65, 0.95]
     const pUnfurl = THREE.MathUtils.clamp((assemblyProgress - 0.65) / 0.3, 0, 1)
 
-    // Flare factor: idle (0), hover (0.85), overdrive (1.45), click kinetic pulse (+1.2)
-    const flare =
-      (isOverdrive ? 1.45 : isHovered ? 0.85 : 0.0 + kineticPulse * 1.35) * pUnfurl
+    // Flare factor: idle (0), hover (0.85), overdrive (1.45)
+    // kineticPulse is additive on top — fires on click regardless of hover/overdrive state
+    const baseFlareMagnitude = isOverdrive ? 1.45 : isHovered ? 0.85 : 0.0
+    const flare = (baseFlareMagnitude + kineticPulse * 1.35) * pUnfurl
 
     // Fluidic aerodynamic inertia: wingtips flex against levitation vertical velocity
     const fluidInertiaZ = Math.cos(t * 1.5) * 0.045 * pUnfurl

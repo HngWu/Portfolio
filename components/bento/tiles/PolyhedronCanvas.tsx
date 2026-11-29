@@ -43,7 +43,8 @@ export const sharedSpellState = {
   modeProgress: 0.0, // 0 for quick pitch (gold), 1 for deep dive (default indigo)
   scrollProgress: 0.0,
   assemblyProgress: 1.0,
-  isVisible: true
+  isVisible: true,
+  hoverProgress: 0.0, // smooth 0→1 lerp written each frame, consumed by LightningArcs and RunicDustStreams
 }
 
 if (typeof window !== 'undefined') {
@@ -622,7 +623,7 @@ function createEdgeGlowMaterial() {
         
         // Cybernetic data flow: calibrated smooth conduit pulse
         float modeSpeed = mix(1.0, 1.25, uModeProgress);
-        float speed = (uIgnite > 0.5) ? 3.0 : (uLockdown > 0.5 ? 0.30 : ((1.1 + uHover * 0.35) * modeSpeed));
+        float speed = (uIgnite > 0.5) ? 3.0 : (uLockdown > 0.5 ? 0.30 : ((1.1 + uHover * 0.65) * modeSpeed));
 
         // Primary continuous traveling energy wave with mode-tuned crest sharpness
         float wave1 = sin(coord * 3.2 - uTime * speed) * 0.5 + 0.5;
@@ -642,8 +643,8 @@ function createEdgeGlowMaterial() {
         vec3 col = mix(uColor1, uColor2, colorFlow) * (1.0 + shimmer);
 
         // Calibrated baseline glow and surge intensity to bloom smoothly without blowout
-        float baseGlow = (uLockdown > 0.5) ? 0.18 : (0.32 + uHover * 0.12);
-        float flowBoost = (uLockdown > 0.5) ? 0.30 : (0.85 + uHover * 0.28);
+        float baseGlow = (uLockdown > 0.5) ? 0.18 : (0.32 + uHover * 0.22);
+        float flowBoost = (uLockdown > 0.5) ? 0.30 : (0.85 + uHover * 0.42);
         if (uIgnite > 0.5) {
           baseGlow = 0.95;
           flowBoost = 1.20;
@@ -725,7 +726,7 @@ const SuspendedRunesShader = {
       vec3 viewDir = normalize(vViewPosition);
       float fresnel = pow(max(dot(normal, viewDir), 0.0), 2.5);
       
-      vec3 glowColor = uRuneColor * (0.95 + uHoverActive * 0.3) * uPulseScale;
+      vec3 glowColor = uRuneColor * (0.95 + uHoverActive * 0.55) * uPulseScale;
       vec3 finalColor = glowColor * runeMask * fresnel;
       float alpha = clamp(runeMask * fresnel * 0.90, 0.0, 1.0);
       
@@ -1507,6 +1508,8 @@ function PolyhedronScene({
       delta * 5.0
     )
     const hoverProgress = currentHoverProgress.current
+    // Mirror into sharedSpellState so LightningArcs and RunicDustStreams can read it
+    sharedSpellState.hoverProgress = hoverProgress
 
     const refs = [ring1Ref, ring2Ref]
     const spinRefs = [ring1Spin, ring2Spin]
