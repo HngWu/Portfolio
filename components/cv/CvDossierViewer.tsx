@@ -116,10 +116,10 @@ export function CvDossierViewer({
   const renderActiveViewport = () => {
     switch (activeDoc.format) {
       case "docx":
-        return <DocxViewport doc={activeDoc} />
+        return <DocxViewport key={activeDoc.id} doc={activeDoc} />
       case "pdf":
       default:
-        return <CvPdfViewport doc={activeDoc} />
+        return <CvPdfViewport key={activeDoc.id} doc={activeDoc} />
     }
   }
 
@@ -141,6 +141,64 @@ export function CvDossierViewer({
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+        {/* Dual-Mode Context Strip (Quick-Pitch Executive Highlights vs Deep-Dive Credential Telemetry) */}
+        <div className="mb-4 rounded-xl bg-white/[0.025] border border-white/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          {mode === "deep" ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-white/75">
+                <span className="px-2 py-0.5 rounded bg-mode-accent/15 border border-mode-accent/30 text-mode-accent-bright uppercase tracking-wider text-[10px]">
+                  Deep-Dive Inspector
+                </span>
+                <span className="text-white/90 font-medium">{activeDoc.filename}</span>
+                <span className="text-white/30">·</span>
+                <span className="text-white/60 uppercase">{activeDoc.format}</span>
+                <span className="text-white/30">·</span>
+                <span className="text-white/60">{activeDoc.sizeLabel}</span>
+                {activeDoc.date && (
+                  <>
+                    <span className="text-white/30">·</span>
+                    <span className="text-white/60">{activeDoc.date}</span>
+                  </>
+                )}
+              </div>
+              <span className="text-[11px] font-mono text-white/45">
+                {documents.length} Indexed Artifacts
+              </span>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 text-xs text-white/75">
+                <span className="px-2 py-0.5 rounded bg-mode-accent/15 border border-mode-accent/30 text-mode-accent-bright font-mono uppercase tracking-wider text-[10px]">
+                  Quick-Pitch
+                </span>
+                <span className="truncate">
+                  {activeDoc.title} — {activeDoc.subtitle}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] font-mono">
+                {documents.some((d) => d.id === "resume") && selectedDocId !== "resume" && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectDoc("resume")}
+                    className="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-mode-accent/15 border border-white/10 hover:border-mode-accent/30 text-white/75 hover:text-mode-accent-bright transition-colors cursor-pointer"
+                  >
+                    Jump to Resume
+                  </button>
+                )}
+                {documents.some((d) => d.id === "nyp-results") && selectedDocId !== "nyp-results" && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectDoc("nyp-results")}
+                    className="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-mode-accent/15 border border-white/10 hover:border-mode-accent/30 text-white/75 hover:text-mode-accent-bright transition-colors cursor-pointer"
+                  >
+                    GPA 3.91 Transcript
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
           {/* Left Column: File Explorer (Desktop: always visible, Mobile: when explorer tab active) */}
           <div
@@ -155,6 +213,7 @@ export function CvDossierViewer({
               onSelectDoc={handleSelectDoc}
               contact={portfolio.contact}
               hero={portfolio.hero}
+              candidateName={portfolio.candidateName}
             />
           </div>
 

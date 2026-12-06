@@ -16,11 +16,16 @@ export default function LoginPage() {
     setIsPending(true)
     setError(null)
 
-    const formData = new FormData(e.currentTarget)
-    const result = await login(formData)
+    try {
+      const formData = new FormData(e.currentTarget)
+      const result = await login(formData)
 
-    if (result?.error) {
-      setError(result.error)
+      if (result?.error) {
+        setError(result.error)
+      }
+    } catch (err) {
+      setError((err as Error).message || "Sign-in request failed. Please try again.")
+    } finally {
       setIsPending(false)
     }
   }
@@ -98,7 +103,10 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div className="text-red-400 text-xs font-mono bg-red-500/10 border border-red-500/20 p-3 rounded-xl animate-in fade-in duration-200">
+              <div
+                role="alert"
+                className="text-red-400 text-xs font-mono bg-red-500/10 border border-red-500/20 p-3 rounded-xl animate-in fade-in duration-200"
+              >
                 {error}
               </div>
             )}

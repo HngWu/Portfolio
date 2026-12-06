@@ -16,6 +16,7 @@ export function EasterEggTile({ isDragging, sortableProps }: { isDragging?: bool
       id="easter-egg"
       size="3x2"
       glowColor="pink"
+      canDeepDive={false}
       className="relative overflow-hidden bg-black/60 group animate-in fade-in zoom-in duration-700 border-none"
       isDragging={isDragging}
       sortableProps={sortableProps}

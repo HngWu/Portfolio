@@ -49,9 +49,10 @@ export function DeityLightningCanvas({ className = "" }: DeityLightningCanvasPro
     const ctx = canvas.getContext("2d")
     if (!ctx) return
 
-    let animationFrameId: number
+    let animationFrameId: number | null = null
     let lastTime = performance.now()
     let isVisible = true
+    let cachedSize = { width: 0, height: 0 }
 
     // Spark particles pool
     const sparkCount = 45
@@ -63,6 +64,7 @@ export function DeityLightningCanvas({ className = "" }: DeityLightningCanvasPro
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect()
+      cachedSize = { width: rect.width, height: rect.height }
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       canvas.width = Math.floor(rect.width * dpr)
       canvas.height = Math.floor(rect.height * dpr)
@@ -76,25 +78,19 @@ export function DeityLightningCanvas({ className = "" }: DeityLightningCanvasPro
     const resizeObserver = new ResizeObserver(() => resize())
     resizeObserver.observe(canvas)
 
-    // Visibility observer to pause RAF when offscreen
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      isVisible = entry.isIntersecting
-    })
-    intersectionObserver.observe(canvas)
-
     let lightningJitterTimer = 0
     let cachedLightningBranches: Point[][] = []
 
     const render = (now: number) => {
+      animationFrameId = null
+      if (!isVisible || document.hidden || reducedMotionRef.current) return
       animationFrameId = requestAnimationFrame(render)
-      if (!isVisible) return
 
       const delta = Math.min((now - lastTime) / 1000, 0.1)
       lastTime = now
 
-      const rect = canvas.getBoundingClientRect()
-      const width = rect.width
-      const height = rect.height
+      const { width, height } = cachedSize
+      if (!width || !height) return
 
       ctx.clearRect(0, 0, width, height)
 
@@ -195,12 +191,31 @@ export function DeityLightningCanvas({ className = "" }: DeityLightningCanvasPro
       }
     }
 
-    animationFrameId = requestAnimationFrame(render)
+    const startLoop = () => {
+      if (animationFrameId === null && isVisible && !document.hidden && !reducedMotionRef.current) {
+        lastTime = performance.now()
+        animationFrameId = requestAnimationFrame(render)
+      }
+    }
+
+    const intersectionObserver = new IntersectionObserver(([entry]) => {
+      isVisible = entry.isIntersecting
+      if (isVisible) startLoop()
+    })
+    intersectionObserver.observe(canvas)
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden && isVisible) startLoop()
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+
+    startLoop()
 
     return () => {
-      cancelAnimationFrame(animationFrameId)
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId)
       resizeObserver.disconnect()
       intersectionObserver.disconnect()
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
     }
   }, [])
 

@@ -79,6 +79,7 @@ export function TerminalHeader({
             onClick={onMinimize}
             className="h-7 px-3 text-white/60 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
             title="Minimize"
+            aria-label="Minimize terminal"
           >
             <Minus className="size-3" />
           </button>
@@ -87,6 +88,7 @@ export function TerminalHeader({
             onClick={isMaximized ? onMinimize : onExpand}
             className="h-7 px-3 text-white/60 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
             title={isMaximized ? "Restore" : "Maximize"}
+            aria-label={isMaximized ? "Restore terminal window" : "Maximize terminal window"}
           >
             <Square className="size-2.5" />
           </button>
@@ -95,6 +97,7 @@ export function TerminalHeader({
             onClick={onCloseClick}
             className="h-7 px-3 text-white/60 hover:text-white hover:bg-red-600 flex items-center justify-center transition-colors cursor-pointer"
             title="Close"
+            aria-label="Close terminal"
           >
             <X className="size-3" />
           </button>

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { motion, AnimatePresence, type PanInfo } from "framer-motion";
 import type { EducationLocation, SheetSnapState } from "@/types/education-map";
 import { TYPE_CONFIGS } from "./EducationPinSvg";
+import { useViewModeStore } from "@/store/useViewModeStore";
 import { cn } from "@/lib/utils";
 import {
   ChevronLeft,
@@ -108,6 +109,8 @@ export function GoogleMapsPlacePanel({
   // Track navigation direction for slide transitions between milestones
   const prevIndexRef = React.useRef(currentIndex);
   const [direction, setDirection] = React.useState(0);
+  const mode = useViewModeStore((s) => s.mode);
+  const isDeepDive = mode === "deep";
 
   React.useEffect(() => {
     if (currentIndex !== prevIndexRef.current) {
@@ -164,7 +167,10 @@ export function GoogleMapsPlacePanel({
     return `${format(start)} – ${format(end || "Present")}`;
   };
 
-  const dateText = formatDateRange(location.startDate, location.endDate);
+  const displayName = isDeepDive && location.deepDiveInstitution ? location.deepDiveInstitution : location.name;
+  const displayProgram = isDeepDive && location.deepDiveDegree ? location.deepDiveDegree : location.program;
+  const displayGpa = isDeepDive && location.deepDiveGpa ? location.deepDiveGpa : location.gpa;
+  const dateText = isDeepDive && location.deepDiveDate ? location.deepDiveDate : formatDateRange(location.startDate, location.endDate);
 
   // Gesture drag handler for mobile sheet
   const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
@@ -220,19 +226,23 @@ export function GoogleMapsPlacePanel({
           )}
         >
           {/* Drag Handle Bar */}
-          <div
-            className="w-full flex items-center justify-center pt-2.5 pb-1 cursor-grab active:cursor-grabbing"
+          <button
+            type="button"
+            className="w-full flex items-center justify-center pt-2.5 pb-1 cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-lume-primary/60 rounded-t-3xl"
             onClick={() => onSnapChange?.("half")}
             title="Swipe up for place details"
+            aria-label="Expand place details handle"
           >
             <div className="w-12 h-1.5 rounded-full bg-white/40" />
-          </div>
+          </button>
 
           <div className="flex items-center justify-between px-4 py-2 min-w-0">
             {/* Left Info Column */}
-            <div
-              className="flex items-center gap-3 min-w-0 flex-1 pr-2 cursor-pointer"
+            <button
+              type="button"
+              className="flex items-center gap-3 min-w-0 flex-1 pr-2 cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-lume-primary/60 rounded-xl"
               onClick={() => onSnapChange?.("half")}
+              aria-label={`Expand details for ${displayName}`}
             >
               <span
                 className="size-9 rounded-full flex items-center justify-center text-xs font-mono font-bold shrink-0 transition-colors duration-300"
@@ -255,14 +265,14 @@ export function GoogleMapsPlacePanel({
                   className="flex flex-col min-w-0"
                 >
                   <span className="text-sm font-semibold text-white truncate">
-                    {location.name}
+                    {displayName}
                   </span>
                   <span className="text-xs text-white/50 truncate">
-                    {location.program}
+                    {displayProgram}
                   </span>
                 </motion.div>
               </AnimatePresence>
-            </div>
+            </button>
 
             {/* Quick Actions Cluster */}
             <div className="flex items-center gap-1.5 shrink-0 border-l border-white/10 pl-2.5">
@@ -434,10 +444,10 @@ export function GoogleMapsPlacePanel({
                 className="space-y-0.5"
               >
                 <h2 className="text-base sm:text-xl font-display font-medium text-white leading-tight drop-shadow-md line-clamp-1">
-                  {location.name}
+                  {displayName}
                 </h2>
                 <p className="text-xs text-white/85 font-medium leading-tight drop-shadow-sm line-clamp-1">
-                  {location.program}
+                  {displayProgram}
                 </p>
               </motion.div>
             </AnimatePresence>
@@ -462,10 +472,10 @@ export function GoogleMapsPlacePanel({
             >
               {/* Quick Metrics Bar */}
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                {location.gpa && location.gpa !== "-" && (
+                {displayGpa && displayGpa !== "-" && (
                   <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-lume-primary/10 border border-lume-primary/30 text-lume-primary text-xs font-mono font-semibold">
                     <GraduationCap className="size-3.5" />
-                    <span>GPA / Score: {location.gpa}</span>
+                    <span>GPA / Score: {displayGpa}</span>
                   </div>
                 )}
 
@@ -497,6 +507,14 @@ export function GoogleMapsPlacePanel({
                   <p className="text-xs sm:text-sm leading-relaxed text-amber-200 font-medium">
                     {location.honours}
                   </p>
+                </div>
+              )}
+
+              {/* Deep-Dive Academic Coordinates & Telemetry */}
+              {isDeepDive && (
+                <div className="p-2.5 rounded-xl bg-mode-accent/10 border border-mode-accent/25 text-[11px] font-mono text-white/75 flex flex-wrap items-center justify-between gap-2">
+                  <span>GEO: {location.lat.toFixed(4)}, {location.lng.toFixed(4)}</span>
+                  <span className="text-mode-accent-bright uppercase">{levelMeta.shortLabel} Track</span>
                 </div>
               )}
 
@@ -736,10 +754,10 @@ export function GoogleMapsPlacePanel({
                 className="space-y-1"
               >
                 <h2 className="text-lg sm:text-2xl md:text-3xl font-display font-medium text-white leading-tight drop-shadow-md">
-                  {location.name}
+                  {displayName}
                 </h2>
                 <p className="text-xs sm:text-sm md:text-base text-white/85 font-medium leading-tight drop-shadow-sm">
-                  {location.program}
+                  {displayProgram}
                 </p>
               </motion.div>
             </AnimatePresence>
@@ -764,10 +782,10 @@ export function GoogleMapsPlacePanel({
             >
               {/* Quick Metrics Bar */}
               <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                {location.gpa && location.gpa !== "-" && (
+                {displayGpa && displayGpa !== "-" && (
                   <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-lume-primary/10 border border-lume-primary/30 text-lume-primary text-xs sm:text-sm font-mono font-semibold shadow-[0_0_15px_rgba(74,255,180,0.1)]">
                     <GraduationCap className="size-4" />
-                    <span>GPA / Score: {location.gpa}</span>
+                    <span>GPA / Score: {displayGpa}</span>
                   </div>
                 )}
 
@@ -799,6 +817,14 @@ export function GoogleMapsPlacePanel({
                   <p className="text-xs sm:text-sm md:text-base leading-relaxed text-amber-200 font-medium">
                     {location.honours}
                   </p>
+                </div>
+              )}
+
+              {/* Deep-Dive Coordinate & Curriculum Metadata */}
+              {isDeepDive && (
+                <div className="p-3.5 rounded-2xl bg-mode-accent/10 border border-mode-accent/25 text-xs font-mono text-white/80 flex flex-wrap items-center justify-between gap-2">
+                  <span>GEO TELEMETRY: {location.lat.toFixed(4)}°N, {location.lng.toFixed(4)}°E</span>
+                  <span className="text-mode-accent-bright uppercase">{levelMeta.shortLabel} Stage · {location.type}</span>
                 </div>
               )}
 

@@ -53,10 +53,10 @@ export const CATEGORY_MAP: Record<string, string> = {
   "MSSQL": "Databases",
   "MySQL": "Databases",
   "Redis": "Databases",
-  "OpenShift": "Databases",
-  "Jenkins": "Databases",
   "Supabase": "Databases",
-  "Gemini AI": "Databases",
+  "OpenShift": "Cloud & DevOps",
+  "Jenkins": "Cloud & DevOps",
+  "Gemini AI": "AI & APIs",
 }
 
 export function detectOS(): OSType {

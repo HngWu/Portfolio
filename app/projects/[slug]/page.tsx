@@ -16,8 +16,14 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
+  const normalizedSlug = slug.toLowerCase().replace(/[^a-z0-9]+/g, "")
   const initialProjects = getInitialProjectItems()
-  const project = initialProjects.find((p) => p.slug === slug || p.id === slug)
+  const project = initialProjects.find(
+    (p) =>
+      p.slug === slug ||
+      p.id === slug ||
+      p.slug.toLowerCase().replace(/[^a-z0-9]+/g, "") === normalizedSlug
+  )
 
   if (!project) {
     return {
@@ -40,16 +46,22 @@ export default async function ProjectDetailPage({
   const initialProjects = getInitialProjectItems()
   const projects = await enrichProjectsWithLiveGitHub(initialProjects)
 
-  // Verify the project exists for this slug or ID
-  const projectExists = projects.some((p) => p.slug === slug || p.id === slug)
-  if (!projectExists && projects.length > 0) {
+  // Verify the project exists for this slug, ID, or normalized alias
+  const normalizedSlug = slug.toLowerCase().replace(/[^a-z0-9]+/g, "")
+  const matchedProject = projects.find(
+    (p) =>
+      p.slug === slug ||
+      p.id === slug ||
+      p.slug.toLowerCase().replace(/[^a-z0-9]+/g, "") === normalizedSlug
+  )
+  if (!matchedProject && projects.length > 0) {
     notFound()
   }
 
   return (
     <ProjectDetailClient
       initialProjects={projects}
-      initialSlug={slug}
+      initialSlug={matchedProject?.slug || slug}
     />
   )
 }

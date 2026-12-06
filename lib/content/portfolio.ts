@@ -1,8 +1,11 @@
 import { cache } from "react"
+import { resolveProjectSlug, resolveCandidateName } from "@/lib/content/utils"
 import { parseTileContent, parseTileDeepDive } from "@/lib/tiles/schemas"
 import type { Database } from "@/types/supabase"
 import type { SearchResult } from "@/lib/search"
 import { getTiles, getDetailedItems, getTilesDb, getDetailedItemsDb } from "@/lib/db"
+
+export { resolveProjectSlug, resolveCandidateName }
 
 type Tile = Database["public"]["Tables"]["tiles"]["Row"]
 
@@ -82,6 +85,7 @@ export interface ParsedContact {
 }
 
 export interface PortfolioContent {
+  candidateName?: string
   hero?: {
     mark: string
     role: string
@@ -170,6 +174,16 @@ export function parseTilesToPortfolioContent(tiles: Tile[]): PortfolioContent {
   }
 
   for (const tile of tiles) {
+    if (tile.type === "config") {
+      const cfg = (tile.content || {}) as Record<string, unknown>
+      const identity = (cfg.identity || {}) as Record<string, unknown>
+      const rawMark = typeof identity.mark === "string" ? identity.mark.trim() : ""
+      if (rawMark) {
+        content.candidateName = rawMark
+      }
+      continue
+    }
+
     if (tile.is_hidden) continue
 
     switch (tile.type) {
@@ -186,7 +200,7 @@ export function parseTilesToPortfolioContent(tiles: Tile[]): PortfolioContent {
           const dd = parseTileDeepDive("project", tile.deep_dive)
           content.projects.push({
             id: tile.id,
-            slug: parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, ""),
+            slug: resolveProjectSlug(parsed.data.name),
             name: parsed.data.name,
             description: parsed.data.description,
             techStack: parsed.data.techStack,
@@ -325,6 +339,23 @@ export const getPortfolioContent = cache(async function getPortfolioContent(): P
 
   const content = parseTilesToPortfolioContent(tilesData || [])
 
+  // Include active awards even if hidden from the homepage bento grid
+  if (content.awards.length === 0 && tilesData) {
+    for (const tile of tilesData) {
+      if (tile.is_active === false || tile.type !== "award") continue
+      const parsed = parseTileContent("award", tile.content)
+      if (parsed.ok) {
+        content.awards.push({
+          id: tile.id,
+          name: parsed.data.name,
+          issuer: parsed.data.issuer,
+          date: parsed.data.date,
+          desc: parsed.data.desc,
+        })
+      }
+    }
+  }
+
   // Populate projects, experience, and education from detailed_items if available
   if (detailedData && detailedData.length > 0) {
     content.projects = []
@@ -338,7 +369,7 @@ export const getPortfolioContent = cache(async function getPortfolioContent(): P
           const deepDiveVal = (item.deep_dive || {}) as any
           content.projects.push({
             id: item.id,
-            slug: item.title.toLowerCase().replace(/[^a-z0-9]+/g, ""),
+            slug: resolveProjectSlug(item.title),
             name: item.title,
             description: item.subtitle || "",
             techStack: contentVal.techStack || contentVal.tech_stack || [],
@@ -347,6 +378,19 @@ export const getPortfolioContent = cache(async function getPortfolioContent(): P
             featured: contentVal.featured || false,
             notes: deepDiveVal.notes || "",
           })
+          break
+        }
+        case "award": {
+          const contentVal = (item.content || {}) as any
+          if (!content.awards.some((a) => a.id === item.id)) {
+            content.awards.push({
+              id: item.id,
+              name: item.title,
+              issuer: item.subtitle || contentVal.issuer || "",
+              date: item.date_range || contentVal.date || "",
+              desc: contentVal.desc || "",
+            })
+          }
           break
         }
         case "experience": {
@@ -401,17 +445,21 @@ export const getPortfolioContent = cache(async function getPortfolioContent(): P
   // Sort education chronologically by startDate
   content.education.sort((a, b) => (a.startDate || "").localeCompare(b.startDate || ""))
 
+  content.candidateName = resolveCandidateName(content.hero, content.candidateName)
+
   return content
 })
 
 export function getSearchableContent(content: PortfolioContent): SearchResult[] {
   const list: SearchResult[] = [
     { id: "home", title: "Home", description: "The central hub of the portfolio.", path: "/", category: "Navigation" },
+    { id: "about", title: "About", description: "Philosophy, engineering background, and manifesto.", path: "/about", category: "Navigation" },
     { id: "projects", title: "Projects", description: "Explore the things I've built.", path: "/projects", category: "Navigation" },
     { id: "experience", title: "Experience", description: "Professional career timeline.", path: "/experience", category: "Navigation" },
     { id: "awards", title: "Awards & Honours", description: "Recognitions and scholarships.", path: "/awards", category: "Navigation" },
     { id: "skills", title: "Skills & Technologies", description: "Languages and frameworks.", path: "/skills", category: "Navigation" },
     { id: "education", title: "Education", description: "Academic foundation.", path: "/education", category: "Navigation" },
+    { id: "cv", title: "Curriculum Vitae & Vault", description: "Official resume, transcripts, and verified credentials.", path: "/cv", category: "Navigation" },
   ]
 
   // Add projects

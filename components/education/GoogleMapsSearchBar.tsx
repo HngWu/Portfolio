@@ -99,6 +99,7 @@ export function GoogleMapsSearchBar({
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           onFocus={() => setIsFocused(true)}
+          aria-label="Search educational milestones in Singapore"
           placeholder="Search milestones in Singapore..."
           className="w-full bg-transparent text-sm sm:text-base text-white placeholder:text-white/40 font-sans outline-none leading-none"
         />
@@ -113,6 +114,7 @@ export function GoogleMapsSearchBar({
             }}
             className="p-1.5 sm:p-2 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition-colors shrink-0 active:scale-90"
             title="Clear search"
+            aria-label="Clear search"
           >
             <X className="size-4 sm:size-4.5" />
           </button>
@@ -125,13 +127,19 @@ export function GoogleMapsSearchBar({
 
       {/* Mobile Instant Search Suggestions Dropdown */}
       {isFocused && searchSuggestions.length > 0 && (
-        <div className="absolute top-[calc(100%-0.25rem)] left-0 right-0 z-50 rounded-2xl bg-[#0a0a0a]/96 backdrop-blur-3xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.95)] overflow-hidden divide-y divide-white/5 p-1 animate-in fade-in slide-in-from-top-2 duration-200">
+        <div
+          role="listbox"
+          aria-label="Matching educational milestones"
+          className="absolute top-[calc(100%-0.25rem)] left-0 right-0 z-50 rounded-2xl bg-[#0a0a0a]/96 backdrop-blur-3xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.95)] overflow-hidden divide-y divide-white/5 p-1 animate-in fade-in slide-in-from-top-2 duration-200"
+        >
           {searchSuggestions.map((loc, idx) => {
             const config = TYPE_CONFIGS[loc.type] || TYPE_CONFIGS.degree;
             return (
               <button
                 key={loc.id}
                 type="button"
+                role="option"
+                aria-selected={false}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   onSelectLocation?.(loc);

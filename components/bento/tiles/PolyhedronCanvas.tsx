@@ -15,6 +15,9 @@ import { useModeTransitionStore } from "@/store/useModeTransitionStore"
 import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
 import { ForceMobileContext } from "@/components/bento/ForceMobileContext"
 
+// Stable no-op callback so PolyhedronScene never receives a fresh closure per render
+const NOOP_HOVER_FRAGMENT = () => {}
+
 // Ancient runes for a mystical high-tech look
 const RUNES = ["ᚠ", "ᚢ", "ᚦ", "ᚨ", "ᚱ", "ᚲ", "ᚷ", "ᚹ", "ᚺ", "ᚾ", "ᛁ", "ᛃ", "ᛇ", "ᛈ", "ᛉ", "ᛊ", "ᛏ", "ᛒ", "ᛖ", "ᛗ", "ᛚ", "ᛜ", "ᛞ", "ᛟ"]
 
@@ -2203,16 +2206,11 @@ export default function PolyhedronCanvas({
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const isVisibleRef = useRef(true)
+  const [isCanvasActive, setIsCanvasActive] = useState(true)
   const [ready, setReady] = useState(true)
   const isLoaded = useSiteLoaderStore((s) => s.isLoaded)
   const forceMobile = useContext(ForceMobileContext)
   
-  // Tooltip HUD Overlay state
-  const [hud, setHud] = useState<{
-    rune: string | null
-    runeName: string | null
-    loreDesc: string | null
-  }>({ rune: null, runeName: null, loreDesc: null })
 
   const [isMobile, setIsMobile] = useState(false)
   const isEffectiveMobile = isMobile || forceMobile
@@ -2225,6 +2223,7 @@ export default function PolyhedronCanvas({
       const visible = isIntersecting && isTabActive
       isVisibleRef.current = visible
       sharedSpellState.isVisible = visible
+      setIsCanvasActive(visible)
     }
 
     const handleVisibilityChange = () => {
@@ -2432,11 +2431,14 @@ export default function PolyhedronCanvas({
     }
   }, [transitionPhase, transitionDirection])
 
+
+
   if (!ready) return null
 
   return (
     <div ref={containerRef} className="w-full h-full relative overflow-hidden">
-      <Canvas 
+      <Canvas
+        frameloop={isCanvasActive ? "always" : "never"}
         camera={{ position: [0, 0, isEffectiveMobile ? 11.0 : 12], fov: 35 }}
         dpr={[1, 1.5]}
         gl={{ alpha: true, powerPreference: "high-performance" }}
@@ -2455,9 +2457,7 @@ export default function PolyhedronCanvas({
             isDeepDive={isDeepDive} 
             isVisibleRef={isVisibleRef}
             isEffectiveMobile={isEffectiveMobile}
-            onHoverFragment={(rune, name, desc) => {
-              setHud({ rune, runeName: name, loreDesc: desc })
-            }}
+            onHoverFragment={NOOP_HOVER_FRAGMENT}
           />
         </Suspense>
 

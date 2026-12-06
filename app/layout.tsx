@@ -9,7 +9,6 @@ import { ArcaneBackground } from "@/components/background/ArcaneBackground";
 import { ThemeApplier } from "@/components/providers/ThemeApplier";
 import { ModeApplier } from "@/components/providers/ModeApplier";
 import { DynamicFavicon } from "@/components/ui/DynamicFavicon";
-import { CursorProvider } from "@/components/providers/CursorProvider";
 import { PerformanceMonitor } from "@/components/performance/PerformanceMonitor";
 import { PageTransitionsProvider } from "@/components/providers/PageTransitionsProvider";
 import { getPageTransitions } from "@/app/actions/page-transitions";
@@ -41,8 +40,6 @@ const playfair = Playfair_Display({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   themeColor: "#050505",
   colorScheme: "dark",
 };
@@ -79,7 +76,6 @@ export default async function RootLayout({
         <ThemeApplier />
         <ModeApplier />
         <DynamicFavicon />
-        <CursorProvider />
         <PerformanceMonitor />
         <ArcaneBackground />
         <ModeTransitionOverlay />

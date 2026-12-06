@@ -1,17 +1,19 @@
 "use client"
 
 import { useEffect } from "react"
+import { usePathname } from "next/navigation"
 import { useViewModeStore } from "@/store/useViewModeStore"
 
 /**
  * Mirrors ThemeApplier: writes the current view mode onto <html data-mode>
  * so the `--mode-*` CSS token namespace (globals.css) resolves to gold or blue.
  * Also synchronizes the initial mode with the `?mode=` URL parameter on mount,
- * and maintains the URL query string when the user toggles modes.
+ * and preserves `?mode=deep` across Next.js App Router route transitions.
  */
 export function ModeApplier() {
   const mode = useViewModeStore((state) => state.mode)
   const setMode = useViewModeStore((state) => state.setMode)
+  const pathname = usePathname()
 
   // 1. Initial mount & history traversal synchronization
   useEffect(() => {
@@ -37,7 +39,7 @@ export function ModeApplier() {
     return () => window.removeEventListener("popstate", handlePopState)
   }, [setMode])
 
-  // 2. Reflect mode changes to DOM dataset and keep browser URL in sync without page reloads
+  // 2. Reflect mode changes & pathname transitions to DOM dataset and keep browser URL in sync
   useEffect(() => {
     document.documentElement.dataset.mode = mode
 
@@ -59,7 +61,7 @@ export function ModeApplier() {
         // Fallback for non-standard environments
       }
     }
-  }, [mode])
+  }, [mode, pathname])
 
   return null
 }

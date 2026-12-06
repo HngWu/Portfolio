@@ -17,6 +17,7 @@ import {
   detectOS,
   getTerminalConfig
 } from "@/lib/cli/terminalCommands"
+import { Terminal } from "lucide-react"
 import { TerminalHeader } from "./terminal/TerminalHeader"
 import { TerminalHistory } from "./terminal/TerminalHistory"
 
@@ -401,7 +402,39 @@ export function TerminalTile({
     )
   }
 
-  if (isHidden) return null
+  if (isHidden) {
+    return (
+      <BentoTile
+        id={id}
+        size={size}
+        className="p-0 md:p-0 overflow-hidden h-full w-full"
+        isDragging={isDragging}
+        sortableProps={sortableProps}
+        canDeepDive={false}
+        layout={false}
+        noPadding={true}
+      >
+        <div className="h-full w-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-black/40 border border-white/10 rounded-2xl">
+          <Terminal className="w-6 h-6 text-white/40" />
+          <div className="space-y-1">
+            <p className="text-xs font-mono uppercase tracking-wider text-white/75">
+              Terminal Session Minimized
+            </p>
+            <p className="text-[11px] font-mono text-white/45">
+              Restore interactive portfolio shell anytime
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsHidden(false)}
+            className="px-3.5 py-1.5 rounded-xl bg-mode-accent/15 hover:bg-mode-accent/25 border border-mode-accent/35 text-xs font-mono text-mode-accent-bright transition-colors cursor-pointer"
+          >
+            Reopen Terminal
+          </button>
+        </div>
+      </BentoTile>
+    )
+  }
 
   return (
     <>

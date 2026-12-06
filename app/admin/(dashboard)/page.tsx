@@ -26,23 +26,50 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 export default async function AdminDashboard() {
-  const [tiles, detailedItems, configTiles, dbStatus, syncStatus] = await Promise.all([
-    getTiles(),
-    getDetailedItems(),
-    getTilesByType("config"),
-    getDatabaseStatus(),
-    getLastSyncStatus()
-  ])
-  
-  const contentTiles = tiles.filter(t => t.type !== "config")
+  let tiles: Awaited<ReturnType<typeof getTiles>> = []
+  let detailedItems: Awaited<ReturnType<typeof getDetailedItems>> = []
+  let configTiles: Awaited<ReturnType<typeof getTilesByType>> = []
+  let dbStatus: Awaited<ReturnType<typeof getDatabaseStatus>> = {
+    activeProvider: "sqlite",
+    defaultProvider: "sqlite",
+    isOverridden: false,
+    isSupabaseConfigured: false,
+    error: "Status unavailable",
+  }
+  let syncStatus: Awaited<ReturnType<typeof getLastSyncStatus>> = {
+    lastSyncTimestamp: null,
+    lastSyncDirection: null,
+  }
+
+  try {
+    ;[tiles, detailedItems, configTiles, dbStatus, syncStatus] = await Promise.all([
+      getTiles(),
+      getDetailedItems(),
+      getTilesByType("config"),
+      getDatabaseStatus(),
+      getLastSyncStatus(),
+    ])
+  } catch (err) {
+    console.warn("[AdminDashboard] Partial failure fetching dashboard data:", err)
+  }
+
+  const contentTiles = tiles.filter((t) => t.type !== "config")
   const totalTiles = contentTiles.length
-  const visibleTiles = contentTiles.filter(t => !t.is_hidden).length
-  const hiddenTiles = contentTiles.filter(t => t.is_hidden).length
-  
-  const totalProjects = contentTiles.filter(t => t.type === "project").length
-  const totalExperience = detailedItems.filter(t => t.type === "experience").length
-  const totalEducation = detailedItems.filter(t => t.type === "education").length
+  const visibleTiles = contentTiles.filter((t) => !t.is_hidden).length
+  const hiddenTiles = contentTiles.filter((t) => t.is_hidden).length
+
+  const detailedProjectCount = detailedItems.filter((t) => t.type === "project").length
+  const tileProjectCount = contentTiles
+    .filter((t) => t.type === "project")
+    .reduce((sum, t) => {
+      const items = (t.content as Record<string, unknown> | null)?.items
+      return sum + (Array.isArray(items) && items.length > 0 ? items.length : 1)
+    }, 0)
+  const totalProjects = detailedProjectCount > 0 ? detailedProjectCount : tileProjectCount
+  const totalExperience = detailedItems.filter((t) => t.type === "experience").length
+  const totalEducation = detailedItems.filter((t) => t.type === "education").length
   const configCount = configTiles.length
+  const streamTiles = [...contentTiles].sort((a, b) => Number(a.is_hidden) - Number(b.is_hidden))
 
   const quickActions = [
     {
@@ -147,7 +174,7 @@ export default async function AdminDashboard() {
           </h2>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <GlassCard className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] hover:bg-white/[0.03] transition-all">
+          <GlassCard interactive={false} className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] transition-all">
             <div className="text-lume-primary mb-4">
               <LayoutGrid className="size-6" />
             </div>
@@ -160,7 +187,7 @@ export default async function AdminDashboard() {
             </div>
           </GlassCard>
 
-          <GlassCard className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] hover:bg-white/[0.03] transition-all">
+          <GlassCard interactive={false} className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] transition-all">
             <div className="text-blue-400 mb-4">
               <Briefcase className="size-6" />
             </div>
@@ -173,7 +200,7 @@ export default async function AdminDashboard() {
             </div>
           </GlassCard>
 
-          <GlassCard className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] hover:bg-white/[0.03] transition-all">
+          <GlassCard interactive={false} className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] transition-all">
             <div className="text-purple-400 mb-4">
               <ListTree className="size-6" />
             </div>
@@ -186,7 +213,7 @@ export default async function AdminDashboard() {
             </div>
           </GlassCard>
 
-          <GlassCard className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] hover:bg-white/[0.03] transition-all">
+          <GlassCard interactive={false} className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] transition-all">
             <div className="text-amber-400 mb-4">
               <Settings2 className="size-6" />
             </div>
@@ -295,7 +322,7 @@ export default async function AdminDashboard() {
           </div>
 
           <div className="space-y-2.5">
-            {contentTiles.slice(0, 5).map((tile, idx) => (
+            {streamTiles.slice(0, 5).map((tile, idx) => (
               <div
                 key={tile.id}
                 className="flex items-center justify-between p-3 bg-white/[0.02] hover:bg-white/[0.04] border border-white/5 rounded-xl transition-all group"

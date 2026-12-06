@@ -109,22 +109,36 @@ export function CelestialAstrolabe({ data }: CelestialAstrolabeProps) {
   const [hoveredNodeId, setHoveredNodeId] = React.useState<string | null>(null)
   const [selectedHouse, setSelectedHouse] = React.useState<CelestialHouse | "all">("all")
   const [activeView, setActiveView] = React.useState<"astrolabe" | "grimoire">("astrolabe")
-  const [isMuted, setIsMuted] = React.useState(false)
+  const [isMuted, setIsMuted] = React.useState(true)
 
   // Pan & Zoom Matrix State
   const [transform, setTransform] = React.useState({ x: 0, y: 0, scale: 1 })
   const [isPanning, setIsPanning] = React.useState(false)
   const panStartRef = React.useRef({ x: 0, y: 0, startX: 0, startY: 0 })
+  const pinchStartRef = React.useRef<{ dist: number; scale: number } | null>(null)
   const containerRef = React.useRef<HTMLDivElement>(null)
 
   // Center coordinate of the celestial astrolabe coordinate dial
   const cx = layout.width / 2
   const cy = layout.height / 2
 
+  // Hydrate persisted mute preference asynchronously (avoids hydration mismatch & sync setState in effect)
+  React.useEffect(() => {
+    try {
+      if (localStorage.getItem("lume-skills-muted") === "false") {
+        const timer = setTimeout(() => setIsMuted(false), 0)
+        return () => clearTimeout(timer)
+      }
+    } catch {}
+  }, [])
+
   // Sync isMutedRef to avoid re-binding native wheel listener on sound toggle
   const isMutedRef = React.useRef(isMuted)
   React.useEffect(() => {
     isMutedRef.current = isMuted
+    try {
+      localStorage.setItem("lume-skills-muted", String(isMuted))
+    } catch {}
   }, [isMuted])
 
   // Auto-detect mobile viewport on mount: default to grimoire accordion
@@ -172,6 +186,32 @@ export function CelestialAstrolabe({ data }: CelestialAstrolabeProps) {
     setTransform({ x: 0, y: 0, scale: 1 })
   }, [])
 
+  // Keyboard zoom shortcuts (+ / - / 0) for astrolabe navigation
+  React.useEffect(() => {
+    if (activeView !== "astrolabe") return
+    const handleKeyZoom = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return
+      }
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault()
+        handleZoomIn()
+      } else if (e.key === "-") {
+        e.preventDefault()
+        handleZoomOut()
+      } else if (e.key === "0") {
+        e.preventDefault()
+        handleResetView()
+      }
+    }
+    window.addEventListener("keydown", handleKeyZoom)
+    return () => window.removeEventListener("keydown", handleKeyZoom)
+  }, [activeView, handleZoomIn, handleZoomOut, handleResetView])
+
   // Mouse Pan Handlers with boundary clamping
   const MAX_PAN = 650
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -204,10 +244,19 @@ export function CelestialAstrolabe({ data }: CelestialAstrolabeProps) {
     setIsPanning(false)
   }
 
-  // Touch Pan Handlers with boundary clamping
+  // Touch Pan & 2-Finger Pinch Zoom Handlers with boundary clamping
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (activeView !== "astrolabe" || e.touches.length !== 1) return
+    if (activeView !== "astrolabe") return
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX
+      const dy = e.touches[0].clientY - e.touches[1].clientY
+      pinchStartRef.current = { dist: Math.hypot(dx, dy), scale: transform.scale }
+      setIsPanning(false)
+      return
+    }
+    if (e.touches.length !== 1) return
     if ((e.target as HTMLElement).closest("[data-interactive-node]")) return
+    pinchStartRef.current = null
     setIsPanning(true)
     playBrassClick(isMutedRef.current)
     const touch = e.touches[0]
@@ -220,6 +269,20 @@ export function CelestialAstrolabe({ data }: CelestialAstrolabeProps) {
   }
 
   const handleTouchMove = (e: React.TouchEvent) => {
+    if (activeView !== "astrolabe") return
+    if (e.touches.length === 2 && pinchStartRef.current) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX
+      const dy = e.touches[0].clientY - e.touches[1].clientY
+      const dist = Math.hypot(dx, dy)
+      if (pinchStartRef.current.dist > 0) {
+        const nextScale = Math.min(
+          1.8,
+          Math.max(0.6, pinchStartRef.current.scale * (dist / pinchStartRef.current.dist))
+        )
+        setTransform((prev) => ({ ...prev, scale: nextScale }))
+      }
+      return
+    }
     if (!isPanning || e.touches.length !== 1) return
     const touch = e.touches[0]
     const dx = touch.clientX - panStartRef.current.x
@@ -235,6 +298,7 @@ export function CelestialAstrolabe({ data }: CelestialAstrolabeProps) {
 
   const handleTouchEnd = () => {
     setIsPanning(false)
+    pinchStartRef.current = null
   }
 
   // Selected Node & Adjacency Hierarchy for Observation Lens
@@ -320,7 +384,7 @@ export function CelestialAstrolabe({ data }: CelestialAstrolabeProps) {
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
-          className={`relative w-full h-[680px] md:h-[760px] rounded-2xl bg-black/60 border border-white/10 overflow-hidden select-none backdrop-blur-md shadow-2xl transition-colors ${
+          className={`relative w-full h-[680px] md:h-[760px] rounded-2xl bg-black/60 border border-white/10 overflow-hidden select-none touch-none backdrop-blur-md shadow-2xl transition-colors ${
             isPanning ? "cursor-grabbing" : "cursor-grab"
           }`}
           role="region"
@@ -922,10 +986,13 @@ export function CelestialAstrolabe({ data }: CelestialAstrolabeProps) {
           {/* Bottom Telemetry Overlay */}
           <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[10px] font-mono text-white/40 pointer-events-none select-none">
             <span className="hidden sm:inline">
-              CELESTIAL ASTROLABE // AZIMUTH 360° • DRAG TO PAN • SCROLL TO ZOOM
+              CELESTIAL ASTROLABE // AZIMUTH 360° • DRAG TO PAN • SCROLL OR +/- TO ZOOM • 0 RESET
             </span>
             <span className="sm:hidden">DRAG // PINCH TO PAN & ZOOM</span>
-            <span>POLARIS ALIGNMENT: 0.00°</span>
+            <span>
+              {selectedHouse !== "all" ? `HOUSE: ${selectedHouse.toUpperCase()} · ` : ""}
+              SCALE {Math.round(transform.scale * 100)}% · POLARIS ALIGNMENT: 0.00°
+            </span>
           </div>
         </div>
       ) : (
@@ -933,6 +1000,8 @@ export function CelestialAstrolabe({ data }: CelestialAstrolabeProps) {
         <AstrolabeRoadmapAccordion
           nodes={layout.nodes}
           houses={data.categories}
+          selectedHouse={selectedHouse}
+          onResetHouse={() => setSelectedHouse("all")}
           onSelectNode={handleSelectNode}
           isMuted={isMuted}
         />

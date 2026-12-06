@@ -414,14 +414,22 @@ export function InitialLoaderOverlay() {
                 </motion.div>
               </div>
 
-              {/* Secondary Sub-Telemetry Footnote */}
+              {/* Secondary Sub-Telemetry Footnote & Interactive Skip Button */}
               <div className="flex items-center justify-between w-full text-[9px] uppercase tracking-widest text-white/40 font-mono">
                 <span className="truncate">
                   {isDeep ? "HEXTECH CORE // BLUEPRINT MATRIX" : "ARCANE ENGINE // SOLAR MATRIX"}
                 </span>
-                <span className="text-white/30 hover:text-white/60 transition-colors shrink-0 ml-2">
-                  SPACE / ESC TO SKIP
-                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markModelReady()
+                    setProgress(100)
+                  }}
+                  aria-label="Skip boot sequence"
+                  className="shrink-0 ml-2 px-2.5 py-2 -my-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50"
+                >
+                  SKIP [SPACE / ESC]
+                </button>
               </div>
             </div>
           </motion.div>

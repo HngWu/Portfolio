@@ -126,7 +126,12 @@ export function HeroTile({ id, size, content, isDragging, sortableProps }: HeroT
   }
 
   React.useEffect(() => {
-    // When mode switches, trigger scramble on the visible elements safely
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (prefersReduced) return
+
+    // When mode switches, trigger scramble on the visible element safely
     if (mode === "quick") {
       if (markRef.current) scramble("mark", markRef.current, formattedMark, chars.split(""))
     } else {
@@ -135,8 +140,14 @@ export function HeroTile({ id, size, content, isDragging, sortableProps }: HeroT
   }, [mode, formattedMark])
 
   React.useEffect(() => {
-    // Periodic scramble on the active face's mark together safely
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (prefersReduced) return
+
+    // Periodic scramble on active face only while tab is visible
     const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return
       if (mode === "quick") {
         if (markRef.current) scramble("mark", markRef.current, formattedMark, chars.split(""))
       } else {
@@ -202,7 +213,7 @@ export function HeroTile({ id, size, content, isDragging, sortableProps }: HeroT
             {mounted ? (
               <button
                 onClick={handleBadgeClick}
-                className="relative w-full sm:w-auto inline-flex items-center justify-center gap-2 cursor-pointer select-none border-none focus:outline-none group/cmd text-white/50 hover:text-mode-accent-bright transition-all duration-300 rounded-xl sm:rounded-lg px-3 py-2 sm:px-2.5 sm:py-1.5 bg-white/[0.01] overflow-hidden"
+                className="relative w-full sm:w-auto inline-flex items-center justify-center gap-2 cursor-pointer select-none border-none focus:outline-none focus-visible:ring-2 focus-visible:ring-mode-accent/70 group/cmd text-white/50 hover:text-mode-accent-bright transition-all duration-300 rounded-xl sm:rounded-lg px-3 py-2 sm:px-2.5 sm:py-1.5 bg-white/[0.01] overflow-hidden"
               >
                 {/* Hover-triggered background sheen (Pulse Wave) */}
                 <div className="shimmer-pulse-bg group-hover/cmd:opacity-100 group-hover/cmd:animate-shimmer-pulse" />
@@ -278,7 +289,7 @@ export function HeroTile({ id, size, content, isDragging, sortableProps }: HeroT
           {mounted ? (
             <button
               onClick={handleBadgeClick}
-              className="relative w-full sm:w-auto inline-flex items-center justify-center gap-2 cursor-pointer select-none border-none focus:outline-none group/cmd text-white/50 hover:text-mode-accent-bright transition-all duration-300 rounded-xl sm:rounded-lg px-3 py-2 sm:px-2.5 sm:py-1.5 bg-white/[0.01] overflow-hidden"
+              className="relative w-full sm:w-auto inline-flex items-center justify-center gap-2 cursor-pointer select-none border-none focus:outline-none focus-visible:ring-2 focus-visible:ring-mode-accent/70 group/cmd text-white/50 hover:text-mode-accent-bright transition-all duration-300 rounded-xl sm:rounded-lg px-3 py-2 sm:px-2.5 sm:py-1.5 bg-white/[0.01] overflow-hidden"
             >
               {/* Hover-triggered background sheen (Pulse Wave) */}
               <div className="shimmer-pulse-bg group-hover/cmd:opacity-100 group-hover/cmd:animate-shimmer-pulse" />

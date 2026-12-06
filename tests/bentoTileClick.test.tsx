@@ -27,17 +27,15 @@ describe("Tile and Link Interactions in Deep Dive Mode", () => {
   it("ensures BentoTile face wrappers maintain preserve-3d context", async () => {
     const { BentoTile } = await import("@/components/bento/BentoTile")
     const html = renderToStaticMarkup(
-      React.createElement(
-        BentoTile,
-        {
-          id: "test-tile",
-          size: "4x4",
-          href: "/skills",
-          canDeepDive: true,
-          children: React.createElement("div", null, "Quick Face"),
-          deepContent: React.createElement("div", null, "Deep Face"),
-        }
-      )
+      <BentoTile
+        id="test-tile"
+        size="4x4"
+        href="/skills"
+        canDeepDive={true}
+        deepContent={<div>Deep Face</div>}
+      >
+        <div>Quick Face</div>
+      </BentoTile>
     )
 
     // Check that face wrappers have preserve-3d
@@ -47,6 +45,21 @@ describe("Tile and Link Interactions in Deep Dive Mode", () => {
     faceWrappers.forEach((cls) => {
       expect(cls).toContain("preserve-3d")
     })
+  })
+
+  it("does not duplicate children or mount a back face when canDeepDive is false", async () => {
+    const { BentoTile } = await import("@/components/bento/BentoTile")
+    const html = renderToStaticMarkup(
+      <BentoTile id="hero-3d-test" size="4x5" canDeepDive={false}>
+        <canvas data-testid="single-canvas" />
+      </BentoTile>
+    )
+
+    const canvasCount = (html.match(/data-testid="single-canvas"/g) || []).length
+    expect(canvasCount).toBe(1)
+    const matches = Array.from(html.matchAll(/class="([^"]*)"/g)).map((m) => m[1])
+    const faceWrappers = matches.filter((c) => c.includes("backface-hidden"))
+    expect(faceWrappers.length).toBe(1)
   })
 
   it("ensures deep dive URL synchronization preserves mode=deep", async () => {

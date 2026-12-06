@@ -5,6 +5,7 @@ import Image from "next/image"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import type { ProjectItemData } from "@/lib/projects/types"
+import { useViewModeStore } from "@/store/useViewModeStore"
 import {
   X,
   Github,
@@ -16,25 +17,44 @@ import {
   Lightbulb,
   Cpu,
   Layers,
-  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 
 interface CaseStudyPanelProps {
   project: ProjectItemData | null
   isOpen: boolean
   onClose: () => void
+  onPrevProject?: () => void
+  onNextProject?: () => void
+  hasMultiple?: boolean
 }
 
-export function CaseStudyPanel({ project, isOpen, onClose }: CaseStudyPanelProps) {
+export function CaseStudyPanel({
+  project,
+  isOpen,
+  onClose,
+  onPrevProject,
+  onNextProject,
+  hasMultiple = false,
+}: CaseStudyPanelProps) {
+  const mode = useViewModeStore((s) => s.mode)
+  const isDeepDive = mode === "deep"
   const panelRef = React.useRef<HTMLDivElement>(null)
   const closeButtonRef = React.useRef<HTMLButtonElement>(null)
+  const previousFocusRef = React.useRef<HTMLElement | null>(null)
 
-  // Trap focus inside modal when open
+  // Trap focus inside modal, restore prior focus & lock body scroll when open
   React.useEffect(() => {
     if (!isOpen) return
 
-    // Focus close button on mount
-    closeButtonRef.current?.focus()
+    previousFocusRef.current = document.activeElement as HTMLElement | null
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+
+    const focusTimer = setTimeout(() => {
+      closeButtonRef.current?.focus()
+    }, 0)
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -45,7 +65,7 @@ export function CaseStudyPanel({ project, isOpen, onClose }: CaseStudyPanelProps
 
       if (e.key === "Tab" && panelRef.current) {
         const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )
         if (focusable.length === 0) return
 
@@ -63,7 +83,14 @@ export function CaseStudyPanel({ project, isOpen, onClose }: CaseStudyPanelProps
     }
 
     window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
+    return () => {
+      clearTimeout(focusTimer)
+      window.removeEventListener("keydown", handleKeyDown)
+      document.body.style.overflow = prevOverflow
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === "function") {
+        previousFocusRef.current.focus()
+      }
+    }
   }, [isOpen, onClose])
 
   if (!project) return null
@@ -227,72 +254,133 @@ export function CaseStudyPanel({ project, isOpen, onClose }: CaseStudyPanelProps
                 </div>
               </div>
 
-              {/* Case Study Sections */}
+              {/* Case Study Sections (Order adapts to Quick-Pitch vs Deep-Dive) */}
               {hasCaseStudyContent ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                  {/* Problem Section */}
-                  {caseStudy.problem && (
-                    <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
-                      <div className="flex items-center gap-2 text-rose-400 font-mono text-xs uppercase tracking-wider font-semibold">
-                        <AlertCircle className="size-4" />
-                        <span>Problem & Challenge</span>
-                      </div>
-                      <p className="text-sm text-white/70 leading-relaxed">
-                        {caseStudy.problem}
-                      </p>
-                    </div>
-                  )}
+                  {isDeepDive ? (
+                    <>
+                      {caseStudy.approach && (
+                        <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
+                          <div className="flex items-center gap-2 text-sky-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <Lightbulb className="size-4" />
+                            <span>Architecture & Approach</span>
+                          </div>
+                          <p className="text-sm text-white/75 leading-relaxed">
+                            {caseStudy.approach}
+                          </p>
+                        </div>
+                      )}
 
-                  {/* Approach Section */}
-                  {caseStudy.approach && (
-                    <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
-                      <div className="flex items-center gap-2 text-sky-400 font-mono text-xs uppercase tracking-wider font-semibold">
-                        <Lightbulb className="size-4" />
-                        <span>Architecture & Approach</span>
-                      </div>
-                      <p className="text-sm text-white/70 leading-relaxed">
-                        {caseStudy.approach}
-                      </p>
-                    </div>
-                  )}
+                      {caseStudy.keyTechnicalDecision && (
+                        <div className="p-5 rounded-2xl border border-mode-accent/25 bg-mode-accent/[0.04] space-y-2">
+                          <div className="flex items-center gap-2 text-amber-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <Cpu className="size-4" />
+                            <span>Key Technical Decision</span>
+                          </div>
+                          <p className="text-sm text-white/80 leading-relaxed">
+                            {caseStudy.keyTechnicalDecision}
+                          </p>
+                        </div>
+                      )}
 
-                  {/* Key Decision Section */}
-                  {caseStudy.keyTechnicalDecision && (
-                    <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2 md:col-span-2">
-                      <div className="flex items-center gap-2 text-amber-400 font-mono text-xs uppercase tracking-wider font-semibold">
-                        <Cpu className="size-4" />
-                        <span>Key Technical Decision</span>
-                      </div>
-                      <p className="text-sm text-white/70 leading-relaxed">
-                        {caseStudy.keyTechnicalDecision}
-                      </p>
-                    </div>
-                  )}
+                      {caseStudy.problem && (
+                        <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
+                          <div className="flex items-center gap-2 text-rose-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <AlertCircle className="size-4" />
+                            <span>Problem & Challenge</span>
+                          </div>
+                          <p className="text-sm text-white/70 leading-relaxed">
+                            {caseStudy.problem}
+                          </p>
+                        </div>
+                      )}
 
-                  {/* Result Section */}
-                  {caseStudy.result && (
-                    <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
-                      <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs uppercase tracking-wider font-semibold">
-                        <CheckCircle2 className="size-4" />
-                        <span>Results & Metrics</span>
-                      </div>
-                      <p className="text-sm text-white/70 leading-relaxed">
-                        {caseStudy.result}
-                      </p>
-                    </div>
-                  )}
+                      {caseStudy.result && (
+                        <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
+                          <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <CheckCircle2 className="size-4" />
+                            <span>Results & Metrics</span>
+                          </div>
+                          <p className="text-sm text-white/70 leading-relaxed">
+                            {caseStudy.result}
+                          </p>
+                        </div>
+                      )}
 
-                  {/* What I'd Do Differently Section */}
-                  {caseStudy.whatIdDoDifferently && (
-                    <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
-                      <div className="flex items-center gap-2 text-purple-400 font-mono text-xs uppercase tracking-wider font-semibold">
-                        <Layers className="size-4" />
-                        <span>Retrospective & Next Steps</span>
-                      </div>
-                      <p className="text-sm text-white/70 leading-relaxed">
-                        {caseStudy.whatIdDoDifferently}
-                      </p>
-                    </div>
+                      {caseStudy.whatIdDoDifferently && (
+                        <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2 md:col-span-2">
+                          <div className="flex items-center gap-2 text-purple-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <Layers className="size-4" />
+                            <span>Retrospective & Next Steps</span>
+                          </div>
+                          <p className="text-sm text-white/70 leading-relaxed">
+                            {caseStudy.whatIdDoDifferently}
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {caseStudy.result && (
+                        <div className="p-5 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] space-y-2">
+                          <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <CheckCircle2 className="size-4" />
+                            <span>Results & Metrics</span>
+                          </div>
+                          <p className="text-sm text-white/80 leading-relaxed">
+                            {caseStudy.result}
+                          </p>
+                        </div>
+                      )}
+
+                      {caseStudy.problem && (
+                        <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
+                          <div className="flex items-center gap-2 text-rose-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <AlertCircle className="size-4" />
+                            <span>Problem & Challenge</span>
+                          </div>
+                          <p className="text-sm text-white/70 leading-relaxed">
+                            {caseStudy.problem}
+                          </p>
+                        </div>
+                      )}
+
+                      {caseStudy.approach && (
+                        <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
+                          <div className="flex items-center gap-2 text-sky-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <Lightbulb className="size-4" />
+                            <span>Architecture & Approach</span>
+                          </div>
+                          <p className="text-sm text-white/70 leading-relaxed">
+                            {caseStudy.approach}
+                          </p>
+                        </div>
+                      )}
+
+                      {caseStudy.keyTechnicalDecision && (
+                        <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2">
+                          <div className="flex items-center gap-2 text-amber-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <Cpu className="size-4" />
+                            <span>Key Technical Decision</span>
+                          </div>
+                          <p className="text-sm text-white/70 leading-relaxed">
+                            {caseStudy.keyTechnicalDecision}
+                          </p>
+                        </div>
+                      )}
+
+                      {caseStudy.whatIdDoDifferently && (
+                        <div className="p-5 rounded-2xl border border-white/5 bg-white/[0.015] space-y-2 md:col-span-2">
+                          <div className="flex items-center gap-2 text-purple-400 font-mono text-xs uppercase tracking-wider font-semibold">
+                            <Layers className="size-4" />
+                            <span>Retrospective & Next Steps</span>
+                          </div>
+                          <p className="text-sm text-white/70 leading-relaxed">
+                            {caseStudy.whatIdDoDifferently}
+                          </p>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               ) : (
@@ -305,19 +393,43 @@ export function CaseStudyPanel({ project, isOpen, onClose }: CaseStudyPanelProps
               )}
             </div>
 
-            {/* Footer with Keyboard Hint */}
-            <div className="p-4 px-6 sm:px-8 border-t border-white/8 bg-black/40 flex items-center justify-between text-xs font-mono text-white/40">
+            {/* Footer with Project Switcher & Keyboard Hint */}
+            <div className="p-4 px-6 sm:px-8 border-t border-white/8 bg-black/40 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-white/50">
               <span className="flex items-center gap-1.5">
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white/60">ESC</kbd>
-                <span>to close and return to 3D carousel</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-white/70">ESC</kbd>
+                <span>to close</span>
               </span>
-              <button
-                onClick={onClose}
-                className="hover:text-white transition-colors flex items-center gap-1"
-              >
-                <span>Close</span>
-                <ArrowRight className="size-3" />
-              </button>
+              <div className="flex items-center gap-2 ml-auto">
+                {hasMultiple && onPrevProject && (
+                  <button
+                    type="button"
+                    onClick={onPrevProject}
+                    aria-label="Previous project case study"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="size-3.5" />
+                    <span>Prev</span>
+                  </button>
+                )}
+                {hasMultiple && onNextProject && (
+                  <button
+                    type="button"
+                    onClick={onNextProject}
+                    aria-label="Next project case study"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="size-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </motion.div>
         </div>

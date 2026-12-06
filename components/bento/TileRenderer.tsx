@@ -15,6 +15,7 @@ import { EasterEggTile } from "@/components/bento/tiles/EasterEggTile"
 import { TileError } from "@/components/bento/TileError"
 import { Database } from "@/types/supabase"
 import { parseTileContent } from "@/lib/tiles/schemas"
+import { resolveProjectSlug } from "@/lib/content/utils"
 
 type Tile = Database["public"]["Tables"]["tiles"]["Row"]
 
@@ -95,14 +96,33 @@ export function TileRenderer({ tile, isDragging, sortableProps, allTiles }: Tile
       const skillsTags = parsedSkill?.ok ? parsedSkill.data.tags : undefined
 
       const projectTiles = allTiles?.filter(t => t.type === "project") ?? []
-      const projects = projectTiles.map(p => {
+      const projects = projectTiles.flatMap(p => {
         const parsed = parseTileContent("project", p.content)
-        return parsed.ok ? {
-          name: parsed.data.name,
-          slug: parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, ""),
-          description: parsed.data.description,
-        } : null
-      }).filter((p): p is NonNullable<typeof p> => p !== null)
+        if (!parsed.ok) return []
+        const rawContent = (p.content || {}) as Record<string, unknown>
+        const items = Array.isArray(rawContent.items) ? rawContent.items : []
+        if (items.length > 0) {
+          return items
+            .map((it: unknown) => {
+              if (!it || typeof it !== "object") return null
+              const record = it as Record<string, unknown>
+              if (typeof record.name !== "string") return null
+              return {
+                name: record.name,
+                slug: resolveProjectSlug(typeof record.id === "string" ? record.id : record.name),
+                description: typeof record.description === "string" ? record.description : "",
+              }
+            })
+            .filter((x): x is { name: string; slug: string; description: string } => x !== null)
+        }
+        return [
+          {
+            name: parsed.data.name,
+            slug: resolveProjectSlug(parsed.data.name),
+            description: parsed.data.description,
+          },
+        ]
+      })
 
       return <TerminalTile key={tile.id} {...common} bio={bio} skillsTags={skillsTags} projects={projects} />
     }

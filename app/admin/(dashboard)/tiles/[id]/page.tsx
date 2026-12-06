@@ -16,7 +16,7 @@ import {
   Wand2,
   Loader2
 } from "lucide-react"
-import CodeMirror from '@uiw/react-codemirror'
+import { LazyCodeMirror } from '@/components/admin/LazyCodeMirror'
 import { json } from '@codemirror/lang-json'
 import { vscodeDark } from '@uiw/codemirror-theme-vscode'
 import { Database, Json } from "@/types/supabase"
@@ -28,6 +28,7 @@ import { DatabaseBadge } from "@/components/admin/DatabaseBadge"
 import { useToastStore } from "@/store/useToastStore"
 import { useConfirmStore } from "@/store/useConfirmStore"
 import { useDatabaseStore } from "@/store/useDatabaseStore"
+import { useViewModeStore } from "@/store/useViewModeStore"
 
 type TileRowType = Database['public']['Tables']['tiles']['Row']
 type TileInsert = Database['public']['Tables']['tiles']['Insert']
@@ -73,6 +74,15 @@ export default function TileEditPage() {
   const [editorTab, setEditorTab] = React.useState<'form' | 'json'>('form')
   const [mobileViewTab, setMobileViewTab] = React.useState<'editor' | 'preview'>('editor')
   const [previewMode, setPreviewMode] = React.useState<'quick' | 'deep'>('quick')
+  const setGlobalViewMode = useViewModeStore((s) => s.setMode)
+
+  React.useEffect(() => {
+    const prevMode = useViewModeStore.getState().mode
+    setGlobalViewMode(previewMode)
+    return () => {
+      useViewModeStore.getState().setMode(prevMode)
+    }
+  }, [previewMode, setGlobalViewMode])
 
   const [formData, setFormData] = React.useState({
     type: 'project',
@@ -528,10 +538,10 @@ export default function TileEditPage() {
                     Quick Pitch JSON Payload
                   </label>
                   <div className="border border-white/10 rounded-2xl overflow-hidden bg-black/60">
-                    <CodeMirror 
-                      value={formData.content} 
-                      height="240px" 
-                      theme={vscodeDark} 
+                    <LazyCodeMirror
+                      value={formData.content}
+                      height="240px"
+                      theme={vscodeDark}
                       extensions={[json()]}
                       onChange={(value) => setFormData({...formData, content: value})}
                     />
@@ -546,10 +556,10 @@ export default function TileEditPage() {
                     Deep Dive JSON Payload
                   </label>
                   <div className="border border-white/10 rounded-2xl overflow-hidden bg-black/60">
-                    <CodeMirror 
-                      value={formData.deep_dive} 
-                      height="240px" 
-                      theme={vscodeDark} 
+                    <LazyCodeMirror
+                      value={formData.deep_dive}
+                      height="240px"
+                      theme={vscodeDark}
                       extensions={[json()]}
                       onChange={(value) => setFormData({...formData, deep_dive: value})}
                     />

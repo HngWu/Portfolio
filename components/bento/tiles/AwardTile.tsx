@@ -27,6 +27,7 @@ export function AwardTile({ id, size, content, isDragging, sortableProps }: Awar
       size={size}
       href="/awards"
       glowColor="amber"
+      canDeepDive={false}
       className="border-l-2 border-l-[var(--lume-warm)]/50"
       isDragging={isDragging}
       sortableProps={sortableProps}

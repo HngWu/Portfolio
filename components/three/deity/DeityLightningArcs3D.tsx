@@ -66,10 +66,18 @@ export function DeityLightningArcs3D({ isOverdrive = false }: DeityLightningArcs
 
       arcConfigs.forEach((arc, idx) => {
         const geom = lineGeometries.current[idx]
-        if (geom) {
-          const newPts = generate3DLightningPoints(arc.start, arc.end, arc.segments, jitterMag)
-          geom.setAttribute("position", new THREE.BufferAttribute(newPts, 3))
-          geom.attributes.position.needsUpdate = true
+        const posAttr = geom?.getAttribute("position") as THREE.BufferAttribute | undefined
+        if (posAttr && posAttr.array instanceof Float32Array) {
+          const arr = posAttr.array
+          const { start, end, segments } = arc
+          for (let i = 0; i <= segments; i++) {
+            const t = i / segments
+            const isEndpoint = i === 0 || i === segments
+            arr[i * 3] = start[0] + (end[0] - start[0]) * t + (isEndpoint ? 0 : (Math.random() - 0.5) * jitterMag)
+            arr[i * 3 + 1] = start[1] + (end[1] - start[1]) * t + (isEndpoint ? 0 : (Math.random() - 0.5) * jitterMag)
+            arr[i * 3 + 2] = start[2] + (end[2] - start[2]) * t + (isEndpoint ? 0 : (Math.random() - 0.5) * jitterMag)
+          }
+          posAttr.needsUpdate = true
         }
       })
     }

@@ -134,6 +134,10 @@ export function MiniAstrolabeGraphic({
   mode = "quick",
 }: MiniAstrolabeGraphicProps) {
   const isTech = mode === "deep"
+  const rawUid = React.useId().replace(/:/g, "")
+  const glowGradId = `${isTech ? "astrolabe-tech-glow" : "astrolabe-center-glow"}-${rawUid}`
+  const bloomFilterId = `astrolabe-bloom-${rawUid}`
+  const filamentFilterId = `astrolabe-filament-glow-${rawUid}`
 
   const brassColor = isTech ? "#38BDF8" : "#E5B869"
   const brassSubtle = isTech ? "#0284C7" : "#E5B869"
@@ -159,14 +163,14 @@ export function MiniAstrolabeGraphic({
       >
         <defs>
           {/* Radial Center Glow */}
-          <radialGradient id={isTech ? "astrolabe-tech-glow" : "astrolabe-center-glow"} cx="50%" cy="50%" r="50%">
+          <radialGradient id={glowGradId} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor={isTech ? "#38BDF8" : "#4A8FFF"} stopOpacity={isTech ? "0.18" : "0.12"} />
             <stop offset="60%" stopColor={isTech ? "#0284C7" : "#FFD95A"} stopOpacity="0.04" />
             <stop offset="100%" stopColor="transparent" stopOpacity="0" />
           </radialGradient>
 
           {/* Star Bloom Glow Filter */}
-          <filter id="astrolabe-bloom" x="-100%" y="-100%" width="300%" height="300%">
+          <filter id={bloomFilterId} x="-100%" y="-100%" width="300%" height="300%">
             <feGaussianBlur stdDeviation="3.5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -175,7 +179,7 @@ export function MiniAstrolabeGraphic({
           </filter>
 
           {/* Filament Line Glow Filter */}
-          <filter id="astrolabe-filament-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <filter id={filamentFilterId} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="2" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -185,7 +189,7 @@ export function MiniAstrolabeGraphic({
         </defs>
 
         {/* Ambient Backdrop: Radial Stardust & Coordinate Crosshairs */}
-        <rect x="0" y="0" width="320" height="160" fill={`url(#${isTech ? "astrolabe-tech-glow" : "astrolabe-center-glow"})`} />
+        <rect x="0" y="0" width="320" height="160" fill={`url(#${glowGradId})`} />
 
         {/* Subtle Coordinate Crosshairs */}
         <line
@@ -356,7 +360,7 @@ export function MiniAstrolabeGraphic({
               strokeWidth={isEdgeActive ? 2 : 1.2}
               strokeDasharray={isEdgeActive ? "none" : "3 3"}
               opacity={isEdgeActive ? 0.95 : (isTech ? 0.4 : 0.3)}
-              filter={isEdgeActive ? "url(#astrolabe-filament-glow)" : undefined}
+              filter={isEdgeActive ? `url(#${filamentFilterId})` : undefined}
               className={cn(
                 "transition-all duration-300",
                 isEdgeActive && "animate-pulse"
@@ -380,7 +384,7 @@ export function MiniAstrolabeGraphic({
                     r={14}
                     fill={star.color}
                     opacity={0.35}
-                    filter="url(#astrolabe-bloom)"
+                    filter={`url(#${bloomFilterId})`}
                     className="animate-pulse"
                   />
                   <circle

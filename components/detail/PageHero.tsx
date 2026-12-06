@@ -20,8 +20,13 @@ export function PageHero({ typeLabel, title, descriptor }: PageHeroProps) {
       >
         {mode === "quick" ? (
           <>
-            {/* Base grey layer */}
-            <h1 className="text-4xl md:text-5xl font-display text-white/30 tracking-tight">{title}</h1>
+            {/* Base grey layer (decorative duplicate shadow) */}
+            <span
+              aria-hidden="true"
+              className="block text-4xl md:text-5xl font-display text-white/30 tracking-tight"
+            >
+              {title}
+            </span>
             {/* Golden gilded layer */}
             <h1 className="gild-text absolute inset-0 text-4xl md:text-5xl font-display bg-gradient-to-r from-[var(--lume-warm,#FFB44A)] via-[var(--mode-accent-bright,#FFE875)] to-[var(--lume-warm,#FFB44A)] bg-clip-text text-transparent tracking-tight">
               {title}

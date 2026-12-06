@@ -583,6 +583,7 @@ export default function TilesPage() {
                     disabled={index === 0}
                     className="p-1.5 sm:p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white disabled:opacity-20 transition-all active:scale-95"
                     title="Move Up"
+                    aria-label={`Move ${tile.type} tile up`}
                   >
                     <ArrowUp className="size-3.5" />
                   </button>
@@ -591,6 +592,7 @@ export default function TilesPage() {
                     disabled={index === displayedTiles.length - 1}
                     className="p-1.5 sm:p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white disabled:opacity-20 transition-all active:scale-95"
                     title="Move Down"
+                    aria-label={`Move ${tile.type} tile down`}
                   >
                     <ArrowDown className="size-3.5" />
                   </button>

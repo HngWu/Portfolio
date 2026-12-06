@@ -48,6 +48,26 @@ export function Infinite3DCarousel({
   const [isListView, setIsListView] = React.useState(false)
   const [isAudioMuted, setIsAudioMuted] = React.useState(() => isCarouselAudioMuted())
 
+  // Align initial carousel angle & index to initialSlug (e.g., direct /projects/[slug] load)
+  const initialSlugIndex = React.useMemo(() => {
+    if (!initialSlug || initialProjects.length === 0) return 0
+    const sorted = [...initialProjects].sort(
+      (a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0)
+    )
+    const norm = initialSlug.toLowerCase().replace(/[^a-z0-9]+/g, "")
+    const idx = sorted.findIndex(
+      (p) =>
+        p.slug === initialSlug ||
+        p.id === initialSlug ||
+        p.slug.toLowerCase().replace(/[^a-z0-9]+/g, "") === norm
+    )
+    return idx >= 0 ? idx : 0
+  }, [initialProjects, initialSlug])
+
+  const initialStep =
+    initialProjects.length > 0 ? (Math.PI * 2) / initialProjects.length : 0
+  const initialAngle = initialSlugIndex * initialStep
+
   // Active project & Case-study panel modal state
   const [activeSlug, setActiveSlug] = React.useState<string | null>(initialSlug || null)
   const [isCaseStudyOpen, setIsCaseStudyOpen] = React.useState(Boolean(initialSlug))
@@ -55,24 +75,25 @@ export function Infinite3DCarousel({
   // Interaction & Hover states
   const [isHovered, setIsHovered] = React.useState(false)
   const [isInteracting, setIsInteracting] = React.useState(false)
-  const [focusedIndex, setFocusedIndex] = React.useState(0)
+  const [focusedIndex, setFocusedIndex] = React.useState(initialSlugIndex)
 
   // Reduced motion preference
   const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false)
 
   // Carousel physics references (maintained across animation frames)
-  const rotationRef = React.useRef(0) // continuous angle in radians
-  const targetRotationRef = React.useRef(0)
+  const rotationRef = React.useRef(initialAngle) // continuous angle in radians
+  const targetRotationRef = React.useRef(initialAngle)
   const velocityRef = React.useRef(0)
   const isDraggingRef = React.useRef(false)
   const lastPointerXRef = React.useRef(0)
   const dragStartXRef = React.useRef(0)
   const hasDraggedRef = React.useRef(false)
   const dragStartTimeRef = React.useRef(0)
-  const activeIndexRef = React.useRef(0)
+  const activeIndexRef = React.useRef(initialSlugIndex)
   const containerRef = React.useRef<HTMLDivElement>(null)
   const animationFrameRef = React.useRef<number | null>(null)
   const entranceStartTimeRef = React.useRef<number | null>(null)
+  const startLoopRef = React.useRef<() => void>(() => {})
 
   // Screen size for responsive radius and grid columns
   const [viewportWidth, setViewportWidth] = React.useState(1200)
@@ -204,11 +225,24 @@ export function Infinite3DCarousel({
 
       targetRotationRef.current = (currentTargetIndex + diff) * step
 
-      if (layoutType === "grid" || isListView) {
+      if (layoutType === "grid" || isListView || prefersReducedMotion) {
         setFocusedIndex(targetIndex)
       }
+      startLoopRef.current()
     },
-    [filteredProjects.length, layoutType, isListView]
+    [filteredProjects.length, layoutType, isListView, prefersReducedMotion]
+  )
+
+  const syncOpenModalToIndex = React.useCallback(
+    (nextIndex: number) => {
+      const nextProj = filteredProjects[nextIndex]
+      if (!nextProj) return
+      setActiveSlug(nextProj.slug)
+      if (typeof window !== "undefined") {
+        window.history.replaceState(null, "", `/projects/${nextProj.slug}`)
+      }
+    },
+    [filteredProjects]
   )
 
   // Previous / Next handlers
@@ -218,10 +252,22 @@ export function Infinite3DCarousel({
     const step = (Math.PI * 2) / count
     const currentTargetIndex = Math.round(targetRotationRef.current / step)
     targetRotationRef.current = (currentTargetIndex - 1) * step
-    if (layoutType === "grid" || isListView) {
-      setFocusedIndex(((currentTargetIndex - 1) % count + count) % count)
+    const nextIdx = ((currentTargetIndex - 1) % count + count) % count
+    if (layoutType === "grid" || isListView || prefersReducedMotion) {
+      setFocusedIndex(nextIdx)
     }
-  }, [filteredProjects.length, layoutType, isListView])
+    if (isCaseStudyOpen) {
+      syncOpenModalToIndex(nextIdx)
+    }
+    startLoopRef.current()
+  }, [
+    filteredProjects.length,
+    layoutType,
+    isListView,
+    prefersReducedMotion,
+    isCaseStudyOpen,
+    syncOpenModalToIndex,
+  ])
 
   const handleNext = React.useCallback(() => {
     if (filteredProjects.length === 0) return
@@ -229,10 +275,22 @@ export function Infinite3DCarousel({
     const step = (Math.PI * 2) / count
     const currentTargetIndex = Math.round(targetRotationRef.current / step)
     targetRotationRef.current = (currentTargetIndex + 1) * step
-    if (layoutType === "grid" || isListView) {
-      setFocusedIndex(((currentTargetIndex + 1) % count + count) % count)
+    const nextIdx = ((currentTargetIndex + 1) % count + count) % count
+    if (layoutType === "grid" || isListView || prefersReducedMotion) {
+      setFocusedIndex(nextIdx)
     }
-  }, [filteredProjects.length, layoutType, isListView])
+    if (isCaseStudyOpen) {
+      syncOpenModalToIndex(nextIdx)
+    }
+    startLoopRef.current()
+  }, [
+    filteredProjects.length,
+    layoutType,
+    isListView,
+    prefersReducedMotion,
+    isCaseStudyOpen,
+    syncOpenModalToIndex,
+  ])
 
   // Open & Close Case Study Panel
   const handleOpenCaseStudy = React.useCallback(
@@ -337,7 +395,7 @@ export function Infinite3DCarousel({
 
   // Drag & Swipe Pointer Event Handlers
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (isListView || e.button !== 0) return
+    if (isListView || layoutType === "grid" || e.button !== 0) return
     const target = e.target as HTMLElement | null
     if (target && target.closest("button, a")) {
       return
@@ -349,6 +407,7 @@ export function Infinite3DCarousel({
     lastPointerXRef.current = e.clientX
     dragStartTimeRef.current = performance.now()
     velocityRef.current = 0
+    startLoopRef.current()
   }
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -391,6 +450,7 @@ export function Infinite3DCarousel({
       const projected = rotationRef.current + velocityRef.current * 8
       const targetIndex = Math.round(projected / step)
       targetRotationRef.current = targetIndex * step
+      startLoopRef.current()
     }
 
     // Reset hasDraggedRef after click microtask has executed
@@ -399,19 +459,32 @@ export function Infinite3DCarousel({
     }, 50)
   }
 
-  // Master Physics & Render Loop (rAF)
+  // Master Physics & Render Loop (rAF — wakes on interaction and halts at 0 idle cost when settled)
   React.useEffect(() => {
-    if (filteredProjects.length === 0 || isListView) return
+    if (
+      filteredProjects.length === 0 ||
+      isListView ||
+      prefersReducedMotion ||
+      layoutType === "grid"
+    ) {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = null
+      }
+      return
+    }
 
     const count = filteredProjects.length
     const step = (Math.PI * 2) / count
 
     const tick = (currentTime: number) => {
+      animationFrameRef.current = null
+
       // 1. Smoothly spring towards targetRotationRef.current when not dragging
       if (!isDraggingRef.current) {
         const error = targetRotationRef.current - rotationRef.current
-        if (Math.abs(error) > 0.0002) {
-          rotationRef.current += error * 0.12
+        if (Math.abs(error) > 0.0004) {
+          rotationRef.current += error * 0.14
         } else {
           rotationRef.current = targetRotationRef.current
         }
@@ -427,26 +500,17 @@ export function Infinite3DCarousel({
         playCarouselTick(!isAudioMuted)
       }
 
-      // 3. Compute transforms for each card according to layout
-      const gridCols = viewportWidth < 768 ? 1 : viewportWidth < 1200 ? 2 : 3
-      const cardW = viewportWidth < 640 ? 320 : viewportWidth < 1024 ? 380 : 420
-      const cardH = viewportWidth < 640 ? 400 : 480
-
-      // Staggered fan-out entrance timing (first 1.2s)
+      // 3. Compute transforms for each card according to 3D stage layout (ring / helix)
       if (entranceStartTimeRef.current === null) {
         entranceStartTimeRef.current = currentTime
       }
       const elapsedEntrance = currentTime - entranceStartTimeRef.current
 
       const transforms = filteredProjects.map((_, i) => {
-        let baseTransform: CardTransform3D
-        if (layoutType === "helix") {
-          baseTransform = getHelixTransform(i, count, rotationRef.current, ringRadius, 320)
-        } else if (layoutType === "grid") {
-          baseTransform = getGridTransform(i, count, gridCols, cardW, cardH, 28, focusedIndex)
-        } else {
-          baseTransform = getRingTransform(i, count, rotationRef.current, ringRadius)
-        }
+        const baseTransform: CardTransform3D =
+          layoutType === "helix"
+            ? getHelixTransform(i, count, rotationRef.current, ringRadius, 320)
+            : getRingTransform(i, count, rotationRef.current, ringRadius)
 
         // Apply staggered fan-out if still entering
         if (elapsedEntrance < 1400 && !prefersReducedMotion) {
@@ -464,7 +528,7 @@ export function Infinite3DCarousel({
             blur: 0,
             saturation: 0.8,
             zIndex: 100 - i,
-            isFocused: i === 0,
+            isFocused: i === activeIndexRef.current,
             relativeAngle: 0,
           }
 
@@ -475,23 +539,38 @@ export function Infinite3DCarousel({
       })
 
       setCardTransforms(transforms)
-      animationFrameRef.current = requestAnimationFrame(tick)
+
+      // Schedule next frame only while dragging, interpolating to target, or finishing entrance
+      const stillMoving =
+        isDraggingRef.current ||
+        Math.abs(targetRotationRef.current - rotationRef.current) > 0.0004 ||
+        (!prefersReducedMotion && elapsedEntrance < 1400)
+
+      if (stillMoving) {
+        animationFrameRef.current = requestAnimationFrame(tick)
+      }
     }
 
-    animationFrameRef.current = requestAnimationFrame(tick)
+    const startLoop = () => {
+      if (animationFrameRef.current === null) {
+        animationFrameRef.current = requestAnimationFrame(tick)
+      }
+    }
+
+    startLoopRef.current = startLoop
+    startLoop()
 
     return () => {
+      startLoopRef.current = () => {}
       if (animationFrameRef.current !== null) {
         cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = null
       }
     }
   }, [
     filteredProjects,
     isListView,
     prefersReducedMotion,
-    isHovered,
-    isInteracting,
-    isCaseStudyOpen,
     isAudioMuted,
     layoutType,
     ringRadius,
@@ -553,14 +632,38 @@ export function Infinite3DCarousel({
           : "No projects match the current filter."}
       </div>
 
-      {/* Main 3D Viewport or 2D List Fallback */}
-      {isListView || prefersReducedMotion ? (
+      {/* Main 3D Viewport or 2D List/Grid Fallback */}
+      {filteredProjects.length === 0 ? (
+        <div className="w-full max-w-xl mx-auto px-4 mt-14">
+          <div className="p-8 rounded-2xl border border-dashed border-white/15 bg-[#0e0f14]/85 backdrop-blur-xl text-center flex flex-col items-center gap-3">
+            <Sparkles className="size-6 text-white/40" />
+            <h2 className="text-lg font-display font-medium text-white">
+              No Matching Projects Found
+            </h2>
+            <p className="text-xs font-mono text-white/55">
+              Adjust your search query, language, or status filters to view available builds.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("")
+                setSelectedLanguage("all")
+                setSelectedStatus("all")
+              }}
+              className="mt-1 px-4 py-2 rounded-xl bg-mode-accent/15 hover:bg-mode-accent/25 border border-mode-accent/35 text-xs font-mono font-semibold text-mode-accent-bright transition-colors cursor-pointer"
+            >
+              Reset All Filters
+            </button>
+          </div>
+        </div>
+      ) : isListView || prefersReducedMotion || layoutType === "grid" ? (
         /* Accessible 2D Responsive Grid / List View */
         <div className="w-full max-w-6xl mx-auto px-4 mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredProjects.map((p, i) => (
-            <div key={p.id} className="relative w-full h-[480px]">
+            <div key={p.id} className="w-full">
               <ProjectCard
                 project={p}
+                variant="grid"
                 transform={getGridTransform(i, filteredProjects.length, 3, 380, 480, 24)}
                 isFocused={i === focusedIndex}
                 isAdjacent={Math.abs(i - focusedIndex) === 1}
@@ -632,7 +735,7 @@ export function Infinite3DCarousel({
       )}
 
       {/* Navigation Rails & Carousel Progress Indicator */}
-      {!isListView && !prefersReducedMotion && filteredProjects.length > 0 && (
+      {!isListView && !prefersReducedMotion && layoutType !== "grid" && filteredProjects.length > 0 && (
         <div className="flex items-center gap-6 mt-8 z-30 select-none">
           {/* Previous Button */}
           <button
@@ -687,6 +790,9 @@ export function Infinite3DCarousel({
         project={caseStudyProject}
         isOpen={isCaseStudyOpen}
         onClose={handleCloseCaseStudy}
+        onPrevProject={handlePrev}
+        onNextProject={handleNext}
+        hasMultiple={filteredProjects.length > 1}
       />
     </div>
   )

@@ -88,7 +88,11 @@ export function BentoGrid({
   }, [isLoaded])
 
   React.useEffect(() => {
-    if (isIgnited && !prevIgnited.current) {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+    if (isIgnited && !prevIgnited.current && !prefersReduced) {
       // 1. Screen Flash
       if (flashRef.current) {
         gsap.to(flashRef.current, {

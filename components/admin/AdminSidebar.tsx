@@ -161,6 +161,15 @@ export function AdminSidebar() {
     </div>
   )
 
+  React.useEffect(() => {
+    if (!isMobileOpen) return
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false)
+    }
+    window.addEventListener("keydown", handleEsc)
+    return () => window.removeEventListener("keydown", handleEsc)
+  }, [isMobileOpen, setMobileOpen])
+
   return (
     <>
       {/* Desktop Sidebar (lg:block) */}
@@ -171,7 +180,12 @@ export function AdminSidebar() {
       </aside>
 
       {/* Mobile Slide-Over Drawer (< lg) */}
-      <div 
+      <div
+        role="dialog"
+        aria-modal={isMobileOpen ? "true" : undefined}
+        aria-label="Admin navigation"
+        aria-hidden={!isMobileOpen}
+        inert={!isMobileOpen}
         className={cn(
           "fixed inset-0 z-50 lg:hidden transition-all duration-300",
           isMobileOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"

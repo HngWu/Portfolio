@@ -7,7 +7,7 @@ import { DatabaseBadge } from "@/components/admin/DatabaseBadge"
 import { Save, Wand2, Copy, Check, Settings2, CheckCircle2, AlertCircle, Loader2 } from "lucide-react"
 import { useToastStore } from "@/store/useToastStore"
 import { useDatabaseStore } from "@/store/useDatabaseStore"
-import CodeMirror from '@uiw/react-codemirror'
+import { LazyCodeMirror } from "@/components/admin/LazyCodeMirror"
 import { json } from '@codemirror/lang-json'
 import { vscodeDark } from '@uiw/codemirror-theme-vscode'
 
@@ -192,10 +192,10 @@ function ConfigItemCard({
           Configuration JSON Payload <span className="text-lume-primary">*</span>
         </label>
         <div className="border border-white/10 rounded-2xl overflow-hidden bg-black/60 focus-within:border-lume-primary/60 focus-within:ring-1 focus-within:ring-lume-primary/20 transition-all">
-          <CodeMirror 
-            value={value} 
-            height="180px" 
-            theme={vscodeDark} 
+          <LazyCodeMirror
+            value={value}
+            height="180px"
+            theme={vscodeDark}
             extensions={[json()]}
             onChange={(val) => setValue(val)}
           />

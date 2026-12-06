@@ -114,6 +114,9 @@ export function DeityHudOverlay() {
                 return (
                   <button
                     key={item.id}
+                    type="button"
+                    aria-label={item.label}
+                    aria-pressed={isActive}
                     onClick={() => setMode(item.id)}
                     className={`relative px-3 sm:px-4 py-2 rounded-xl text-xs font-mono transition-all duration-300 flex items-center gap-1.5 cursor-pointer ${
                       isActive
@@ -135,6 +138,8 @@ export function DeityHudOverlay() {
 
               {/* Gravitational Shockwave Button */}
               <button
+                type="button"
+                aria-label="Dispatch Singularity Force Pulse"
                 onClick={() => triggerShockwave()}
                 title="Dispatch Singularity Force Pulse"
                 className={`px-3 py-2 rounded-xl text-xs font-mono flex items-center gap-1.5 border transition-all duration-300 cursor-pointer ${
@@ -151,6 +156,8 @@ export function DeityHudOverlay() {
 
               {/* Re-Assemble / Genesis Assembly Button */}
               <button
+                type="button"
+                aria-label="Replay Genesis Assembly Sequence"
                 onClick={() => triggerAssembly()}
                 disabled={isAssembling}
                 title="Replay Genesis Assembly Sequence"

@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import type { PositionedSkillNode, CelestialHouseDef, SkillCategoryDef } from "@/types/skill-tree"
 import { usePageTransition } from "@/hooks/usePageTransition"
-import { playBrassClick, playStarChime } from "@/lib/skills/astrolabeAudio"
+import { playBrassClick } from "@/lib/skills/astrolabeAudio"
 
 export interface AstrolabeInspectorProps {
   node: PositionedSkillNode | null
@@ -75,15 +75,14 @@ export function AstrolabeInspector({
     }
   }, [Boolean(node)])
 
-  // Resonate celestial chime ONLY when node id changes
+  // Track opened node ID cleanly without double-playing audio (parent selection plays chime)
   React.useEffect(() => {
     if (node && node.id !== prevNodeIdRef.current) {
       prevNodeIdRef.current = node.id
-      playStarChime(isMuted)
     } else if (!node) {
       prevNodeIdRef.current = null
     }
-  }, [node?.id, isMuted])
+  }, [node?.id])
 
   const handleClose = React.useCallback(() => {
     playBrassClick(isMuted)
@@ -92,10 +91,9 @@ export function AstrolabeInspector({
 
   const handleSelectNode = React.useCallback(
     (nodeId: string) => {
-      playStarChime(isMuted)
       onSelectNode(nodeId)
     },
-    [isMuted, onSelectNode]
+    [onSelectNode]
   )
 
   // ESC key listener & focus trapping
@@ -303,17 +301,30 @@ export function AstrolabeInspector({
                     <p className="text-xs text-white/60 mb-3.5 leading-relaxed">
                       {node.linkedProject.description}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playBrassClick(isMuted)
-                        navigateWithTransition(node.linkedProject!.url)
-                      }}
-                      className="inline-flex items-center gap-1.5 text-xs font-mono text-amber-300 hover:text-amber-200 hover:underline cursor-pointer transition-colors"
-                    >
-                      <span>Engage Project Sigil</span>
-                      <ArrowUpRight className="size-3.5" />
-                    </button>
+                    {/^https?:\/\//i.test(node.linkedProject.url) ? (
+                      <a
+                        href={node.linkedProject.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => playBrassClick(isMuted)}
+                        className="inline-flex items-center gap-1.5 text-xs font-mono text-amber-300 hover:text-amber-200 hover:underline cursor-pointer transition-colors"
+                      >
+                        <span>Open Repository</span>
+                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playBrassClick(isMuted)
+                          navigateWithTransition(node.linkedProject!.url)
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs font-mono text-amber-300 hover:text-amber-200 hover:underline cursor-pointer transition-colors"
+                      >
+                        <span>Engage Project Sigil</span>
+                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

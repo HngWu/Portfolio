@@ -6,6 +6,9 @@ import { toSpellData, HANDCRAFTED_SPELLS, type SpellData } from "@/lib/content/e
 import { SpellPageSpread, type BookLifecycle } from "./SpellPageSpread"
 import { MobileArcaneScroll } from "./MobileArcaneScroll"
 import { ExperienceBackBtn } from "./ExperienceBackBtn"
+import { ViewModeToggle } from "@/components/nav/ViewModeToggle"
+import { PerformanceToggle } from "@/components/nav/PerformanceToggle"
+import { SearchButton } from "@/components/nav/SearchButton"
 import { usePageTransition } from "@/hooks/usePageTransition"
 import { useNavigationStore } from "@/store/useNavigationStore"
 import { playPageTurnSound } from "@/lib/experience/bookAudio"
@@ -29,23 +32,11 @@ export function ExperienceSpellbook({ experienceList }: ExperienceSpellbookProps
     useNavigationStore.getState().reportPageLoaded("/experience")
   }, [])
 
-  // Map experiences to book data (strictly verified 2 career roles: DBS Bank & TTP)
+  // Map all career experiences dynamically to arcane chapters (with handcrafted fallback if empty)
   const spells: SpellData[] = React.useMemo(() => {
-    const validExps = (experienceList || []).filter((e) => {
-      const id = (e.id || "").toLowerCase()
-      const company = (e.company || "").toLowerCase()
-      return (
-        id.includes("dbs") ||
-        id.includes("ttp") ||
-        company.includes("dbs") ||
-        company.includes("point") ||
-        company.includes("ttp")
-      )
-    })
-
     const sourceList =
-      validExps.length > 0
-        ? validExps
+      experienceList && experienceList.length > 0
+        ? experienceList
         : Object.keys(HANDCRAFTED_SPELLS).map((k) => ({
             id: k,
             role: HANDCRAFTED_SPELLS[k].spellName || "Engineer",
@@ -198,25 +189,6 @@ export function ExperienceSpellbook({ experienceList }: ExperienceSpellbookProps
       if (watchdog) clearTimeout(watchdog)
     }
   }, [lifecycle])
-
-  // Intercept browser back button to trigger closing animation before leaving
-  React.useEffect(() => {
-    if (typeof window === "undefined") return
-
-    window.history.pushState({ spellbook: true }, "", window.location.href)
-
-    const handlePopState = () => {
-      if (!isExitingRef.current) {
-        window.history.pushState({ spellbook: true }, "", window.location.href)
-        handleExit("/")
-      }
-    }
-
-    window.addEventListener("popstate", handlePopState)
-    return () => {
-      window.removeEventListener("popstate", handlePopState)
-    }
-  }, [handleExit])
 
   const handleFlipComplete = React.useCallback(() => {
     if (targetIndexRef.current !== null) {
@@ -376,6 +348,13 @@ export function ExperienceSpellbook({ experienceList }: ExperienceSpellbookProps
         {/* Return to Home Back Button with Smooth Exit Closing Animation */}
         <ExperienceBackBtn onBack={() => handleExit("/")} />
 
+        {/* Embedded Compact Shell Controls (Search, Performance, View Mode) */}
+        <div className="absolute top-[max(0.875rem,env(safe-area-inset-top))] right-[max(0.875rem,env(safe-area-inset-right))] md:top-6 md:right-8 z-50 flex items-center gap-2">
+          <SearchButton />
+          <PerformanceToggle />
+          <ViewModeToggle />
+        </div>
+
         {/* Main 3D Book Stage — always occupies full height so HUD never shifts it */}
         <div className="relative z-10 w-full h-full flex items-center justify-center min-h-0">
           <SpellPageSpread
@@ -503,7 +482,7 @@ export function ExperienceSpellbook({ experienceList }: ExperienceSpellbookProps
               </span>
               <span className="hidden md:inline text-white/25">·</span>
               <span className="hidden md:inline text-[10px] text-white/30">
-                [← / → keys or edge click to flip chapters · Scroll up or Esc to close]
+                [← / → keys or edge click to flip chapters · Esc to close]
               </span>
             </div>
           </div>

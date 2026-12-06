@@ -7,6 +7,10 @@ import { CyberSpindleRod } from "./scroll/CyberSpindleRod"
 import { ManaConduitTrace } from "./scroll/ManaConduitTrace"
 import { playPageTurnSound, playBookCloseSound } from "@/lib/experience/bookAudio"
 import { useNavigationStore } from "@/store/useNavigationStore"
+import { useViewModeStore } from "@/store/useViewModeStore"
+import { ViewModeToggle } from "@/components/nav/ViewModeToggle"
+import { PerformanceToggle } from "@/components/nav/PerformanceToggle"
+import { SearchButton } from "@/components/nav/SearchButton"
 import { cn } from "@/lib/utils"
 import {
   Calendar,
@@ -130,6 +134,9 @@ export function MobileArcaneScroll({
   onToggleAudio,
   onReturnHome,
 }: MobileArcaneScrollProps) {
+  const mode = useViewModeStore((s) => s.mode)
+  const isDeepDive = mode === "deep"
+  const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false)
   const [rollState, setRollState] = React.useState<ScrollRollState>("rolled")
   const [activeChapter, setActiveChapter] = React.useState(0)
   const [scrollProgress, setScrollProgress] = React.useState(0)
@@ -144,6 +151,19 @@ export function MobileArcaneScroll({
   React.useEffect(() => {
     audioEnabledRef.current = audioEnabled
   }, [audioEnabled])
+
+  React.useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const sync = () => {
+      setPrefersReducedMotion(mq.matches)
+      if (mq.matches) {
+        setRollState((prev) => (prev === "rolling-up" ? prev : "open"))
+      }
+    }
+    sync()
+    mq.addEventListener("change", sync)
+    return () => mq.removeEventListener("change", sync)
+  }, [])
 
   const curtainState = useNavigationStore((s) => s.curtainState)
 
@@ -173,6 +193,7 @@ export function MobileArcaneScroll({
   // Authentic physical unrolling sequence:
   // Phase 1: Starts rolled up at the top. Triggers once the transition curtain is revealing or idle.
   React.useEffect(() => {
+    if (prefersReducedMotion) return
     if (rollState === "rolled" && (curtainState === "revealing" || curtainState === "idle")) {
       const timer = setTimeout(() => {
         setRollState("unrolling")
@@ -181,10 +202,11 @@ export function MobileArcaneScroll({
 
       return () => clearTimeout(timer)
     }
-  }, [curtainState, rollState])
+  }, [curtainState, rollState, prefersReducedMotion])
 
   // Phase 2: Settle into open state once the 850ms downward unroll animation completes
   React.useEffect(() => {
+    if (prefersReducedMotion) return
     if (rollState === "unrolling") {
       const timer = setTimeout(() => {
         setRollState("open")
@@ -192,7 +214,7 @@ export function MobileArcaneScroll({
 
       return () => clearTimeout(timer)
     }
-  }, [rollState])
+  }, [rollState, prefersReducedMotion])
 
   // Defensive Fallback Watchdog: Guarantees scroll unlocks even under background tab delay
   React.useEffect(() => {
@@ -208,6 +230,10 @@ export function MobileArcaneScroll({
   const handleTriggerExit = React.useCallback(() => {
     if (isExitingRef.current) return
     isExitingRef.current = true
+    if (prefersReducedMotion) {
+      onReturnHome()
+      return
+    }
     setRollState("rolling-up")
     playPageTurnSound(audioEnabledRef.current)
 
@@ -215,7 +241,7 @@ export function MobileArcaneScroll({
       playBookCloseSound(audioEnabledRef.current)
       onReturnHome()
     }, 780)
-  }, [onReturnHome])
+  }, [onReturnHome, prefersReducedMotion])
 
   const scrollToChapter = (index: number) => {
     setActiveChapter(index)
@@ -224,11 +250,14 @@ export function MobileArcaneScroll({
       const containerRect = containerRef.current.getBoundingClientRect()
       const targetRect = targetEl.getBoundingClientRect()
       const offset = targetRect.top - containerRect.top + containerRef.current.scrollTop
-      containerRef.current.scrollTo({ top: Math.max(0, offset - 12), behavior: "smooth" })
+      containerRef.current.scrollTo({
+        top: Math.max(0, offset - 12),
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+      })
     }
   }
 
-  // Scroll listener updating scrollProgress & Chapter Scroll-Spy
+  // Scroll listener updating scrollProgress & Chapter Scroll-Spy using accurate viewport rects
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget
     const containerTop = el.scrollTop
@@ -237,14 +266,20 @@ export function MobileArcaneScroll({
       setScrollProgress(containerTop / maxScroll)
     }
 
+    const containerRect = el.getBoundingClientRect()
+    let matchedIdx = activeChapter
     chapterRefs.current.forEach((ref, idx) => {
       if (ref) {
-        const offset = ref.offsetTop - containerTop
-        if (offset < 280 && offset > -ref.offsetHeight + 60) {
-          setActiveChapter(idx)
+        const rect = ref.getBoundingClientRect()
+        const relTop = rect.top - containerRect.top
+        if (relTop < 220 && relTop > -rect.height + 80) {
+          matchedIdx = idx
         }
       }
     })
+    if (matchedIdx !== activeChapter) {
+      setActiveChapter(matchedIdx)
+    }
   }
 
   return (
@@ -261,8 +296,8 @@ export function MobileArcaneScroll({
 
       {/* Top Mechanical Spindle & Sticky Header */}
       <div className="sticky top-0 inset-x-0 z-40 bg-[#04070e]/95 backdrop-blur-2xl border-b border-[#FFD95A]/25 shadow-[0_10px_35px_rgba(0,0,0,0.85)]">
-        <CyberSpindleRod variant="top" isAnimating={rollState !== "open"}>
-          <div className="px-2.5 sm:px-4 py-2 flex items-center justify-between gap-1.5 min-w-0">
+        <CyberSpindleRod variant="top" isAnimating={!prefersReducedMotion && rollState !== "open"}>
+          <div className="px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
             {/* Return to Portfolio Home */}
             <button
               type="button"
@@ -274,11 +309,10 @@ export function MobileArcaneScroll({
               <ArrowLeft className="size-4" />
             </button>
 
-            {/* Quick Chapter Pill Switcher */}
+            {/* Quick Chapter Pill Switcher (dynamic for all chapters) */}
             <div className="flex items-center gap-1 p-0.5 rounded-xl bg-black/75 border border-white/15 text-xs font-mono min-w-0 overflow-x-auto no-scrollbar">
               {spells.map((s, idx) => {
-                const isDbs = s.realm.toLowerCase().includes("dbs")
-                const label = isDbs ? "01 DBS Bank" : "02 To The Point"
+                const label = `${String(idx + 1).padStart(2, "0")} ${s.realm}`
                 const isActive = activeChapter === idx
                 return (
                   <button
@@ -288,7 +322,7 @@ export function MobileArcaneScroll({
                     className={`px-2.5 sm:px-3 py-1 rounded-lg transition-all cursor-pointer whitespace-nowrap text-[10.5px] sm:text-[11.5px] font-medium shrink-0 ${
                       isActive
                         ? "bg-[var(--lume-primary,#4affb4)]/20 border border-[var(--lume-primary)]/50 text-white font-semibold shadow-[0_0_12px_rgba(74,255,180,0.25)]"
-                        : "text-white/40 hover:text-white"
+                        : "text-white/50 hover:text-white"
                     }`}
                   >
                     {label}
@@ -310,6 +344,14 @@ export function MobileArcaneScroll({
                 <VolumeX className="size-4" />
               )}
             </button>
+          </div>
+          {/* Embedded Compact Controls Row (Mode / Perf / Search) */}
+          <div className="px-2.5 sm:px-4 pb-1.5 pt-1 border-t border-white/5 flex items-center justify-between gap-2">
+            <ViewModeToggle />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <PerformanceToggle />
+              <SearchButton />
+            </div>
           </div>
         </CyberSpindleRod>
       </div>
@@ -334,7 +376,7 @@ export function MobileArcaneScroll({
                 : targetY,
           }}
           transition={{
-            duration: rollState === "rolling-up" ? 0.75 : 0.85,
+            duration: prefersReducedMotion ? 0 : rollState === "rolling-up" ? 0.75 : 0.85,
             ease: rollState === "rolling-up" ? [0.36, 0, 0.66, -0.56] : [0.16, 1, 0.3, 1],
           }}
           className={cn(

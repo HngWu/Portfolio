@@ -22,6 +22,7 @@ import {
 } from "lucide-react"
 import type { VaultDocument, DocumentFolder } from "@/lib/cv/documents"
 import { VAULT_FOLDERS } from "@/lib/cv/documents"
+import { resolveCandidateName } from "@/lib/content/utils"
 import type { ParsedContact, PortfolioContent } from "@/lib/content/portfolio"
 import { useViewModeStore } from "@/store/useViewModeStore"
 
@@ -32,6 +33,7 @@ export interface CvFileExplorerProps {
   onSelectDoc: (id: string) => void
   contact?: ParsedContact
   hero?: PortfolioContent["hero"]
+  candidateName?: string
 }
 
 export function CvFileExplorer({
@@ -41,7 +43,11 @@ export function CvFileExplorer({
   onSelectDoc,
   contact,
   hero,
+  candidateName,
 }: CvFileExplorerProps) {
+  const displayCandidateName = hero?.mark
+    ? resolveCandidateName(hero, candidateName, candidateName || "Tan Hng Wu")
+    : candidateName || "Software Engineer"
   const mode = useViewModeStore((state) => state.mode)
   const activeFolders = folders || VAULT_FOLDERS
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -144,7 +150,7 @@ export function CvFileExplorer({
         {/* Candidate Identity */}
         <div>
           <h3 className="text-base sm:text-lg font-bold font-display text-white tracking-tight">
-            {hero?.mark || "Software Engineer"}
+            {displayCandidateName}
           </h3>
           <p className="text-xs font-mono text-white/60 mt-0.5">
             {hero?.role || "Full Stack & Creative Developer"}
@@ -187,6 +193,7 @@ export function CvFileExplorer({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search credentials and documents"
             placeholder="Search credentials, hackathons, awards..."
             className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.04] focus:bg-white/[0.06] border border-white/10 focus:border-mode-accent/40 focus:ring-1 focus:ring-mode-accent/20 text-xs font-mono text-white placeholder-white/30 transition-all outline-none"
           />
@@ -194,6 +201,7 @@ export function CvFileExplorer({
             <button
               type="button"
               onClick={() => setSearchQuery("")}
+              aria-label="Clear credential search"
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
@@ -209,48 +217,64 @@ export function CvFileExplorer({
               <span className="text-[10px] font-mono text-white/40 px-1">
                 {filteredDocs.length} matching document{filteredDocs.length === 1 ? "" : "s"}
               </span>
-              {filteredDocs.map((doc) => {
-                const isSelected = selectedDocId === doc.id
-                return (
+              {filteredDocs.length === 0 ? (
+                <div className="p-4 rounded-xl border border-dashed border-white/10 bg-white/[0.015] text-center flex flex-col items-center gap-2.5 mt-1">
+                  <p className="text-xs font-mono text-white/60">
+                    No matching credentials for &ldquo;{searchQuery}&rdquo;
+                  </p>
                   <button
-                    key={doc.id}
                     type="button"
-                    onClick={() => onSelectDoc(doc.id)}
-                    className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5 group ${
-                      isSelected
-                        ? "bg-mode-accent/10 border-mode-accent/40 shadow-[0_0_20px_rgba(var(--mode-glow-rgb),0.15)] text-mode-accent-bright"
-                        : "bg-white/[0.015] hover:bg-white/[0.04] border-white/5 hover:border-white/10 text-white/85 group-hover:text-white"
-                    }`}
+                    onClick={() => setSearchQuery("")}
+                    className="px-3 py-1 rounded-lg bg-mode-accent/15 hover:bg-mode-accent/25 border border-mode-accent/30 text-[11px] font-mono text-mode-accent-bright transition-colors cursor-pointer"
                   >
-                    <div className="mt-0.5">{getFileIcon(doc, isSelected)}</div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span
-                          className={`text-xs truncate ${
-                            isSelected
-                              ? "text-mode-accent-bright font-bold"
-                              : "text-white/85 group-hover:text-white font-semibold"
-                          }`}
-                        >
-                          {doc.title}
-                        </span>
-                        {getFormatBadge(doc.format)}
-                      </div>
-                      <p className="text-[11px] text-white/50 truncate mt-0.5">{doc.subtitle}</p>
-                    </div>
+                    Reset search
                   </button>
-                )
-              })}
+                </div>
+              ) : (
+                filteredDocs.map((doc) => {
+                  const isSelected = selectedDocId === doc.id
+                  return (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() => onSelectDoc(doc.id)}
+                      className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5 group ${
+                        isSelected
+                          ? "bg-mode-accent/10 border-mode-accent/40 shadow-[0_0_20px_rgba(var(--mode-glow-rgb),0.15)] text-mode-accent-bright"
+                          : "bg-white/[0.015] hover:bg-white/[0.04] border-white/5 hover:border-white/10 text-white/85 group-hover:text-white"
+                      }`}
+                    >
+                      <div className="mt-0.5">{getFileIcon(doc, isSelected)}</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span
+                            className={`text-xs truncate ${
+                              isSelected
+                                ? "text-mode-accent-bright font-bold"
+                                : "text-white/85 group-hover:text-white font-semibold"
+                            }`}
+                          >
+                            {doc.title}
+                          </span>
+                          {getFormatBadge(doc.format)}
+                        </div>
+                        <p className="text-[11px] text-white/50 truncate mt-0.5">{doc.subtitle}</p>
+                      </div>
+                    </button>
+                  )
+                })
+              )}
             </div>
           ) : (
             // Hierarchical folder tree with granular folders
             activeFolders.map((folder) => {
-              const isExpanded = expandedFolders[folder.id]
+              const isExpanded = Boolean(expandedFolders[folder.id])
               return (
                 <div key={folder.id} className="flex flex-col">
                   {/* Folder Accordion Header */}
                   <button
                     type="button"
+                    aria-expanded={isExpanded}
                     onClick={() => toggleFolder(folder.id)}
                     className="flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-white/[0.03] text-xs font-mono text-white/60 hover:text-white transition-colors cursor-pointer select-none"
                   >
@@ -345,6 +369,9 @@ export function CvFileExplorer({
             )}
           </button>
         )}
+        <span className="sr-only" role="status" aria-live="polite">
+          {copied ? "Email address copied to clipboard" : ""}
+        </span>
 
         <div className="flex items-center gap-2">
           {contact?.github && (

@@ -16,6 +16,10 @@ export interface EducationLocation {
   caption: string;
   gpa?: string;
   honours?: string;
+  deepDiveDegree?: string;
+  deepDiveInstitution?: string;
+  deepDiveDate?: string;
+  deepDiveGpa?: string;
   thumbnail?: string;
   city?: string;
   country?: string;

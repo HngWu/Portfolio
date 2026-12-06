@@ -56,6 +56,8 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
   const [selectedIndex, setSelectedIndex] = React.useState(0)
   const listRef = React.useRef<HTMLDivElement>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
+  const dialogRef = React.useRef<HTMLDivElement>(null)
+  const previousFocusRef = React.useRef<HTMLElement | null>(null)
 
   const { navigateWithTransition } = usePageTransition()
   const toggleTheme = useThemeStore((state) => state.togglePrimaryColor)
@@ -66,6 +68,8 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
   // Listen for custom trigger from navbar
   React.useEffect(() => {
     const handleOpenPalette = () => {
+      setSearch("")
+      setSelectedIndex(0)
       setIsOpen(true)
     }
     window.addEventListener("open-command-palette", handleOpenPalette)
@@ -77,7 +81,13 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
-        setIsOpen((open) => !open)
+        setIsOpen((open) => {
+          if (!open) {
+            setSearch("")
+            setSelectedIndex(0)
+          }
+          return !open
+        })
       }
       if (e.key === "Escape" && isOpen) {
         setIsOpen(false)
@@ -88,12 +98,40 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
     return () => document.removeEventListener("keydown", down)
   }, [isOpen])
 
-  // Focus input when opened
+  // Manage focus save/restore, body scroll lock, and Tab focus trap when opened
   React.useEffect(() => {
-    if (isOpen) {
-      setSearch("")
-      setSelectedIndex(0)
-      setTimeout(() => inputRef.current?.focus(), 50)
+    if (!isOpen) return
+
+    previousFocusRef.current = document.activeElement as HTMLElement | null
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+
+    const timer = setTimeout(() => inputRef.current?.focus(), 50)
+
+    const handleTrap = (e: KeyboardEvent) => {
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+        if (focusable.length === 0) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
+    }
+
+    document.addEventListener("keydown", handleTrap)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener("keydown", handleTrap)
+      document.body.style.overflow = prevOverflow
+      previousFocusRef.current?.focus?.()
     }
   }, [isOpen])
 
@@ -236,6 +274,7 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
 
           {/* Lume-Glass Palette Card */}
           <motion.div
+            ref={dialogRef}
             initial={{ opacity: 0, scale: 0.96, y: -12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: -12 }}
@@ -269,6 +308,9 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
               
               <input
                 ref={inputRef}
+                aria-label="Search commands and portfolio"
+                aria-autocomplete="list"
+                aria-controls="command-palette-listbox"
                 className="w-full bg-transparent border-none focus:outline-none text-white font-mono placeholder:text-white/30 text-sm leading-relaxed"
                 placeholder="Type a command or search portfolio..."
                 value={search}
@@ -286,6 +328,7 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
                     setSearch("")
                     inputRef.current?.focus()
                   }}
+                  aria-label="Clear search"
                   className="p-1 mr-2 text-white/40 hover:text-white rounded-lg transition-colors cursor-pointer"
                   title="Clear search"
                 >
@@ -322,6 +365,9 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
             {/* Results List */}
             <div
               ref={listRef}
+              id="command-palette-listbox"
+              role="listbox"
+              aria-label="Command palette results"
               className="p-2 overflow-y-auto max-h-[55vh] scrollbar-custom relative z-10"
             >
               {filteredCommands.length > 0 ? (
@@ -343,6 +389,8 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
                           return (
                             <button
                               key={cmd.id}
+                              role="option"
+                              aria-selected={isSelected}
                               data-selected={isSelected}
                               onClick={() => handleAction(cmd)}
                               onMouseEnter={() => setSelectedIndex(globalIndex)}

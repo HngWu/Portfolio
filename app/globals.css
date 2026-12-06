@@ -342,8 +342,8 @@
     --mode-secondary-ember: #E67E22;
 
     --text-primary: rgba(255, 255, 255, 0.92);
-    --text-secondary: rgba(255, 255, 255, 0.55);
-    --text-muted: rgba(255, 255, 255, 0.28);
+    --text-secondary: rgba(255, 255, 255, 0.65);
+    --text-muted: rgba(255, 255, 255, 0.48);
     --text-accent: #4AFFB4;
     
     --background: #080808;
@@ -392,76 +392,6 @@
     --mode-primary-bright: #6AFFFF;
     --mode-secondary-laser: #F97316;
     --mode-secondary-quantum: #7C3AED;
-  }
-
-  /* === LIGHT THEME (FROSTED SILICA / ALABASTER) === */
-  :root.light {
-    --bg-void: #F8FAFC;
-    --bg-surface: #FFFFFF;
-    --bg-elevated: #F1F5F9;
-    --bg-overlay: #E2E8F0;
-
-    --glass-1: rgba(15, 23, 42, 0.02);
-    --glass-2: rgba(255, 255, 255, 0.75);
-    --glass-3: rgba(255, 255, 255, 0.90);
-    --glass-border: rgba(15, 23, 42, 0.08);
-    --glass-border-active: rgba(15, 23, 42, 0.20);
-    --glass-fill: rgba(255, 255, 255, 0.75);
-    --glass-fill-hover: rgba(255, 255, 255, 0.90);
-
-    --lume-primary: #059669;
-    --lume-secondary: #0284C7;
-    --lume-tertiary: #DB2777;
-    --lume-warm: #B45309;
-
-    --mode-accent: #B45309;
-    --mode-accent-bright: #D97706;
-    --mode-accent-deep: #78350F;
-    --mode-accent-soft: #FDE68A;
-    --mode-glow-rgb: 180, 83, 9;
-    --mode-bg-tint: rgba(180, 83, 9, 0.03);
-    --mode-text-accent: #92400E;
-
-    --text-primary: #0F172A;
-    --text-secondary: #475569;
-    --text-muted: #94A3B8;
-    --text-accent: #059669;
-
-    --background: #F8FAFC;
-    --foreground: #0F172A;
-
-    --card: #FFFFFF;
-    --card-foreground: #0F172A;
-    --popover: #FFFFFF;
-    --popover-foreground: #0F172A;
-    --primary: #059669;
-    --primary-foreground: #FFFFFF;
-    --secondary: #F1F5F9;
-    --secondary-foreground: #0F172A;
-    --muted: #F1F5F9;
-    --muted-foreground: #64748B;
-    --accent: #F1F5F9;
-    --accent-foreground: #0F172A;
-    --destructive: #DC2626;
-    --destructive-foreground: #FFFFFF;
-    --border: rgba(15, 23, 42, 0.08);
-    --input: rgba(15, 23, 42, 0.08);
-    --ring: #059669;
-
-    --color-success: #059669;
-    --color-warning: #D97706;
-    --color-error: #DC2626;
-    --color-info: #0284C7;
-  }
-
-  :root.light[data-mode="deep"] {
-    --mode-accent: #0284C7;
-    --mode-accent-bright: #0369A1;
-    --mode-accent-deep: #082F49;
-    --mode-accent-soft: #BAE6FD;
-    --mode-glow-rgb: 2, 132, 199;
-    --mode-bg-tint: rgba(2, 132, 199, 0.03);
-    --mode-text-accent: #075985;
   }
 }
 
@@ -624,39 +554,6 @@
 
 .group-hover\:animate-glitch-2 {
   animation: glitch-2 0.2s infinite reverse;
-}
-
-/* Custom Rune Cursor Styles (temporarily disabled) */
-/*
-body.rune-cursor,
-body.custom-cursor-active {
-  cursor: none !important;
-}
-*/
-
-
-#custom-cursor {
-  position: fixed;
-  pointer-events: none;
-  z-index: 99999;
-  width: 44px;
-  height: 44px;
-  transform: translate(-50%, -50%);
-  transition: opacity 0.3s ease, transform 0.2s ease;
-  opacity: 0;
-}
-
-#custom-cursor.active svg {
-  filter: drop-shadow(0 0 12px #C9A227cc) drop-shadow(0 0 20px #7B3FE488);
-  transform: scale(1.25) rotate(20deg);
-}
-
-#custom-cursor svg {
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 0 6px #C9A227cc) drop-shadow(0 0 14px #7B3FE488);
-  transition: all 0.2s ease;
-  transform-origin: 22px 34px;
 }
 
 /* === Command Menu Button Shimmer Revamp === */

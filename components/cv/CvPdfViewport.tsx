@@ -451,6 +451,7 @@ export function CvPdfViewport({
             type="button"
             onClick={handleReload}
             title="Reload document"
+            aria-label="Reload document"
             className="p-1.5 rounded-lg hover:bg-white/[0.06] text-white/60 hover:text-white transition-colors cursor-pointer flex items-center gap-1"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-mode-accent-bright" : ""}`} />
@@ -463,6 +464,7 @@ export function CvPdfViewport({
             rel="noopener noreferrer"
             className="p-1.5 rounded-lg hover:bg-white/[0.06] text-white/60 hover:text-mode-accent-bright transition-colors flex items-center gap-1"
             title="Open raw PDF file in new browser tab"
+            aria-label="Open raw PDF file in new browser tab"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Open Native</span>

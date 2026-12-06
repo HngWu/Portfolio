@@ -12,6 +12,11 @@ import rawEducationLocations from "@/data/education-locations.json";
 import { GoogleMapsSearchBar } from "./GoogleMapsSearchBar";
 import { GoogleMapsPlacePanel } from "./GoogleMapsPlacePanel";
 import { GoogleMapsControls } from "./GoogleMapsControls";
+import { ViewModeToggle } from "@/components/nav/ViewModeToggle";
+import { PerformanceToggle } from "@/components/nav/PerformanceToggle";
+import { SearchButton } from "@/components/nav/SearchButton";
+import { usePageTransition } from "@/hooks/usePageTransition";
+import { useNavigationStore } from "@/store/useNavigationStore";
 import { cn } from "@/lib/utils";
 import { Compass } from "lucide-react";
 
@@ -57,6 +62,12 @@ export function EducationMap({
   fullViewport = true,
   onSelectLocation,
 }: FullEducationMapProps) {
+  const { navigateWithTransition } = usePageTransition();
+
+  React.useEffect(() => {
+    useNavigationStore.getState().reportPageLoaded("/education");
+  }, []);
+
   // Transform dbEducation or customLocations to EducationLocation array
   const allLocations: EducationLocation[] = React.useMemo(() => {
     if (dbEducation && dbEducation.length > 0) {
@@ -71,6 +82,10 @@ export function EducationMap({
         endDate: edu.endDate || "Present",
         gpa: edu.gpa,
         honours: edu.honours,
+        deepDiveDegree: edu.deepDiveDegree,
+        deepDiveInstitution: edu.deepDiveInstitution,
+        deepDiveDate: edu.deepDiveDate,
+        deepDiveGpa: edu.deepDiveGpa,
         city: edu.city || "Singapore",
         country: edu.country || "Singapore",
         caption:
@@ -211,9 +226,29 @@ export function EducationMap({
     setSheetSnap("peek");
   }, []);
 
-  // Keyboard navigation (Arrow keys for prev/next)
+  // Keyboard navigation (Arrow keys for prev/next, Escape to collapse full sheet or exit)
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (sheetSnap === "full") {
+          setSheetSnap("half");
+        } else {
+          navigateWithTransition("/");
+        }
+        return;
+      }
+
+      if (isInput) return;
+
       if (e.key === "ArrowLeft") {
         handlePrev();
       } else if (e.key === "ArrowRight") {
@@ -223,7 +258,7 @@ export function EducationMap({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handlePrev, handleNext]);
+  }, [handlePrev, handleNext, sheetSnap, navigateWithTransition]);
 
   const handleRecenter = () => {
     setRecenterTrigger((prev) => prev + 1);
@@ -279,8 +314,13 @@ export function EducationMap({
         />
       </div>
 
-      {/* DESKTOP & TABLET MODE: Full Viewport Height Left Sidebar */}
-      <div className="hidden sm:flex fixed left-0 top-0 bottom-0 z-[450] w-full sm:w-[420px] md:w-[480px] lg:w-[520px] xl:w-[540px] flex-col p-4 sm:p-5 gap-3.5 bg-[#080808]/94 backdrop-blur-3xl border-r border-white/10 shadow-[24px_0_60px_rgba(0,0,0,0.92)]">
+      {/* DESKTOP & TABLET MODE: Left Sidebar (Collapses height cleanly when minimized so map remains interactive) */}
+      <div
+        className={cn(
+          "hidden sm:flex fixed left-0 top-0 z-[450] w-full sm:w-[420px] md:w-[480px] lg:w-[520px] xl:w-[540px] flex-col p-4 sm:p-5 gap-3.5 bg-[#080808]/94 backdrop-blur-3xl border-r border-white/10 shadow-[24px_0_60px_rgba(0,0,0,0.92)] transition-all duration-300",
+          isPlacePanelOpen ? "bottom-0" : "h-auto rounded-br-3xl border-b"
+        )}
+      >
         {/* Top Search & Category Filter Bar */}
         <GoogleMapsSearchBar
           searchQuery={searchQuery}
@@ -294,7 +334,7 @@ export function EducationMap({
           className="w-full shrink-0"
         />
 
-        {/* Full-Height Place Details Card Body */}
+        {/* Place Details Card Body */}
         {activeLocation ? (
           <GoogleMapsPlacePanel
             location={activeLocation}
@@ -306,13 +346,25 @@ export function EducationMap({
             isOpen={isPlacePanelOpen}
             onToggleOpen={() => setSheetSnap((prev) => (prev === "peek" ? "half" : "peek"))}
             isMobileSheet={false}
-            className="w-full flex-1 min-h-0"
+            className={isPlacePanelOpen ? "w-full flex-1 min-h-0" : "w-full shrink-0"}
           />
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center rounded-2xl bg-white/[0.02] border border-white/5">
-            <Compass className="size-10 text-white/30 mb-3" />
-            <p className="text-sm text-white/60 font-medium">No educational institutions found</p>
-            <p className="text-xs text-white/40 mt-1">Try clearing your search filter</p>
+          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center rounded-2xl bg-white/[0.02] border border-white/5 gap-3">
+            <Compass className="size-10 text-white/30" />
+            <div>
+              <p className="text-sm text-white/75 font-medium">No educational institutions found</p>
+              <p className="text-xs text-white/45 mt-1">Try clearing your search or category filter</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedCategory("all");
+              }}
+              className="px-3.5 py-1.5 rounded-xl bg-mode-accent/15 hover:bg-mode-accent/25 border border-mode-accent/35 text-xs font-mono text-mode-accent-bright transition-colors cursor-pointer"
+            >
+              Reset Filter
+            </button>
           </div>
         )}
       </div>
@@ -332,8 +384,20 @@ export function EducationMap({
         />
       </div>
 
-      {/* TOP-RIGHT VIEW CONTROLS: Map Layer (High-Res vs Minimal) & Basemap Theme (Dark vs Light) */}
-      <div className="fixed top-[calc(7.75rem+env(safe-area-inset-top,0px))] right-3.5 sm:top-6 sm:right-6 z-[450] pointer-events-auto">
+      {/* MOBILE EMBEDDED SHELL CONTROLS: Mode, Performance, Search */}
+      <div className="sm:hidden fixed top-[calc(7.75rem+env(safe-area-inset-top,0px))] left-3 z-[450] pointer-events-auto flex items-center gap-1.5">
+        <ViewModeToggle />
+        <PerformanceToggle />
+        <SearchButton />
+      </div>
+
+      {/* TOP-RIGHT VIEW CONTROLS: Desktop Shell Controls + Map Layer & Basemap Theme */}
+      <div className="fixed top-[calc(7.75rem+env(safe-area-inset-top,0px))] right-3.5 sm:top-6 sm:right-6 z-[450] pointer-events-auto flex flex-col items-end gap-2">
+        <div className="hidden sm:flex items-center gap-2">
+          <SearchButton />
+          <PerformanceToggle />
+          <ViewModeToggle />
+        </div>
         <GoogleMapsControls
           mode="layers-only"
           orientation="horizontal"
@@ -368,9 +432,9 @@ export function EducationMap({
         />
       </div>
 
-      {/* MOBILE MODE: Tri-State Google Maps Bottom Sheet */}
+      {/* MOBILE MODE: Tri-State Google Maps Bottom Sheet or Empty Recovery State */}
       <div className="sm:hidden fixed bottom-0 left-0 right-0 z-[450] pointer-events-auto">
-        {activeLocation && (
+        {activeLocation ? (
           <GoogleMapsPlacePanel
             location={activeLocation}
             currentIndex={activeIndex}
@@ -383,6 +447,23 @@ export function EducationMap({
             isMobileSheet={true}
             className="w-full"
           />
+        ) : (
+          <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-[#0a0a0a]/96 backdrop-blur-3xl border-t border-white/15 rounded-t-3xl flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-white">No matching institutions</p>
+              <p className="text-xs text-white/50">Reset filters to view milestones</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedCategory("all");
+              }}
+              className="px-3.5 py-2 rounded-xl bg-mode-accent/15 border border-mode-accent/35 text-xs font-mono text-mode-accent-bright shrink-0 cursor-pointer"
+            >
+              Clear filter
+            </button>
+          </div>
         )}
       </div>
 

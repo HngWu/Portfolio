@@ -176,6 +176,7 @@ export function DocxViewport({ doc }: DocxViewportProps) {
                 disabled={currentPage === 0}
                 className="p-1 rounded hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
                 title="Previous page"
+                aria-label="Previous page"
               >
                 <ChevronLeft className="w-4 h-4 text-white" />
               </button>
@@ -188,6 +189,7 @@ export function DocxViewport({ doc }: DocxViewportProps) {
                 disabled={currentPage >= pages.length - 1}
                 className="p-1 rounded hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
                 title="Next page"
+                aria-label="Next page"
               >
                 <ChevronRight className="w-4 h-4 text-white" />
               </button>

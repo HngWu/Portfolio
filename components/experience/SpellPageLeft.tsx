@@ -3,6 +3,7 @@
 import * as React from "react"
 import { SpellSigil } from "./SpellSigil"
 import type { SpellData } from "@/lib/content/experienceSpells"
+import { useViewModeStore } from "@/store/useViewModeStore"
 import {
   Calendar,
   Cpu,
@@ -102,6 +103,9 @@ function getCompanyIcon(realm: string) {
 
 export function SpellPageLeft({ spell, pageNumber, totalSpells, isRevealing = false }: SpellPageLeftProps) {
   const companyIcon = getCompanyIcon(spell.realm)
+  const mode = useViewModeStore((s) => s.mode)
+  const isDeepDive = mode === "deep"
+  const displayedIngredients = isDeepDive ? spell.ingredients : spell.ingredients.slice(0, 4)
 
   return (
     <motion.div
@@ -175,12 +179,12 @@ export function SpellPageLeft({ spell, pageNumber, totalSpells, isRevealing = fa
             </h3>
           </div>
           <span className="text-[9px] font-mono text-white/40 uppercase hidden sm:inline">
-            Production Stack
+            {isDeepDive ? "Full System Stack" : "Key Stack"}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
-          {spell.ingredients.map((ing, idx) => (
+          {displayedIngredients.map((ing, idx) => (
             <div
               key={idx}
               className="flex items-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 rounded-xl bg-white/[0.025] border border-white/10 hover:border-[var(--lume-primary)]/50 hover:bg-white/[0.05] transition-all group/skill cursor-default"
@@ -207,7 +211,9 @@ export function SpellPageLeft({ spell, pageNumber, totalSpells, isRevealing = fa
           <Sparkles className="size-3 text-[var(--lume-primary,#4affb4)]" />
           Page {pageNumber * 2 - 1}
         </span>
-        <span className="tracking-wider uppercase hidden sm:inline">Tan Hng Wu // Dossier</span>
+        <span className="tracking-wider uppercase hidden sm:inline">
+          {isDeepDive ? "Deep-Dive Spec // Systems" : "Quick-Pitch Overview"}
+        </span>
       </div>
 
       {/* Subtle outer paper edge stacking lines (simulating book depth) */}

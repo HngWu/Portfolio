@@ -40,10 +40,16 @@ export default function EducationMapLeaflet({
   const tileLayerRef = React.useRef<L.TileLayer | null>(null);
   const hasAnimatedEntry = React.useRef<boolean>(false);
   const onMapClickRef = React.useRef(onMapClick);
+  const sheetSnapRef = React.useRef(sheetSnap);
+  const [hasTileError, setHasTileError] = React.useState(false);
 
   React.useEffect(() => {
     onMapClickRef.current = onMapClick;
   }, [onMapClick]);
+
+  React.useEffect(() => {
+    sheetSnapRef.current = sheetSnap;
+  }, [sheetSnap]);
 
   // Basemap configuration: Default Minimalist Gray Canvas vs High-Resolution Street Map
   const getTileConfig = React.useCallback(
@@ -150,6 +156,9 @@ export default function EducationMapLeaflet({
       detectRetina: Boolean(tileConfig.detectRetina),
     }).addTo(map);
 
+    tileLayer.on("tileerror", () => setHasTileError(true));
+    tileLayer.on("load", () => setHasTileError(false));
+
     tileLayerRef.current = tileLayer;
     mapRef.current = map;
 
@@ -159,14 +168,17 @@ export default function EducationMapLeaflet({
       if (!activeId) {
         setTimeout(() => {
           if (mapRef.current) {
-            const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
+            const isDesktop = typeof window !== "undefined" && window.innerWidth >= 640;
+            const prefersReduced =
+              typeof window !== "undefined" &&
+              window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             const zoom = 12;
             const targetPoint = mapRef.current.project([1.3521, 103.8198], zoom);
             const pixelOffsetX = isDesktop ? -240 : 0;
             const offsetLatLng = mapRef.current.unproject(targetPoint.add([pixelOffsetX, 0]), zoom);
 
             mapRef.current.flyTo(offsetLatLng, zoom, {
-              duration: 1.5,
+              duration: prefersReduced ? 0 : 1.5,
               easeLinearity: 0.25,
             });
           }
@@ -193,6 +205,7 @@ export default function EducationMapLeaflet({
   React.useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    setHasTileError(false);
     const tileConfig = getTileConfig(theme, mapStyle);
 
     const newLayer = L.tileLayer(tileConfig.url, {
@@ -202,6 +215,9 @@ export default function EducationMapLeaflet({
       maxNativeZoom: tileConfig.maxNativeZoom ?? 16,
       detectRetina: Boolean(tileConfig.detectRetina),
     }).addTo(map);
+
+    newLayer.on("tileerror", () => setHasTileError(true));
+    newLayer.on("load", () => setHasTileError(false));
 
     if (tileLayerRef.current) {
       tileLayerRef.current.remove();
@@ -227,16 +243,20 @@ export default function EducationMapLeaflet({
   React.useEffect(() => {
     const map = mapRef.current;
     if (recenterTrigger > 0 && map) {
-      const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
+      const isDesktop = typeof window !== "undefined" && window.innerWidth >= 640;
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const zoom = 12;
       const targetPoint = map.project([1.3521, 103.8198], zoom);
       const pixelOffsetX = isDesktop ? -240 : 0;
       let pixelOffsetY = 0;
+      const currentSnap = sheetSnapRef.current;
       if (!isDesktop) {
         const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-        if (sheetSnap === "half") {
+        if (currentSnap === "half") {
           pixelOffsetY = Math.round(vh * 0.22);
-        } else if (sheetSnap === "peek") {
+        } else if (currentSnap === "peek") {
           pixelOffsetY = 35;
         }
       }
@@ -244,11 +264,11 @@ export default function EducationMapLeaflet({
       const offsetLatLng = map.unproject(targetPoint.add([pixelOffsetX, pixelOffsetY]), zoom);
 
       map.flyTo(offsetLatLng, zoom, {
-        duration: 1.2,
+        duration: prefersReduced ? 0 : 1.2,
         easeLinearity: 0.25,
       });
     }
-  }, [recenterTrigger, sheetSnap]);
+  }, [recenterTrigger]);
 
   // 6. Render & Manage Markers (permanently visible across all layer styles and themes)
   React.useEffect(() => {
@@ -295,12 +315,11 @@ export default function EducationMapLeaflet({
     });
   }, [locations, onSelectLocation]);
 
-  // 7. Update active marker highlight, theme colors, and map camera
+  // 7a. Update active marker icon styling without re-triggering camera flyTo on theme/sheet snap changes
   React.useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    // Update icons for all markers whenever activeId or theme changes
     locations.forEach((loc, index) => {
       const marker = markersRef.current.get(loc.id);
       if (marker) {
@@ -315,39 +334,41 @@ export default function EducationMapLeaflet({
         marker.setIcon(newIcon);
       }
     });
+  }, [activeId, locations, theme]);
 
-    if (!activeId) return;
+  // 7b. Smoothly pan camera ONLY when the active milestone or filtered list changes
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !activeId) return;
+
     const activeLoc = locations.find((l) => l.id === activeId);
     if (!activeLoc) return;
 
-    // Smart Camera Pan: Zoom-invariant pixel projection offset
-    // On desktop: offset camera left by 240px so landmark is centered in open right canvas
-    // On mobile: offset camera down dynamically based on bottom sheet snap point
-    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
-    
-    // Check if target milestone is university level (e.g. NUS / Stanford)
+    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 640;
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     const isUniversity =
       (activeLoc.name + " " + activeLoc.program).toLowerCase().includes("university") ||
       (activeLoc.name + " " + activeLoc.program).toLowerCase().includes("nus") ||
       (activeLoc.name + " " + activeLoc.program).toLowerCase().includes("bcomp");
 
-    // Level-tailored zoom:
-    // University campuses (like NUS Kent Ridge) span ~150 hectares across ridges, best viewed at ~14.2 - 14.5.
-    // Schools (primary/secondary/diploma) are compact campuses best viewed at ~15.5.
     const defaultLevelZoom = isUniversity ? 14.2 : 15.4;
     const currentZoom = map.getZoom();
     const targetZoom = currentZoom >= 14 ? Math.max(currentZoom, defaultLevelZoom) : defaultLevelZoom;
 
     const pixelOffsetX = isDesktop ? -240 : 0;
-    
+
     let pixelOffsetY = 0;
+    const currentSnap = sheetSnapRef.current;
     if (!isDesktop) {
       const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-      if (sheetSnap === "half") {
+      if (currentSnap === "half") {
         pixelOffsetY = Math.round(vh * 0.22);
-      } else if (sheetSnap === "peek") {
+      } else if (currentSnap === "peek") {
         pixelOffsetY = 35;
-      } else if (sheetSnap === "full") {
+      } else if (currentSnap === "full") {
         pixelOffsetY = 0;
       }
     }
@@ -356,33 +377,27 @@ export default function EducationMapLeaflet({
     const offsetPoint = targetPoint.add([pixelOffsetX, pixelOffsetY]);
     const offsetLatLng = map.unproject(offsetPoint, targetZoom);
 
-    // Calculate distance between current center and destination to scale duration and easing curve
     const currentCenter = map.getCenter();
     const distMeters = currentCenter.distanceTo(L.latLng(activeLoc.lat, activeLoc.lng));
     const distKm = distMeters / 1000;
 
-    // Dynamically scale flight parameters:
-    // Long flight (> 6km, such as across Singapore into/out of University level):
-    // Use an extended cinematic duration (1.75s) with a gentle easing curve so the map
-    // smoothly ascends, glides across Singapore, and softly descends into campus.
-    // Short hop (< 2km, like between Yishun primary & secondary): 0.9s snappy pan.
     let flightDuration = 1.2;
     let easeLinearity = 0.25;
 
     if (distKm > 6) {
       flightDuration = 1.75;
-      easeLinearity = 0.20;
+      easeLinearity = 0.2;
     } else if (distKm <= 2) {
       flightDuration = 0.9;
-      easeLinearity = 0.30;
+      easeLinearity = 0.3;
     }
 
     map.flyTo(offsetLatLng, targetZoom, {
-      duration: flightDuration,
+      duration: prefersReduced ? 0 : flightDuration,
       easeLinearity,
       noMoveStart: true,
     });
-  }, [activeId, locations, sheetSnap, theme]);
+  }, [activeId, locations]);
 
   const containerClasses = [
     "education-map-container",
@@ -397,6 +412,23 @@ export default function EducationMapLeaflet({
   return (
     <div className={containerClasses}>
       <div ref={containerRef} className="w-full h-full" />
+      {hasTileError && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[460] px-3 py-1.5 rounded-full bg-black/90 border border-amber-500/40 text-amber-300 text-xs font-mono flex items-center gap-2 shadow-lg pointer-events-auto"
+        >
+          <span>Map tiles failed to load. Check network or switch layer.</span>
+          <button
+            type="button"
+            onClick={() => setHasTileError(false)}
+            aria-label="Dismiss map error notice"
+            className="text-white/60 hover:text-white cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -10,14 +10,17 @@ import {
   ArrowUpRight,
   Star,
 } from "lucide-react"
-import type { PositionedSkillNode, CelestialHouseDef, SkillCategoryDef } from "@/types/skill-tree"
+import type { PositionedSkillNode, CelestialHouseDef, SkillCategoryDef, CelestialHouse } from "@/types/skill-tree"
 import { GlassCard } from "@/components/ui/GlassCard"
-import { playBrassClick, playStarChime } from "@/lib/skills/astrolabeAudio"
+import { playBrassClick } from "@/lib/skills/astrolabeAudio"
+import { useViewModeStore } from "@/store/useViewModeStore"
 
 export interface AstrolabeRoadmapAccordionProps {
   nodes: PositionedSkillNode[]
   houses: (CelestialHouseDef | SkillCategoryDef)[]
   onSelectNode: (nodeId: string) => void
+  selectedHouse?: CelestialHouse | "all"
+  onResetHouse?: () => void
   isMuted?: boolean
 }
 
@@ -33,12 +36,22 @@ export function AstrolabeRoadmapAccordion({
   nodes,
   houses,
   onSelectNode,
+  selectedHouse = "all",
+  onResetHouse,
   isMuted = false,
 }: AstrolabeRoadmapAccordionProps) {
+  const mode = useViewModeStore((s) => s.mode)
+  const isDeepDive = mode === "deep"
+
+  const visibleNodes = React.useMemo(() => {
+    if (!selectedHouse || selectedHouse === "all") return nodes
+    return nodes.filter((n) => n.category === selectedHouse)
+  }, [nodes, selectedHouse])
+
   // Memoized grouping of nodes by tier
   const { tiersMap, sortedTiers } = React.useMemo(() => {
     const map = new Map<number, PositionedSkillNode[]>()
-    for (const node of nodes) {
+    for (const node of visibleNodes) {
       if (!map.has(node.tier)) {
         map.set(node.tier, [])
       }
@@ -46,9 +59,8 @@ export function AstrolabeRoadmapAccordion({
     }
     const sorted = Array.from(map.keys()).sort((a, b) => a - b)
     return { tiersMap: map, sortedTiers: sorted }
-  }, [nodes])
+  }, [visibleNodes])
 
-  // Default all tiers to open for seamless reading
   const [openTiers, setOpenTiers] = React.useState<Record<number, boolean>>({
     1: true,
     2: true,
@@ -63,59 +75,54 @@ export function AstrolabeRoadmapAccordion({
   }
 
   const handleNodeClick = (nodeId: string) => {
-    playStarChime(isMuted)
+    // Delegate chime playback to parent selection handler so audio plays only once
     onSelectNode(nodeId)
+  }
+
+  if (sortedTiers.length === 0) {
+    return (
+      <GlassCard className="p-8 text-center flex flex-col items-center gap-3 border-white/10">
+        <Sparkles className="size-6 text-white/40" />
+        <p className="text-sm font-medium text-white/75">
+          No constellation skills found in this celestial house.
+        </p>
+        {onResetHouse && (
+          <button
+            type="button"
+            onClick={onResetHouse}
+            className="px-4 py-2 rounded-xl bg-mode-accent/15 hover:bg-mode-accent/25 border border-mode-accent/35 text-xs font-mono text-mode-accent-bright transition-colors cursor-pointer"
+          >
+            Show All Houses
+          </button>
+        )}
+      </GlassCard>
+    )
   }
 
   return (
     <div className="w-full space-y-4">
-      {/* Screen-reader accessible semantic <ol> structure for WCAG AAA compliance */}
-      <ol className="sr-only" aria-label="Celestial skill progression roadmap">
+      <div className="space-y-4" role="list" aria-label="Celestial Constellation Tiers">
         {sortedTiers.map((tier) => {
           const tierNodes = tiersMap.get(tier) || []
           const tierTitle = TIER_TITLES[tier] || `Tier ${tier} Constellations`
-          return (
-            <li key={`sr-tier-${tier}`}>
-              <h3>
-                Tier {tier}: {tierTitle}
-              </h3>
-              <ol>
-                {tierNodes.map((node) => (
-                  <li key={`sr-node-${node.id}`}>
-                    <span>
-                      {node.label} - Status: {node.status}
-                      {node.masteryPercentage !== undefined ? ` (${node.masteryPercentage}% resonance)` : ""}
-                    </span>
-                    <p>{node.description}</p>
-                  </li>
-                ))}
-              </ol>
-            </li>
-          )
-        })}
-      </ol>
-
-      {/* Visual Expandable Glass Accordions */}
-      <div className="space-y-4" role="list" aria-label="Celestial Constellation Tiers">
-        {sortedTiers.map((tier) => {
-          const tierNodes = tiersMap.get(tier)!
-          const isOpen = openTiers[tier] ?? true
+          const isOpen = !!openTiers[tier]
+          const headerId = `astrolabe-tier-header-${tier}`
+          const panelId = `astrolabe-tier-panel-${tier}`
           const masteredCount = tierNodes.filter((n) => n.status === "mastered").length
-          const tierTitle = TIER_TITLES[tier] || `Tier ${tier} Competencies`
-          const headerId = `tier-${tier}-header`
-          const panelId = `tier-${tier}-panel`
 
           return (
             <div key={tier} role="listitem">
-              <GlassCard className="overflow-hidden border border-white/10 shadow-lg">
-                {/* Tier Header Accordion Toggle with 48px touch target */}
+              <GlassCard
+                interactive={false}
+                className="overflow-hidden border border-white/10 transition-colors"
+              >
                 <button
                   type="button"
                   id={headerId}
-                  onClick={() => toggleTier(tier)}
                   aria-expanded={isOpen}
                   aria-controls={panelId}
-                  className="w-full p-4 md:p-5 min-h-[48px] flex items-center justify-between text-left cursor-pointer hover:bg-white/[0.03] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
+                  onClick={() => toggleTier(tier)}
+                  className="w-full min-h-[52px] flex items-center justify-between gap-4 p-4 md:p-5 text-left transition-colors hover:bg-white/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/60"
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-mono px-2.5 py-1 rounded bg-white/10 text-white/90 border border-white/10 shadow-sm">
@@ -139,7 +146,6 @@ export function AstrolabeRoadmapAccordion({
                   </div>
                 </button>
 
-                {/* Collapsible Accordion Content */}
                 <AnimatePresence initial={false}>
                   {isOpen && (
                     <motion.div
@@ -158,18 +164,11 @@ export function AstrolabeRoadmapAccordion({
                           const houseColor = houseDef?.color || "#4AFFB4"
 
                           return (
-                            <div
+                            <button
                               key={node.id}
-                              role="button"
-                              tabIndex={0}
+                              type="button"
                               onClick={() => handleNodeClick(node.id)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault()
-                                  handleNodeClick(node.id)
-                                }
-                              }}
-                              className="p-4 min-h-[48px] rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.08] hover:border-white/20 transition-all duration-200 cursor-pointer space-y-3 focus:outline-none focus:ring-1 focus:ring-amber-400/60"
+                              className="w-full text-left p-4 min-h-[48px] rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.08] hover:border-white/20 transition-all duration-200 cursor-pointer space-y-3 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/60"
                               aria-label={`Inspect ${node.label}, ${node.status}`}
                             >
                               <div className="flex items-start justify-between gap-3">
@@ -198,7 +197,12 @@ export function AstrolabeRoadmapAccordion({
                                   </h4>
                                 </div>
 
-                                <div className="shrink-0">
+                                <div className="shrink-0 flex items-center gap-2">
+                                  {isDeepDive && node.masteryPercentage !== undefined && (
+                                    <span className="text-[10px] font-mono text-mode-accent-bright px-2 py-0.5 rounded bg-mode-accent/10 border border-mode-accent/25">
+                                      {node.masteryPercentage}%
+                                    </span>
+                                  )}
                                   {node.status === "mastered" && (
                                     <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[0_0_8px_rgba(16,185,129,0.2)]">
                                       <CheckCircle2 className="size-3" /> Mastered
@@ -217,9 +221,22 @@ export function AstrolabeRoadmapAccordion({
                                 </div>
                               </div>
 
-                              <p className="text-xs text-white/70 leading-relaxed line-clamp-2">
+                              <p className={`text-xs text-white/70 leading-relaxed ${isDeepDive ? "" : "line-clamp-2"}`}>
                                 {node.description}
                               </p>
+
+                              {isDeepDive && node.skills && node.skills.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {node.skills.slice(0, 6).map((sk) => (
+                                    <span
+                                      key={sk}
+                                      className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/[0.04] border border-white/10 text-white/65"
+                                    >
+                                      {sk}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
 
                               {node.linkedProject && (
                                 <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs font-mono text-amber-300">
@@ -227,7 +244,7 @@ export function AstrolabeRoadmapAccordion({
                                   <ArrowUpRight className="size-3.5" />
                                 </div>
                               )}
-                            </div>
+                            </button>
                           )
                         })}
                       </div>

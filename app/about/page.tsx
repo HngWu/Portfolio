@@ -49,7 +49,8 @@ export default function AboutPage() {
   const scrollToSanctum = () => {
     const el = document.getElementById("sanctum-grid")
     if (el) {
-      el.scrollIntoView({ behavior: "smooth" })
+      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      el.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth" })
     }
   }
 
@@ -103,6 +104,7 @@ export default function AboutPage() {
             <div className="inline-flex items-center p-1 rounded-full bg-black/60 border border-white/15 backdrop-blur-md font-mono text-[10px] pointer-events-auto">
               <button
                 type="button"
+                aria-pressed={heroMode === "parallax"}
                 onClick={() => setHeroMode("parallax")}
                 className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
                   heroMode === "parallax"
@@ -114,6 +116,7 @@ export default function AboutPage() {
               </button>
               <button
                 type="button"
+                aria-pressed={heroMode === "3d"}
                 onClick={() => setHeroMode("3d")}
                 className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
                   heroMode === "3d"

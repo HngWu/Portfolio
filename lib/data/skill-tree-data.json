@@ -39,7 +39,7 @@
       "skills": ["Data Structures", "Algorithms", "Discrete Math", "OOP", "C++ / Java"],
       "linkedProject": {
         "title": "TriviaDuel",
-        "url": "/projects/triviaduel",
+        "url": "/projects/trivia-duel",
         "description": "Real-time multiplayer trivia platform with resilient AI generation.",
         "badge": "Full-Stack & Algorithms"
       }
@@ -57,7 +57,7 @@
       "skills": ["Next.js 16", "React 19", "TypeScript", "Tailwind CSS v4", "Zustand"],
       "linkedProject": {
         "title": "LumeGlass Portfolio",
-        "url": "/projects/lumeglassportfolio",
+        "url": "/projects/portfolio",
         "description": "Cinematic, dark minimalist portfolio showing modern animations and 3D visual elements.",
         "badge": "Web Architecture"
       }
@@ -99,7 +99,7 @@
       "skills": ["Three.js", "React Three Fiber", "GLSL Shaders", "GSAP 3", "WebGL"],
       "linkedProject": {
         "title": "LumeGlass Portfolio",
-        "url": "/projects/lumeglassportfolio",
+        "url": "/projects/portfolio",
         "description": "Cinematic, dark minimalist portfolio showing modern animations and 3D visual elements.",
         "badge": "3D Portfolio"
       }
@@ -117,7 +117,7 @@
       "skills": ["Distributed Consensus", "Raft", "LSM-Trees", "gRPC", "Concurrency"],
       "linkedProject": {
         "title": "Chronos DB",
-        "url": "https://github.com",
+        "url": "https://github.com/HngWu",
         "description": "High-throughput time-series and key-value distributed storage engine with Raft replication.",
         "badge": "Distributed Systems"
       }

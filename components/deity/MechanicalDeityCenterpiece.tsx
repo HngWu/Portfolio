@@ -35,12 +35,14 @@ export function MechanicalDeityCenterpiece({
   const toggleSound = useMechanicalDeityStore((s) => s.toggleSound)
   const setReducedMotion = useMechanicalDeityStore((s) => s.setReducedMotion)
 
-  // Motion physics state (colossal momentum lerp)
+  // Motion physics state (colossal momentum lerp, halts idle rAF when converged)
   const targetXRef = useRef(0)
   const targetYRef = useRef(0)
   const currentXRef = useRef(0)
   const currentYRef = useRef(0)
   const rafIdRef = useRef<number | null>(null)
+  const cachedRectRef = useRef<DOMRect | null>(null)
+  const wakePhysicsRef = useRef<() => void>(() => {})
 
   // Check user preference for reduced motion
   useEffect(() => {
@@ -53,18 +55,21 @@ export function MechanicalDeityCenterpiece({
     }
   }, [setReducedMotion])
 
-  // Smoothed 3D Momentum Loop
+  // Smoothed 3D Momentum Loop (auto-suspends when settled at zero velocity)
   useEffect(() => {
     if (reducedMotion) {
       if (cardRef.current) {
         cardRef.current.style.transform = "rotateX(0deg) rotateY(0deg)"
       }
+      wakePhysicsRef.current = () => {}
       return
     }
 
     const DAMPING = 0.045 // Colossal, heavy mechanical inertia
 
     const updatePhysics = () => {
+      rafIdRef.current = null
+
       // Lerp current values towards target
       currentXRef.current += (targetXRef.current - currentXRef.current) * DAMPING
       currentYRef.current += (targetYRef.current - currentYRef.current) * DAMPING
@@ -84,7 +89,6 @@ export function MechanicalDeityCenterpiece({
 
       // Parallax Layer Shifts (Stereo depth effect)
       if (bgRef.current) {
-        // Deep Space Background: Recedes (-60px) and moves counter-intuitively
         const bgShiftX = normX * -12
         const bgShiftY = normY * -12
         bgRef.current.style.transform = `translate3d(${bgShiftX.toFixed(2)}px, ${bgShiftY.toFixed(
@@ -93,7 +97,6 @@ export function MechanicalDeityCenterpiece({
       }
 
       if (bodyRef.current) {
-        // Deity Body: Midground (+20px)
         const bodyShiftX = normX * 6
         const bodyShiftY = normY * 6
         bodyRef.current.style.transform = `translate3d(${bodyShiftX.toFixed(2)}px, ${bodyShiftY.toFixed(
@@ -102,7 +105,6 @@ export function MechanicalDeityCenterpiece({
       }
 
       if (fgRef.current) {
-        // Foreground Greatsword & Asteroids (+75px): Strong forward pop
         const fgShiftX = normX * 24
         const fgShiftY = normY * 24
         fgRef.current.style.transform = `translate3d(${fgShiftX.toFixed(2)}px, ${fgShiftY.toFixed(
@@ -110,14 +112,27 @@ export function MechanicalDeityCenterpiece({
         )}px, 75px) scale(1.08)`
       }
 
-      rafIdRef.current = requestAnimationFrame(updatePhysics)
+      const settled =
+        Math.abs(targetXRef.current - normX) < 0.0005 &&
+        Math.abs(targetYRef.current - normY) < 0.0005
+
+      if (!settled) {
+        rafIdRef.current = requestAnimationFrame(updatePhysics)
+      }
     }
 
-    rafIdRef.current = requestAnimationFrame(updatePhysics)
+    const wake = () => {
+      if (rafIdRef.current === null) {
+        rafIdRef.current = requestAnimationFrame(updatePhysics)
+      }
+    }
+    wakePhysicsRef.current = wake
 
     return () => {
-      if (rafIdRef.current) {
+      wakePhysicsRef.current = () => {}
+      if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current)
+        rafIdRef.current = null
       }
     }
   }, [reducedMotion])
@@ -125,7 +140,8 @@ export function MechanicalDeityCenterpiece({
   const handleMouseMove = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (!containerRef.current) return
-      const rect = containerRef.current.getBoundingClientRect()
+      const rect = cachedRectRef.current || containerRef.current.getBoundingClientRect()
+      cachedRectRef.current = rect
       if (rect.width === 0 || rect.height === 0) return
 
       const pixelX = e.clientX - rect.left
@@ -139,18 +155,25 @@ export function MechanicalDeityCenterpiece({
       targetYRef.current = normY
 
       setMouseCoordinates(normX, normY, pixelX, pixelY)
+      wakePhysicsRef.current()
     },
     [setMouseCoordinates]
   )
 
   const handleMouseEnter = useCallback(() => {
+    if (containerRef.current) {
+      cachedRectRef.current = containerRef.current.getBoundingClientRect()
+    }
     setHovered(true)
+    wakePhysicsRef.current()
   }, [setHovered])
 
   const handleMouseLeave = useCallback(() => {
     setHovered(false)
+    cachedRectRef.current = null
     targetXRef.current = 0
     targetYRef.current = 0
+    wakePhysicsRef.current()
   }, [setHovered])
 
   return (

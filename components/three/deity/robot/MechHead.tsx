@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useRef, useMemo } from "react"
+import React, { useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
 import { useDeityControls } from "@/store/useDeityControls"
@@ -32,25 +32,10 @@ export function MechHead({
 }: MechHeadProps) {
   const headRootRef = useRef<THREE.Group>(null)
   const crownGroupRef = useRef<THREE.Group>(null)
-  const aureoleRef = useRef<THREE.Group>(null)
   const thirdEyeRef = useRef<THREE.Mesh>(null)
   const opticalGazeRef = useRef<THREE.Mesh>(null)
 
   const kineticPulse = useDeityControls((s) => s.kineticPulse)
-
-  // 13 Radiant Sunburst Aureole Spikes (Cathedral Halo)
-  const aureoleRays = useMemo(() => {
-    return Array.from({ length: 13 }, (_, i) => {
-      // Fan across -110 deg to +110 deg
-      const angle = -Math.PI * 0.62 + (i * (Math.PI * 1.24)) / 12
-      const radius = 0.52
-      const x = Math.cos(angle) * radius
-      const y = Math.sin(angle) * radius + 0.18
-      const rotZ = angle - Math.PI / 2
-      const length = 0.38 + Math.sin(i * 0.45) * 0.12
-      return { id: i, x, y, rotZ, length }
-    })
-  }, [])
 
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime()
@@ -89,16 +74,7 @@ export function MechHead({
     }
 
     // ──────────────────────────────────────────────────────────
-    // 2. Cathedral Aureole Gentle Sway & Precession
-    // ──────────────────────────────────────────────────────────
-    if (aureoleRef.current) {
-      const sway = Math.sin(t * 1.2) * 0.03
-      aureoleRef.current.rotation.z = sway
-      aureoleRef.current.rotation.y = Math.sin(t * 0.8) * 0.04
-    }
-
-    // ──────────────────────────────────────────────────────────
-    // 3. Floating Archon Crown Precession
+    // 2. Floating Archon Crown Precession
     // ──────────────────────────────────────────────────────────
     if (crownGroupRef.current) {
       crownGroupRef.current.position.y = 0.68 + Math.sin(t * 1.6) * 0.04
@@ -176,36 +152,7 @@ export function MechHead({
       </mesh>
 
       {/* ────────────────────────────────────────────────────────── */}
-      {/* 3. Radiant Cathedral Aureole (Sacred Sunburst Halo)        */}
-      {/* ────────────────────────────────────────────────────────── */}
-      <group ref={aureoleRef} position={[0, 0.08, -0.12]}>
-        {/* Inner Aureole Halo Arch */}
-        <mesh material={crownGoldMaterial}>
-          <torusGeometry args={[0.48, 0.018, 12, 48, Math.PI * 1.3]} />
-        </mesh>
-
-        {/* Mid Halo Ring with Runic Glyphs */}
-        <mesh material={crownGoldMaterial}>
-          <torusGeometry args={[0.62, 0.012, 8, 48, Math.PI * 1.3]} />
-        </mesh>
-
-        {/* 13 Radiant Golden Sunburst Spikes */}
-        {aureoleRays.map((ray) => (
-          <group key={ray.id} position={[ray.x, ray.y, 0]} rotation={[0, 0, ray.rotZ]}>
-            {/* Tapered Golden Ray */}
-            <mesh position={[0, ray.length * 0.5, 0]} material={crownGoldMaterial}>
-              <coneGeometry args={[0.024, ray.length, 4]} />
-            </mesh>
-            {/* Celestial Radiant Diamond Finial */}
-            <mesh position={[0, ray.length + 0.03, 0]} material={visorGlowMaterial}>
-              <octahedronGeometry args={[0.022]} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-
-      {/* ────────────────────────────────────────────────────────── */}
-      {/* 4. Ceremonial Fluted Nemes / Seraphic Head Cowl            */}
+      {/* 3. Ceremonial Fluted Nemes / Seraphic Head Cowl            */}
       {/* ────────────────────────────────────────────────────────── */}
       {/* Left Nemes Flange */}
       <group position={[-0.19, 0.08, 0.02]} rotation={[0.1, -0.12, 0.18]}>

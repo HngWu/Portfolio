@@ -129,7 +129,7 @@ function samplePalette(): { palette: RuntimePalette; isDeep: boolean; isLight: b
 
   const root = document.documentElement
   const isDeep = root.getAttribute('data-mode') === 'deep'
-  const isLight = root.classList.contains('light')
+  const isLight = false
   const computed = window.getComputedStyle(root)
 
   const fallback = isDeep ? DEFAULT_DEEP_PALETTE : DEFAULT_QUICK_PALETTE
@@ -297,7 +297,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     })
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-mode', 'class'],
+      attributeFilter: ['data-mode'],
     })
 
     // 3. Performance store subscription for background FX toggle
@@ -398,10 +398,13 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
 
       const target = e.target as Element | null
       const tileEl = target?.closest?.('[data-bento-tile]') as HTMLElement | null
+      const tileChanged = tileEl !== hoveredTileElRef.current
       hoveredTileElRef.current = tileEl
       if (tileEl) {
-        tileRef.current.tileId = tileEl.getAttribute('data-bento-tile') || tileEl.id || null
-        cachedTileRectRef.current = tileEl.getBoundingClientRect()
+        if (tileChanged || !cachedTileRectRef.current) {
+          tileRef.current.tileId = tileEl.getAttribute('data-bento-tile') || tileEl.id || null
+          cachedTileRectRef.current = tileEl.getBoundingClientRect()
+        }
       } else {
         cachedTileRectRef.current = null
       }
@@ -452,7 +455,6 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       const sinceActivity = now - lastActivityTime
       const isIdleThrottled =
         sinceActivity > IDLE_GRACE_MS &&
-        !pointerRef.current.active &&
         tileRef.current.intensity <= 0.005 &&
         trailRef.current.length === 0
 
