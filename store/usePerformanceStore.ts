@@ -4,7 +4,6 @@ import { persist, createJSONStorage } from "zustand/middleware"
 export interface PerformanceToggles {
   enable3DModel: boolean
   enableBackgroundFx: boolean
-  enableCardTilt: boolean
   enableCustomCursor?: boolean
 }
 
@@ -33,7 +32,6 @@ export const usePerformanceStore = create<PerformanceState>()(
       enable3DModel: true,
       enableCustomCursor: true,
       enableBackgroundFx: true,
-      enableCardTilt: true,
 
       // Ephemeral state
       fps: 60,
@@ -53,7 +51,6 @@ export const usePerformanceStore = create<PerformanceState>()(
           enable3DModel: false,
           enableCustomCursor: false,
           enableBackgroundFx: false,
-          enableCardTilt: false,
         }),
 
       restoreHighQuality: () =>
@@ -61,7 +58,6 @@ export const usePerformanceStore = create<PerformanceState>()(
           enable3DModel: true,
           enableCustomCursor: true,
           enableBackgroundFx: true,
-          enableCardTilt: true,
         }),
 
       dismissPrompt: (neverShowAgain = false) => {
@@ -103,7 +99,6 @@ export const usePerformanceStore = create<PerformanceState>()(
         enable3DModel: state.enable3DModel,
         enableCustomCursor: state.enableCustomCursor,
         enableBackgroundFx: state.enableBackgroundFx,
-        enableCardTilt: state.enableCardTilt,
         neverShowAutoPrompt: state.neverShowAutoPrompt,
       }),
     }

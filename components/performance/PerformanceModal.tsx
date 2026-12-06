@@ -6,7 +6,6 @@ import {
   Gauge,
   Box,
   Sparkles,
-  Move3d,
   Zap,
   RotateCcw,
   X,
@@ -30,8 +29,8 @@ interface FeatureItem {
 const FEATURES: FeatureItem[] = [
   {
     key: "enable3DModel",
-    title: "3D HexCore Artifact",
-    description: "WebGL 3x3 Rubik's pyramid simulation with lightning arcs and particle streams.",
+    title: "3D Interactive Scenes",
+    description: "WebGL 3D HexCore, Mechanical Deity, and shader visual simulations.",
     activeLabel: "Live WebGL Simulation",
     disabledLabel: "Blueprint Mode (0% GPU)",
     icon: Box,
@@ -46,15 +45,6 @@ const FEATURES: FeatureItem[] = [
     icon: Sparkles,
     impact: "Medium",
   },
-  {
-    key: "enableCardTilt",
-    title: "3D Perspective Card Tilt",
-    description: "Interactive perspective skewing and lighting transforms on bento card hover.",
-    activeLabel: "Perspective Tilt Active",
-    disabledLabel: "Flat Cards",
-    icon: Move3d,
-    impact: "Low",
-  },
 ]
 
 function PerformanceModalContent() {
@@ -62,7 +52,6 @@ function PerformanceModalContent() {
   const isLagging = usePerformanceStore((s) => s.isLagging)
   const enable3DModel = usePerformanceStore((s) => s.enable3DModel)
   const enableBackgroundFx = usePerformanceStore((s) => s.enableBackgroundFx)
-  const enableCardTilt = usePerformanceStore((s) => s.enableCardTilt)
   const neverShowAutoPrompt = usePerformanceStore((s) => s.neverShowAutoPrompt)
   const setToggle = usePerformanceStore((s) => s.setToggle)
   const optimizeAll = usePerformanceStore((s) => s.optimizeAll)
@@ -70,30 +59,62 @@ function PerformanceModalContent() {
   const dismissPrompt = usePerformanceStore((s) => s.dismissPrompt)
 
   const [neverShowAgain, setNeverShowAgain] = React.useState(neverShowAutoPrompt)
+  const modalRef = React.useRef<HTMLDivElement>(null)
+  const closeBtnRef = React.useRef<HTMLButtonElement>(null)
+  const previousFocusRef = React.useRef<HTMLElement | null>(null)
 
   React.useEffect(() => {
     setNeverShowAgain(neverShowAutoPrompt)
   }, [neverShowAutoPrompt])
 
-  // Handle escape key
+  // Manage focus trap, previous focus restoration & body scroll lock
   React.useEffect(() => {
+    previousFocusRef.current = document.activeElement as HTMLElement | null
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+
+    const timer = setTimeout(() => {
+      closeBtnRef.current?.focus()
+    }, 0)
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault()
         dismissPrompt(neverShowAgain)
+        return
+      }
+      if (e.key === "Tab" && modalRef.current) {
+        const focusable = modalRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+        if (focusable.length === 0) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener("keydown", handleKeyDown)
+      document.body.style.overflow = prevOverflow
+      previousFocusRef.current?.focus?.()
+    }
   }, [dismissPrompt, neverShowAgain])
 
   const toggles = {
     enable3DModel,
     enableBackgroundFx,
-    enableCardTilt,
   }
 
-  const allOptimized = !enable3DModel && !enableBackgroundFx && !enableCardTilt
-  const allMaxQuality = enable3DModel && enableBackgroundFx && enableCardTilt
+  const allOptimized = !enable3DModel && !enableBackgroundFx
+  const allMaxQuality = enable3DModel && enableBackgroundFx
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 select-none">
@@ -112,6 +133,7 @@ function PerformanceModalContent() {
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
+        ref={modalRef}
         exit={{ opacity: 0, scale: 0.95, y: 12 }}
         transition={{ type: "spring", damping: 25, stiffness: 350 }}
         className="relative w-full max-w-xl z-10 max-h-[92dvh] sm:max-h-[88vh] flex flex-col"
@@ -170,6 +192,7 @@ function PerformanceModalContent() {
 
             {/* Close Button */}
             <button
+              ref={closeBtnRef}
               type="button"
               onClick={() => dismissPrompt(neverShowAgain)}
               className="p-1 sm:p-1.5 text-white/50 hover:text-white rounded-lg hover:bg-white/10 transition-colors shrink-0"
@@ -243,6 +266,7 @@ function PerformanceModalContent() {
                       type="button"
                       role="switch"
                       aria-checked={isEnabled}
+                      aria-label={`Toggle ${feat.title}`}
                       onClick={(e) => {
                         e.stopPropagation()
                         setToggle(feat.key, !isEnabled)

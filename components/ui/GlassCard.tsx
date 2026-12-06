@@ -26,7 +26,6 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     },
     ref
   ) => {
-    const [isHovered, setIsHovered] = React.useState(false)
     const localRef = React.useRef<HTMLDivElement | null>(null)
     const rafRef = React.useRef<number | null>(null)
     const mousePosRef = React.useRef<{ x: number; y: number } | null>(null)
@@ -74,7 +73,6 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     }
 
     const handleMouseEnter = (e: React.MouseEvent<HTMLDivElement>) => {
-      setIsHovered(true)
       if (interactive && localRef.current) {
         const rect = localRef.current.getBoundingClientRect()
         const x = e.clientX - rect.left
@@ -91,7 +89,6 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     }
 
     const handleMouseLeave = (e: React.MouseEvent<HTMLDivElement>) => {
-      setIsHovered(false)
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current)
         rafRef.current = null
@@ -124,7 +121,6 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
         className={cn(
           "relative group bg-[var(--glass-fill,rgba(255,255,255,0.03))] backdrop-blur-xl rounded-2xl border border-[var(--glass-border,rgba(255,255,255,0.08))] overflow-hidden",
           "shadow-[0_8px_32px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.05)]",
-          "transition-all duration-500",
           glowClasses[glowColor],
           className
         )}
@@ -146,23 +142,15 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
               top: "var(--mouse-y, 50%)",
               background: `radial-gradient(circle at center, ${accentColor[glowColor]}, transparent 70%)`,
             }}
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-64 h-64 blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-64 h-64 blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-200"
           />
-        )}
-
-        {/* Animated Liquid Blobs */}
-        {isHovered && (
-          <div className="absolute inset-0 opacity-20 filter blur-[80px] pointer-events-none text-lume-primary" aria-hidden="true">
-            <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-current opacity-20 animate-liquid-1" />
-            <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-lume-secondary/20 animate-liquid-2" />
-          </div>
         )}
 
         {/* Quick Pitch Hover Overlays (Gold Core -> Amethyst Edge) */}
         {interactive && mode === "quick" && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 rounded-[inherit] opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100"
+            className="pointer-events-none absolute inset-0 z-0 rounded-[inherit] opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
           >
             {/* Diagonal Refractive Glass Sheen Sweep */}
             <div
@@ -316,7 +304,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
         {interactive && mode === "deep" && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 rounded-[inherit] opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100"
+            className="pointer-events-none absolute inset-0 z-0 rounded-[inherit] opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
           >
             {/* Crisp cobalt #2563EB wireframe border */}
             <div className="absolute inset-0 rounded-[inherit] border border-[#2563EB] shadow-[0_0_15px_rgba(37,99,235,0.2)]" />
@@ -376,7 +364,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
         {/* Shine/Refraction Effect */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-700 bg-gradient-to-br from-white/5 via-transparent to-transparent"
+          className="pointer-events-none absolute inset-0 z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-gradient-to-br from-white/5 via-transparent to-transparent"
         />
 
         <div className="relative z-10 flex h-full w-full flex-col">

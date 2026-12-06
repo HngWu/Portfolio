@@ -76,7 +76,6 @@ export function Hero3DTile({
       canMorph={false}
       noPadding={true}
       forceFullHeight={true}
-      disableHoverScale={true}
     >
       <div 
         ref={containerRef}

@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { BentoTile } from "../BentoTile"
-import { Badge } from "@/components/ui/Badge"
 import { useViewModeStore } from "@/store/useViewModeStore"
 import { FolderGit2, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn, getTypographyClasses } from "@/lib/utils"
@@ -181,14 +180,12 @@ export function ProjectTile({ id, size, content, deepDive, isDragging, sortableP
       ? cn(deepTypo.heading, "font-mono tracking-tight font-bold text-lg sm:text-xl text-white/90 line-clamp-1 leading-tight mb-1")
       : "font-display text-lg sm:text-xl font-medium text-white/90 tracking-tight mb-1 line-clamp-1 leading-tight"
     const bodyClass = isDeep
-      ? cn(deepTypo.body, "font-mono text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-relaxed mb-3")
-      : cn(typo.body, "text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-relaxed mb-3")
+      ? cn(deepTypo.body, "font-mono text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-relaxed mb-0")
+      : cn(typo.body, "text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-relaxed mb-0")
     const metaClass = isDeep
       ? cn(deepTypo.meta, "text-white/60 font-mono text-xs sm:text-[13px]")
       : cn(typo.meta, "text-white/60 font-mono text-xs sm:text-[13px]")
-    const tagBadgeClass = isDeep
-      ? "px-2 py-0.5 text-[10px] font-mono"
-      : "px-2 py-0.5 text-[10px]"
+
 
     return (
       <div
@@ -330,20 +327,6 @@ export function ProjectTile({ id, size, content, deepDive, isDragging, sortableP
                 <p className={bodyClass}>
                   {activeItem.description}
                 </p>
-
-                {/* Tech Stack Badges */}
-                <div className="flex flex-wrap gap-1.5">
-                  {activeItem.techStack.slice(0, 3).map((tag) => (
-                    <Badge key={tag} variant="lume" className={tagBadgeClass}>
-                      {tag}
-                    </Badge>
-                  ))}
-                  {activeItem.techStack.length > 3 && (
-                    <Badge variant="outline" className={cn("px-1.5 py-0.5 text-[10px]", isDeep && "font-mono")}>
-                      +{activeItem.techStack.length - 3}
-                    </Badge>
-                  )}
-                </div>
               </div>
 
               {/* Bottom Horizontal Project Indicator Pills */}
