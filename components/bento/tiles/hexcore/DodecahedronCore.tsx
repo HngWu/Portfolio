@@ -87,7 +87,7 @@ export const DodecahedronGlassShader = {
       float facetEdge = pow(1.0 - abs(dot(normal, viewDir)), 4.0) * 0.35;
 
       // Composite: Translucent obsidian glass prism with radiant facet gleams
-      vec3 glassColor = obsidianBase + accentColor * (fresnel * 0.75 + facetSpecular * 0.95 + facetEdge);
+      vec3 glassColor = obsidianBase + accentColor * (fresnel * 0.75 + 0.0 + facetEdge);
       
       // Translucent glass alpha (lets the inner radiant star shine through cleanly!)
       float alpha = (uLockdownActive > 0.5) ? 0.60 : 0.42;
@@ -148,7 +148,7 @@ export const ArcaneStarShader = {
       vec3 coronaColor = accentColor * (1.2 + rim * 1.4 + turbulence);
       vec3 finalStar = mix(coreColor, coronaColor, pow(1.0 - NdotV, 0.8));
 
-      float intensity = uGlowIntensity * uHeartbeatPulse * 1.5;
+      float intensity = uGlowIntensity * 1.5;
       gl_FragColor = vec4(finalStar * intensity, 0.98);
     }
   `

@@ -454,7 +454,7 @@ export const ObsidianGlassPrismShader = {
       // Composite: Translucent obsidian glass prism with radiant facet gleams and cyber cyan-green edge dispersion
       vec3 glassGleam = mix(colorBlue, colorCyanGreen, fresnel * 0.65 + facetEdge * 0.85);
       vec3 effectiveAccent = mix(accentColor, glassGleam, uModeProgress * 0.85);
-      vec3 glassColor = obsidianBase + effectiveAccent * (fresnel * 0.70 + facetSpecular * 0.90 + facetEdge);
+      vec3 glassColor = obsidianBase + effectiveAccent * (fresnel * 0.70 + 0.0 + facetEdge);
       
       // Translucent glass alpha (lets the inner radiant star shine through cleanly!)
       float alpha = (uLockdownActive > 0.5) ? 0.60 : 0.40;
