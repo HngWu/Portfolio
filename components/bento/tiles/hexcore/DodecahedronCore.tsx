@@ -523,7 +523,7 @@ export function DodecahedronCore({
 
     // 6. Synchronized Point Light
     if (coreLightRef.current) {
-      let targetIntensity = isIgnited ? 6.5 : (isLockdown ? 0.5 : 2.5 * heartbeat)
+      let targetIntensity = isIgnited ? 6.5 : (isLockdown ? 0.5 : 2.5)
       if (shatterProg > 0.01) targetIntensity += shatterProg * 4.5
       coreLightRef.current.intensity = THREE.MathUtils.lerp(coreLightRef.current.intensity, targetIntensity, delta * 8.0)
       coreLightRef.current.color.lerp(targetColor, delta * 6.0)

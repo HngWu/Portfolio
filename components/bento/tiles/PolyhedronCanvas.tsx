@@ -720,14 +720,14 @@ const SuspendedRunesShader = {
     void main() {
       float speed = uTime * 1.5;
       float circuit = sin(vUv.x * 35.0 - speed) * cos(vUv.y * 8.0 + sin(uTime));
-      float runeMask = pow(abs(circuit), 4.0) * 2.0;
+      float runeMask = pow(abs(circuit), 4.0) * 1.0;
       
       float noiseVal = runeNoise(vWorldPosition.xy * 8.0 + vec2(uTime, -uTime * 0.5));
       runeMask *= (0.4 + 0.6 * noiseVal);
       
       vec3 normal = normalize(vNormal);
       vec3 viewDir = normalize(vViewPosition);
-      float fresnel = pow(max(dot(normal, viewDir), 0.0), 2.5);
+      float fresnel = 1.0;
       
       vec3 glowColor = uRuneColor * (0.95 + uHoverActive * 0.55) * uPulseScale;
       vec3 finalColor = glowColor * runeMask * fresnel;
