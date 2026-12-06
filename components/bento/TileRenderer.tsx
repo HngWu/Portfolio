@@ -21,6 +21,7 @@ type Tile = Database["public"]["Tables"]["tiles"]["Row"]
 
 interface TileRendererProps {
   tile: Tile
+  index?: number
   isDragging?: boolean
   sortableProps?: Record<string, unknown>
   allTiles?: Tile[]
@@ -34,11 +35,12 @@ interface TileRendererProps {
  * that keeps the grid intact instead of rendering `undefined` fields). Each
  * tile type lives in its own component under `components/bento/tiles/`.
  */
-export function TileRenderer({ tile, isDragging, sortableProps, allTiles }: TileRendererProps) {
+export function TileRenderer({ tile, index = 0, isDragging, sortableProps, allTiles }: TileRendererProps) {
 
   const common = {
     id: tile.id,
     size: tile.size,
+    index,
     isDragging,
     sortableProps,
   }
@@ -46,44 +48,44 @@ export function TileRenderer({ tile, isDragging, sortableProps, allTiles }: Tile
   switch (tile.type) {
     case "hero": {
       const parsed = parseTileContent("hero", tile.content)
-      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} type="hero" message={parsed.error} />
+      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} index={index} type="hero" message={parsed.error} />
       return <HeroTile key={tile.id} {...common} content={parsed.data} />
     }
     case "3d":
       return <Hero3DTile key={tile.id} {...common} />
     case "project": {
       const parsed = parseTileContent("project", tile.content)
-      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} type="project" message={parsed.error} />
+      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} index={index} type="project" message={parsed.error} />
       return <ProjectTile key={tile.id} {...common} content={parsed.data} deepDive={tile.deep_dive} />
     }
     case "experience": {
       const parsed = parseTileContent("experience", tile.content)
-      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} type="experience" message={parsed.error} />
+      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} index={index} type="experience" message={parsed.error} />
       return <ExperienceTile key={tile.id} {...common} content={parsed.data} deepDive={tile.deep_dive} />
     }
     case "education": {
       const parsed = parseTileContent("education", tile.content)
-      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} type="education" message={parsed.error} />
+      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} index={index} type="education" message={parsed.error} />
       return <EducationTile key={tile.id} {...common} content={parsed.data} deepDive={tile.deep_dive} />
     }
     case "award": {
       const parsed = parseTileContent("award", tile.content)
-      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} type="award" message={parsed.error} />
+      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} index={index} type="award" message={parsed.error} />
       return <AwardTile key={tile.id} {...common} content={parsed.data} />
     }
     case "stat": {
       const parsed = parseTileContent("stat", tile.content)
-      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} type="stat" message={parsed.error} />
+      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} index={index} type="stat" message={parsed.error} />
       return <StatTile key={tile.id} {...common} content={parsed.data} deepDive={tile.deep_dive} />
     }
     case "skill": {
       const parsed = parseTileContent("skill", tile.content)
-      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} type="skill" message={parsed.error} />
+      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} index={index} type="skill" message={parsed.error} />
       return <SkillsTile key={tile.id} {...common} content={parsed.data} />
     }
     case "contact": {
       const parsed = parseTileContent("contact", tile.content)
-      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} type="contact" message={parsed.error} />
+      if (!parsed.ok) return <TileError id={tile.id} size={tile.size} index={index} type="contact" message={parsed.error} />
       return <ContactTile key={tile.id} {...common} content={parsed.data} deepDive={tile.deep_dive} />
     }
     case "terminal": {
@@ -127,7 +129,7 @@ export function TileRenderer({ tile, isDragging, sortableProps, allTiles }: Tile
       return <TerminalTile key={tile.id} {...common} bio={bio} skillsTags={skillsTags} projects={projects} />
     }
     case "easter_egg":
-      return <EasterEggTile key={tile.id} isDragging={isDragging} sortableProps={sortableProps} />
+      return <EasterEggTile key={tile.id} index={index} isDragging={isDragging} sortableProps={sortableProps} />
     case "config":
       // Config rows are non-display metadata; never rendered on the grid.
       return null

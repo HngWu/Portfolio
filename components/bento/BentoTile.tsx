@@ -42,6 +42,9 @@ function getMobileServerSnapshot() {
   return false
 }
 
+const TILE_FLIP_STAGGER_SECONDS = 0.035
+const MAX_TILE_FLIP_DELAY_SECONDS = 0.4
+
 export function BentoTile({
   id,
   size,
@@ -67,6 +70,9 @@ export function BentoTile({
   const setHoveredTile = useHoverStore((state) => state.setHoveredTile)
   const isDeepDive = mode === "deep" && canDeepDive
   const forceMobile = React.useContext(ForceMobileContext)
+  const flipDelay = prefersReducedMotion
+    ? 0
+    : Math.min(index * TILE_FLIP_STAGGER_SECONDS, MAX_TILE_FLIP_DELAY_SECONDS)
 
   const curtainState = useNavigationStore((state) => state.curtainState)
   const originTileId = useNavigationStore((state) => state.originTileId)
@@ -209,12 +215,12 @@ export function BentoTile({
         transition={{
           rotateY: {
             duration: prefersReducedMotion ? 0 : 0.7,
-            delay: prefersReducedMotion ? 0 : index * 0.04,
+            delay: flipDelay,
             ease: [0.34, 1.25, 0.64, 1],
           },
           z: {
             duration: prefersReducedMotion ? 0 : 0.7,
-            delay: prefersReducedMotion ? 0 : index * 0.04,
+            delay: flipDelay,
             ease: [0.34, 1.25, 0.64, 1],
           },
         }}

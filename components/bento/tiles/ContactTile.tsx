@@ -11,6 +11,7 @@ import type { ContactContent } from "@/lib/tiles/schemas"
 interface ContactTileProps {
   id: string
   size: string
+  index?: number
   content: ContactContent
   deepDive?: unknown
   isDragging?: boolean
@@ -20,6 +21,7 @@ interface ContactTileProps {
 export function ContactTile({
   id,
   size,
+  index = 0,
   content,
   isDragging,
   sortableProps
@@ -165,6 +167,7 @@ export function ContactTile({
     <BentoTile
       id={id}
       size={size}
+      index={index}
       glowColor="mint"
       isDragging={isDragging}
       sortableProps={sortableProps}

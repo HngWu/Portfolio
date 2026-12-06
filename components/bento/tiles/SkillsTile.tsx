@@ -11,6 +11,7 @@ import { MiniAstrolabeGraphic } from "./MiniAstrolabeGraphic"
 interface SkillsTileProps {
   id: string
   size: string
+  index?: number
   content: SkillContent
   isDragging?: boolean
   sortableProps?: Record<string, unknown>
@@ -47,7 +48,7 @@ const TAG_TO_STAR_MAP: Record<string, string> = {
   "Core CS": "core-cs",
 }
 
-export function SkillsTile({ id, size, content, isDragging, sortableProps }: SkillsTileProps) {
+export function SkillsTile({ id, size, index = 0, content, isDragging, sortableProps }: SkillsTileProps) {
   const forceMobile = React.useContext(ForceMobileContext)
   const typo = getTypographyClasses(size, false, forceMobile)
   const deepTypo = getTypographyClasses(size, true, forceMobile)
@@ -108,6 +109,7 @@ export function SkillsTile({ id, size, content, isDragging, sortableProps }: Ski
     <BentoTile
       id={id}
       size={size}
+      index={index}
       href="/skills"
       glowColor="blue"
       className="p-4 sm:p-5 md:p-5"

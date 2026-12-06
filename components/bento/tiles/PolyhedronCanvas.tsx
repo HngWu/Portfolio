@@ -1,6 +1,6 @@
 "use client"
 
-import { Canvas, useFrame, ThreeEvent, useThree } from "@react-three/fiber"
+import { Canvas, useFrame, ThreeEvent, useThree, type RootState } from "@react-three/fiber"
 import React, { Suspense, useRef, useMemo, useState, useEffect, useContext } from "react"
 import { Float, Text } from "@react-three/drei"
 import * as THREE from "three"
@@ -11,12 +11,12 @@ import { RunicDustStreams } from "./hexcore/RunicDustStreams"
 import { RingLightningArcs } from "./hexcore/LightningArcs"
 import { HexcoreMonolithCore } from "./hexcore/HexcoreMonolithCore"
 import { useIgniteStore } from "@/store/useIgniteStore"
-import { useModeTransitionStore } from "@/store/useModeTransitionStore"
 import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
 import { ForceMobileContext } from "@/components/bento/ForceMobileContext"
 
 // Stable no-op callback so PolyhedronScene never receives a fresh closure per render
 const NOOP_HOVER_FRAGMENT = () => {}
+const CONTEXT_RESTORE_TIMEOUT_MS = 5000
 
 // Ancient runes for a mystical high-tech look
 const RUNES = ["ᚠ", "ᚢ", "ᚦ", "ᚨ", "ᚱ", "ᚲ", "ᚷ", "ᚹ", "ᚺ", "ᚾ", "ᛁ", "ᛃ", "ᛇ", "ᛈ", "ᛉ", "ᛊ", "ᛏ", "ᛒ", "ᛖ", "ᛗ", "ᛚ", "ᛜ", "ᛞ", "ᛟ"]
@@ -1210,13 +1210,16 @@ function PolyhedronScene({
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-    if (prefersReduced || useSiteLoaderStore.getState().isLoaded) {
+    if (prefersReduced) {
       sharedSpellState.assemblyProgress = 1.0
       return
     }
 
-    // Set to zero dispersal initially when loading
-    sharedSpellState.assemblyProgress = 0.0
+    // Only reset during the initial site load. A renderer remount after a
+    // context restore should keep the current assembly progress.
+    if (!useSiteLoaderStore.getState().isLoaded) {
+      sharedSpellState.assemblyProgress = 0.0
+    }
   }, [])
 
   useEffect(() => {
@@ -2205,8 +2208,14 @@ export default function PolyhedronCanvas({
   isDeepDive?: boolean 
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const rendererStateRef = useRef<RootState | null>(null)
+  const clockElapsedRef = useRef<number | null>(null)
   const isVisibleRef = useRef(true)
+  const isIntersectingRef = useRef(true)
+  const isTabVisibleRef = useRef(typeof document === "undefined" || !document.hidden)
+  const isContextLostRef = useRef(false)
   const [isCanvasActive, setIsCanvasActive] = useState(true)
+  const [canvasGeneration, setCanvasGeneration] = useState(0)
   const [ready, setReady] = useState(true)
   const isLoaded = useSiteLoaderStore((s) => s.isLoaded)
   const forceMobile = useContext(ForceMobileContext)
@@ -2215,20 +2224,71 @@ export default function PolyhedronCanvas({
   const [isMobile, setIsMobile] = useState(false)
   const isEffectiveMobile = isMobile || forceMobile
 
-  useEffect(() => {
-    let isIntersecting = true
-    let isTabActive = typeof document !== "undefined" ? !document.hidden : true
+  const updateCanvasVisibility = React.useCallback(() => {
+    const wasVisible = isVisibleRef.current
+    const isVisible =
+      isIntersectingRef.current &&
+      isTabVisibleRef.current &&
+      !isContextLostRef.current
 
-    const updateVisibility = () => {
-      const visible = isIntersecting && isTabActive
-      isVisibleRef.current = visible
-      sharedSpellState.isVisible = visible
-      setIsCanvasActive(visible)
+    const rendererState = rendererStateRef.current
+    if (wasVisible && !isVisible && rendererState) {
+      clockElapsedRef.current = rendererState.clock.getElapsedTime()
     }
 
+    if (wasVisible !== isVisible && rendererState) {
+      rendererState.setFrameloop(isVisible ? "always" : "never")
+
+      if (isVisible && clockElapsedRef.current !== null) {
+        const now = performance.now()
+        rendererState.clock.elapsedTime = clockElapsedRef.current
+        rendererState.clock.startTime = now - clockElapsedRef.current * 1000
+        rendererState.clock.oldTime = now
+        clockElapsedRef.current = null
+      }
+    }
+
+    isVisibleRef.current = isVisible
+    sharedSpellState.isVisible = isVisible
+    setIsCanvasActive(isVisible)
+    return isVisible
+  }, [])
+
+  const refreshCanvasLayout = React.useCallback((state = rendererStateRef.current) => {
+    const container = containerRef.current
+    if (!state || !container || typeof window === "undefined") return
+
+    const rect = container.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+
+    const pixelRatio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 1.5)
+    state.gl.setPixelRatio(pixelRatio)
+    state.gl.setSize(rect.width, rect.height, false)
+    state.setDpr(pixelRatio)
+    state.setSize(rect.width, rect.height, rect.top, rect.left)
+  }, [])
+
+  useEffect(() => {
+    let resumeFrame: number | null = null
+    isTabVisibleRef.current = !document.hidden
+
     const handleVisibilityChange = () => {
-      isTabActive = typeof document !== "undefined" ? !document.hidden : true
-      updateVisibility()
+      isTabVisibleRef.current = !document.hidden
+
+      if (isTabVisibleRef.current) {
+        if (resumeFrame !== null) cancelAnimationFrame(resumeFrame)
+        resumeFrame = requestAnimationFrame(() => {
+          resumeFrame = null
+          refreshCanvasLayout()
+          updateCanvasVisibility()
+        })
+      } else {
+        if (resumeFrame !== null) {
+          cancelAnimationFrame(resumeFrame)
+          resumeFrame = null
+        }
+        updateCanvasVisibility()
+      }
     }
 
     document.addEventListener("visibilitychange", handleVisibilityChange)
@@ -2239,22 +2299,92 @@ export default function PolyhedronCanvas({
     if (el && typeof IntersectionObserver !== "undefined") {
       observer = new IntersectionObserver(
         ([entry]) => {
-          isIntersecting = entry.isIntersecting
-          updateVisibility()
+          isIntersectingRef.current = entry.isIntersecting
+          updateCanvasVisibility()
         },
         { threshold: 0.05 }
       )
       observer.observe(el)
     }
 
+    updateCanvasVisibility()
+
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange)
+      if (resumeFrame !== null) cancelAnimationFrame(resumeFrame)
       if (observer && el) {
         observer.unobserve(el)
         observer.disconnect()
       }
     }
-  }, [])
+  }, [refreshCanvasLayout, updateCanvasVisibility])
+
+  useEffect(() => {
+    const canvas = containerRef.current?.querySelector("canvas")
+    if (!canvas) return
+
+    let restoreTimer: number | null = null
+    let resumeFrame: number | null = null
+
+    const handleContextRestored = () => {
+      if (restoreTimer !== null) {
+        window.clearTimeout(restoreTimer)
+        restoreTimer = null
+      }
+
+      if (resumeFrame !== null) cancelAnimationFrame(resumeFrame)
+      resumeFrame = requestAnimationFrame(() => {
+        resumeFrame = null
+        refreshCanvasLayout()
+        isContextLostRef.current = false
+        const isVisible = updateCanvasVisibility()
+        if (isVisible) rendererStateRef.current?.invalidate()
+      })
+    }
+
+    const handleContextLost = (event: Event) => {
+      event.preventDefault()
+      isContextLostRef.current = true
+      updateCanvasVisibility()
+
+      if (restoreTimer !== null) window.clearTimeout(restoreTimer)
+      restoreTimer = window.setTimeout(() => {
+        restoreTimer = null
+
+        let contextIsLost = true
+        try {
+          contextIsLost = rendererStateRef.current?.gl.getContext().isContextLost() ?? true
+        } catch {
+          contextIsLost = true
+        }
+
+        if (!contextIsLost) {
+          handleContextRestored()
+          return
+        }
+
+        // Keep the shared HexCore state; remount the Canvas only if the browser
+        // did not restore its WebGL context in the allotted time.
+        rendererStateRef.current = null
+        setCanvasGeneration((generation) => generation + 1)
+        isContextLostRef.current = false
+        updateCanvasVisibility()
+      }, CONTEXT_RESTORE_TIMEOUT_MS)
+    }
+
+    canvas.addEventListener("webglcontextlost", handleContextLost)
+    canvas.addEventListener("webglcontextrestored", handleContextRestored)
+
+    return () => {
+      canvas.removeEventListener("webglcontextlost", handleContextLost)
+      canvas.removeEventListener("webglcontextrestored", handleContextRestored)
+      if (restoreTimer !== null) window.clearTimeout(restoreTimer)
+      if (resumeFrame !== null) cancelAnimationFrame(resumeFrame)
+      if (rendererStateRef.current?.gl.domElement === canvas) {
+        rendererStateRef.current = null
+      }
+    }
+  }, [canvasGeneration, refreshCanvasLayout, updateCanvasVisibility])
 
   useEffect(() => {
     const checkMobile = () => {
@@ -2406,38 +2536,22 @@ export default function PolyhedronCanvas({
     }
   }, [])
 
-  const transitionPhase = useModeTransitionStore((s) => s.phase)
-  const transitionDirection = useModeTransitionStore((s) => s.direction)
-
-  useEffect(() => {
-    if (transitionPhase === "covering") {
-      // Smooth arcane plate separation & chromatic lock-in without brightness flash
-      gsap.killTweensOf(sharedSpellState)
-      gsap.fromTo(sharedSpellState, 
-        { shatterProgress: 0.0 },
-        {
-          shatterProgress: 0.28,
-          duration: 0.22,
-          ease: "power2.out",
-          onComplete: () => {
-            gsap.to(sharedSpellState, {
-              shatterProgress: 0.0,
-              duration: 0.55,
-              ease: "elastic.out(1.0, 0.58)"
-            })
-          }
-        }
-      )
-    }
-  }, [transitionPhase, transitionDirection])
-
-
-
   if (!ready) return null
 
   return (
     <div ref={containerRef} className="w-full h-full relative overflow-hidden">
       <Canvas
+        key={canvasGeneration}
+        onCreated={(state) => {
+          rendererStateRef.current = state
+          if (isVisibleRef.current && clockElapsedRef.current !== null) {
+            const now = performance.now()
+            state.clock.elapsedTime = clockElapsedRef.current
+            state.clock.startTime = now - clockElapsedRef.current * 1000
+            state.clock.oldTime = now
+            clockElapsedRef.current = null
+          }
+        }}
         frameloop={isCanvasActive ? "always" : "never"}
         camera={{ position: [0, 0, isEffectiveMobile ? 11.0 : 12], fov: 35 }}
         dpr={[1, 1.5]}

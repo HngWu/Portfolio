@@ -52,6 +52,7 @@ export function renderOdometerDigits(val: string | number | null | undefined) {
 export interface StatTileProps {
   id: string
   size: string
+  index?: number
   content: StatContent
   deepDive?: unknown
   isDragging?: boolean
@@ -61,6 +62,7 @@ export interface StatTileProps {
 export function StatTile({ 
   id, 
   size, 
+  index = 0,
   content, 
   deepDive,
   isDragging, 
@@ -88,6 +90,7 @@ export function StatTile({
     <BentoTile 
       id={id} 
       size={size} 
+      index={index}
       wrapperClassName="hidden md:block"
       className="flex flex-col p-3 sm:p-4 md:p-5 group/stat" 
       isDragging={isDragging} 

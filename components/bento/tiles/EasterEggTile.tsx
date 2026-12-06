@@ -4,7 +4,7 @@ import * as React from "react"
 import { BentoTile } from "../BentoTile"
 import { useIgniteStore } from "@/store/useIgniteStore"
 
-export function EasterEggTile({ isDragging, sortableProps }: { isDragging?: boolean, sortableProps?: Record<string, unknown> }) {
+export function EasterEggTile({ index = 0, isDragging, sortableProps }: { index?: number, isDragging?: boolean, sortableProps?: Record<string, unknown> }) {
 
   const { isIgnited } = useIgniteStore()
   const isAdmin = !!sortableProps || !!isDragging;
@@ -15,6 +15,7 @@ export function EasterEggTile({ isDragging, sortableProps }: { isDragging?: bool
     <BentoTile
       id="easter-egg"
       size="3x2"
+      index={index}
       glowColor="pink"
       canDeepDive={false}
       className="relative overflow-hidden bg-black/60 group animate-in fade-in zoom-in duration-700 border-none"

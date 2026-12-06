@@ -14,22 +14,25 @@ export function TileError({
   size,
   type,
   message,
+  index = 0,
 }: {
   id: string
   size: string
   type: string
   message: string
+  index?: number
 }) {
   if (process.env.NODE_ENV === "production") {
     // In production, render an empty placeholder so a bad row never breaks the
     // grid — it just leaves a gap.
-    return <BentoTile id={id} size={size} canDeepDive={false}>{null}</BentoTile>
+    return <BentoTile id={id} size={size} index={index} canDeepDive={false}>{null}</BentoTile>
   }
 
   return (
     <BentoTile
       id={id}
       size={size}
+      index={index}
       glowColor="pink"
       canDeepDive={false}
       className="flex flex-col items-center justify-center text-center"

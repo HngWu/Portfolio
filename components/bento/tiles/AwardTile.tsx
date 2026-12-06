@@ -11,12 +11,13 @@ import type { AwardContent } from "@/lib/tiles/schemas"
 interface AwardTileProps {
   id: string
   size: string
+  index?: number
   content: AwardContent
   isDragging?: boolean
   sortableProps?: Record<string, unknown>
 }
 
-export function AwardTile({ id, size, content, isDragging, sortableProps }: AwardTileProps) {
+export function AwardTile({ id, size, index = 0, content, isDragging, sortableProps }: AwardTileProps) {
   const forceMobile = React.useContext(ForceMobileContext)
   const mode = useViewModeStore((state) => state.mode)
   const typo = getTypographyClasses(size, mode === "deep", forceMobile)
@@ -25,6 +26,7 @@ export function AwardTile({ id, size, content, isDragging, sortableProps }: Awar
     <BentoTile
       id={id}
       size={size}
+      index={index}
       href="/awards"
       glowColor="amber"
       canDeepDive={false}

@@ -21,11 +21,13 @@ const PolyhedronCanvas = dynamic(() => import("./PolyhedronCanvas"), {
 export function Hero3DTile({ 
   id, 
   size, 
+  index = 0,
   isDragging, 
   sortableProps 
 }: { 
   id: string
   size: string
+  index?: number
   isDragging?: boolean
   sortableProps?: Record<string, unknown> 
 }) {
@@ -69,6 +71,7 @@ export function Hero3DTile({
     <BentoTile 
       id={id} 
       size={size} 
+      index={index}
       className="p-0 bg-transparent overflow-hidden h-full w-full min-h-[170px] xs:min-h-[200px] sm:min-h-[280px] md:min-h-0 aspect-[16/10] sm:aspect-auto" 
       isDragging={isDragging} 
       sortableProps={sortableProps}

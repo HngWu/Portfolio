@@ -7,10 +7,9 @@ import { Zap, Microscope } from "lucide-react"
 export function ViewModeToggle() {
   const { mode } = useViewModeStore()
   const startTransition = useModeTransitionStore((s) => s.startTransition)
-  const isTransitioning = useModeTransitionStore((s) => s.phase !== "idle")
 
   const select = (target: "quick" | "deep") => {
-    if (mode === target || isTransitioning) return
+    if (mode === target) return
     startTransition(target)
   }
 
@@ -21,10 +20,9 @@ export function ViewModeToggle() {
 
       <button
         onClick={() => select("quick")}
-        disabled={isTransitioning}
         aria-label="Switch to Quick Pitch mode"
         aria-pressed={mode === "quick"}
-        className={`relative z-10 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-500 uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`relative z-10 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-500 uppercase tracking-widest ${
           mode === "quick"
             ? "bg-lume-warm/20 text-lume-warm shadow-[0_0_20px_rgba(255,180,74,0.2)]"
             : "text-white/40 hover:text-white/70"
@@ -36,10 +34,9 @@ export function ViewModeToggle() {
       </button>
       <button
         onClick={() => select("deep")}
-        disabled={isTransitioning}
         aria-label="Switch to Deep Dive mode"
         aria-pressed={mode === "deep"}
-        className={`relative z-10 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-500 uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`relative z-10 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-500 uppercase tracking-widest ${
           mode === "deep"
             ? "bg-lume-secondary/20 text-lume-secondary shadow-[0_0_20px_rgba(74,143,255,0.2)]"
             : "text-white/40 hover:text-white/70"

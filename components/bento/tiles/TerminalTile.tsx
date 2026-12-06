@@ -24,6 +24,7 @@ import { TerminalHistory } from "./terminal/TerminalHistory"
 interface TerminalTileProps {
   id: string
   size: string
+  index?: number
   isDragging?: boolean
   sortableProps?: Record<string, unknown>
   bio?: string
@@ -34,6 +35,7 @@ interface TerminalTileProps {
 export function TerminalTile({
   id,
   size,
+  index = 0,
   isDragging,
   sortableProps,
   bio,
@@ -407,6 +409,7 @@ export function TerminalTile({
       <BentoTile
         id={id}
         size={size}
+        index={index}
         className="p-0 md:p-0 overflow-hidden h-full w-full"
         isDragging={isDragging}
         sortableProps={sortableProps}
@@ -453,6 +456,7 @@ export function TerminalTile({
       <BentoTile
         id={id}
         size={size}
+        index={index}
         className="p-0 md:p-0 overflow-hidden h-full w-full border-none"
         isDragging={isDragging}
         sortableProps={sortableProps}

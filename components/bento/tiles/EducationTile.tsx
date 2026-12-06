@@ -12,6 +12,7 @@ import { motion, AnimatePresence, type PanInfo } from "framer-motion"
 interface EducationTileProps {
   id: string
   size: string
+  index?: number
   content: EducationContent
   deepDive?: Json
   isDragging?: boolean
@@ -72,6 +73,7 @@ const DEFAULT_EDUCATION_ITEMS: EducationItem[] = [
 export function EducationTile({
   id,
   size,
+  index = 0,
   content,
   deepDive,
   isDragging,
@@ -169,10 +171,6 @@ export function EducationTile({
     }
   }
 
-  // Next 2 peek cards for stacked depth effect
-  const peekCard1 = items.length > 1 ? items[(safeIndex + 1) % items.length] : null
-  const peekCard2 = items.length > 2 ? items[(safeIndex + 2) % items.length] : null
-
   const renderFace = (isDeep: boolean) => {
     const currentTypo = isDeep ? deepTypo : typo
     const accentIconClass = isDeep ? "text-mode-accent-bright" : "text-[#4A8FFF]"
@@ -243,30 +241,6 @@ export function EducationTile({
 
         {/* 3D Stack Container */}
         <div className="relative flex-1 w-full min-h-0 flex flex-col justify-between">
-          {/* Background Peek Card 2 (Bottom-most) */}
-          {peekCard2 && (
-            <div
-              className="absolute inset-x-4 bottom-0 h-[82%] rounded-2xl bg-transparent border border-white/[0.04] pointer-events-none transition-all duration-300 shadow-sm"
-              style={{
-                transform: "translateY(8px) scale(0.92)",
-                opacity: 0.25,
-                zIndex: 1,
-              }}
-            />
-          )}
-
-          {/* Background Peek Card 1 (Middle) */}
-          {peekCard1 && (
-            <div
-              className="absolute inset-x-2 bottom-0 h-[90%] rounded-2xl bg-transparent border border-white/[0.07] pointer-events-none transition-all duration-300 shadow-sm"
-              style={{
-                transform: "translateY(7px) scale(0.96)",
-                opacity: 0.5,
-                zIndex: 2,
-              }}
-            />
-          )}
-
           {/* Active Card Surface with Framer Motion Drag & Transitions */}
           <AnimatePresence custom={direction} mode="popLayout">
             <motion.div
@@ -363,6 +337,7 @@ export function EducationTile({
     <BentoTile
       id={id}
       size={size}
+      index={index}
       href="/education"
       glowColor="blue"
       isDragging={isDragging}

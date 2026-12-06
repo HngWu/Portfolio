@@ -12,12 +12,13 @@ import type { HeroContent } from "@/lib/tiles/schemas"
 interface HeroTileProps {
   id: string
   size: string
+  index?: number
   content: HeroContent
   isDragging?: boolean
   sortableProps?: Record<string, unknown>
 }
 
-export function HeroTile({ id, size, content, isDragging, sortableProps }: HeroTileProps) {
+export function HeroTile({ id, size, index = 0, content, isDragging, sortableProps }: HeroTileProps) {
   const { mark, description } = content
   const markRef = React.useRef<HTMLHeadingElement>(null)
 
@@ -169,6 +170,7 @@ export function HeroTile({ id, size, content, isDragging, sortableProps }: HeroT
     <BentoTile 
       id={id} 
       size={size} 
+      index={index}
       className="bg-white/[0.02] border border-white/5 p-4 sm:p-6 md:p-8 flex flex-col justify-between sm:justify-center h-full group/hero"
       isDragging={isDragging}
       sortableProps={sortableProps}
