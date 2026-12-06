@@ -527,7 +527,7 @@ export const ArcaneStarShader = {
       vec3 coronaColor = accentColor * (1.2 + rim * 1.4 + turbulence);
       vec3 finalStar = mix(coreColor, coronaColor, pow(1.0 - NdotV, 0.8));
 
-      float intensity = uGlowIntensity * uHeartbeatPulse * 1.5;
+      float intensity = uGlowIntensity * 1.5;
       gl_FragColor = vec4(finalStar * intensity, 0.98);
     }
   `,

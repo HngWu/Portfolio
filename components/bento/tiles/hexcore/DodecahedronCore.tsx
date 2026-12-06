@@ -92,7 +92,7 @@ export const DodecahedronGlassShader = {
       // Translucent glass alpha (lets the inner radiant star shine through cleanly!)
       float alpha = (uLockdownActive > 0.5) ? 0.60 : 0.42;
 
-      gl_FragColor = vec4(glassColor * uHeartbeatPulse, alpha);
+      gl_FragColor = vec4(glassColor, alpha);
     }
   `
 }
@@ -377,7 +377,7 @@ export function DodecahedronCore({
         float surge = pow(wave, 2.0);
 
         float baseGlow = (uLockdown > 0.5) ? 0.25 : 0.75;
-        float intensity = (baseGlow + surge * 0.85) * uHeartbeatPulse;
+        float intensity = (baseGlow + surge * 0.85);
         float alpha = (uLockdown > 0.5) ? 0.35 : 0.88;
 
         gl_FragColor = vec4(uColor * intensity, alpha);

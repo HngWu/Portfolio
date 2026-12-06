@@ -130,7 +130,7 @@ export const RingLightningArcs: React.FC<LightningArcsProps> = ({ mode, ringARef
     const maxDuration = activeSpell ? 0.22 : 0.40;
 
     if (!active && triggerTimer.current > interval) {
-      const probability = activeSpell ? 0.95 : THREE.MathUtils.lerp(0.70, 0.88, hoverBoost);
+      const probability = activeSpell ? 0.95 : 0.0;
       if (Math.random() < probability && ringARef.current && ringBRef.current) {
         setActive(true);
         arcDuration.current = 0;
