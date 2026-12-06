@@ -454,7 +454,7 @@ export const ObsidianGlassPrismShader = {
       // Composite: Translucent obsidian glass prism with radiant facet gleams and cyber cyan-green edge dispersion
       vec3 glassGleam = mix(colorBlue, colorCyanGreen, fresnel * 0.65 + facetEdge * 0.85);
       vec3 effectiveAccent = mix(accentColor, glassGleam, uModeProgress * 0.85);
-      vec3 glassColor = obsidianBase + effectiveAccent * (fresnel * 0.70 + 0.0 + facetEdge);
+      vec3 glassColor = obsidianBase + effectiveAccent * (fresnel * 0.70 + facetSpecular * 0.90 + facetEdge);
       
       // Translucent glass alpha (lets the inner radiant star shine through cleanly!)
       float alpha = (uLockdownActive > 0.5) ? 0.60 : 0.40;
@@ -527,7 +527,7 @@ export const ArcaneStarShader = {
       vec3 coronaColor = accentColor * (1.2 + rim * 1.4 + turbulence);
       vec3 finalStar = mix(coreColor, coronaColor, pow(1.0 - NdotV, 0.8));
 
-      float intensity = uGlowIntensity * 1.5;
+      float intensity = uGlowIntensity * uHeartbeatPulse * 1.5;
       gl_FragColor = vec4(finalStar * intensity, 0.98);
     }
   `,
@@ -720,14 +720,14 @@ const SuspendedRunesShader = {
     void main() {
       float speed = uTime * 1.5;
       float circuit = sin(vUv.x * 35.0 - speed) * cos(vUv.y * 8.0 + sin(uTime));
-      float runeMask = pow(abs(circuit), 4.0) * 1.0;
+      float runeMask = pow(abs(circuit), 4.0) * 2.0;
       
       float noiseVal = runeNoise(vWorldPosition.xy * 8.0 + vec2(uTime, -uTime * 0.5));
       runeMask *= (0.4 + 0.6 * noiseVal);
       
       vec3 normal = normalize(vNormal);
       vec3 viewDir = normalize(vViewPosition);
-      float fresnel = 1.0;
+      float fresnel = pow(max(dot(normal, viewDir), 0.0), 2.5);
       
       vec3 glowColor = uRuneColor * (0.95 + uHoverActive * 0.55) * uPulseScale;
       vec3 finalColor = glowColor * runeMask * fresnel;

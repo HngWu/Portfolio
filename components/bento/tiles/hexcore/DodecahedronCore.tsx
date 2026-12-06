@@ -87,12 +87,12 @@ export const DodecahedronGlassShader = {
       float facetEdge = pow(1.0 - abs(dot(normal, viewDir)), 4.0) * 0.35;
 
       // Composite: Translucent obsidian glass prism with radiant facet gleams
-      vec3 glassColor = obsidianBase + accentColor * (fresnel * 0.75 + 0.0 + facetEdge);
+      vec3 glassColor = obsidianBase + accentColor * (fresnel * 0.75 + facetSpecular * 0.95 + facetEdge);
       
       // Translucent glass alpha (lets the inner radiant star shine through cleanly!)
       float alpha = (uLockdownActive > 0.5) ? 0.60 : 0.42;
 
-      gl_FragColor = vec4(glassColor, alpha);
+      gl_FragColor = vec4(glassColor * uHeartbeatPulse, alpha);
     }
   `
 }
@@ -148,7 +148,7 @@ export const ArcaneStarShader = {
       vec3 coronaColor = accentColor * (1.2 + rim * 1.4 + turbulence);
       vec3 finalStar = mix(coreColor, coronaColor, pow(1.0 - NdotV, 0.8));
 
-      float intensity = uGlowIntensity * 1.5;
+      float intensity = uGlowIntensity * uHeartbeatPulse * 1.5;
       gl_FragColor = vec4(finalStar * intensity, 0.98);
     }
   `
@@ -377,7 +377,7 @@ export function DodecahedronCore({
         float surge = pow(wave, 2.0);
 
         float baseGlow = (uLockdown > 0.5) ? 0.25 : 0.75;
-        float intensity = (baseGlow + surge * 0.85);
+        float intensity = (baseGlow + surge * 0.85) * uHeartbeatPulse;
         float alpha = (uLockdown > 0.5) ? 0.35 : 0.88;
 
         gl_FragColor = vec4(uColor * intensity, alpha);
@@ -523,7 +523,7 @@ export function DodecahedronCore({
 
     // 6. Synchronized Point Light
     if (coreLightRef.current) {
-      let targetIntensity = isIgnited ? 6.5 : (isLockdown ? 0.5 : 2.5)
+      let targetIntensity = isIgnited ? 6.5 : (isLockdown ? 0.5 : 2.5 * heartbeat)
       if (shatterProg > 0.01) targetIntensity += shatterProg * 4.5
       coreLightRef.current.intensity = THREE.MathUtils.lerp(coreLightRef.current.intensity, targetIntensity, delta * 8.0)
       coreLightRef.current.color.lerp(targetColor, delta * 6.0)

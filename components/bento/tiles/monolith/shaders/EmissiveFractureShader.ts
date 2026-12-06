@@ -160,7 +160,7 @@ export const EmissiveFractureShader = {
       vec3 emissiveLight = effectiveAccent * (
         fresnel * 1.2 * tensionBoost +
         causticPulse * 1.5 * tensionBoost +
-        0.0 +
+        mirrorSpecular * 1.4 +
         shudderNoise * 2.0
       ) * hollowExposure * uGlowIntensity;
 
