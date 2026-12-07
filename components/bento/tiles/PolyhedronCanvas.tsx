@@ -1042,10 +1042,6 @@ function PolyhedronScene({
   const isIgnited = useIgniteStore((state) => state.isIgnited)
   const faces = useMemo(() => getUniformHexCoreFaces(2.32) as FaceData[], [])
 
-  useEffect(() => {
-    sharedSpellState.modeProgress = isDeepDive ? 1.0 : 0.0
-  }, [isDeepDive])
-
   const glassMaterialProps = useMemo(() => ({
     transmission: 0.98,
     ior: 1.65,
@@ -1082,20 +1078,20 @@ function PolyhedronScene({
   // Shaders
   const edgeMaterial = useMemo(() => createEdgeGlowMaterial(), [])
 
-  // Concentric Rings: Beautiful custom Runic Shader Materials (2 Rings)
+  // Concentric Rings: Beautiful custom Runic Shader Materials (2 Rings) — stable across mode toggles
   const ring1Uniforms = useMemo(() => ({
     uTime: { value: 0 },
-    uRuneColor: { value: new THREE.Color(isDeepDive ? "#4AFFB4" : "#ffb44a") },
+    uRuneColor: { value: new THREE.Color("#ffb44a") },
     uHoverActive: { value: 0 },
     uPulseScale: { value: 1.0 }
-  }), [isDeepDive])
+  }), [])
 
   const ring2Uniforms = useMemo(() => ({
     uTime: { value: 0 },
-    uRuneColor: { value: new THREE.Color(isDeepDive ? "#6AFFFF" : "#ffb44a") },
+    uRuneColor: { value: new THREE.Color("#ffb44a") },
     uHoverActive: { value: 0 },
     uPulseScale: { value: 1.0 }
-  }), [isDeepDive])
+  }), [])
 
   const ring1Material = useMemo(() => {
     return new THREE.ShaderMaterial({
@@ -1179,19 +1175,19 @@ function PolyhedronScene({
     return tex
   }, [])
 
-  // Shared single PBR material with authentic black metallic texture in Deep Dive mode
+  // Shared single PBR material — stable instance across mode toggles; maps/colors update in-place
   const sharedMaterial = useMemo(() => new THREE.MeshStandardMaterial({
-    color: new THREE.Color(isDeepDive ? "#08090f" : "#c9a227"),
-    roughness: isDeepDive ? 0.32 : 0.20,
-    metalness: isDeepDive ? 0.95 : 0.92,
-    map: isDeepDive ? metallicTexture : null,
-    bumpMap: isDeepDive ? metallicBumpMap : null,
+    color: new THREE.Color("#c9a227"),
+    roughness: 0.38,
+    metalness: 0.85,
+    map: null,
+    bumpMap: null,
     bumpScale: 0.025,
     side: THREE.FrontSide,
     polygonOffset: true,
     polygonOffsetFactor: 1.0,
     polygonOffsetUnits: 1.0
-  }), [isDeepDive, metallicTexture, metallicBumpMap])
+  }), [])
 
   // Wrap materials in a ref for zero-warning useFrame modification
   const materialsRef = useRef({
@@ -1200,6 +1196,32 @@ function PolyhedronScene({
     ring2: ring2Material,
     shared: sharedMaterial
   })
+
+  const hasMountedModeSyncRef = useRef(false)
+
+  useEffect(() => {
+    const targetMode = isDeepDive ? 1.0 : 0.0
+    const mats = materialsRef.current
+
+    if (!hasMountedModeSyncRef.current || !sharedSpellState.isVisible) {
+      hasMountedModeSyncRef.current = true
+      sharedSpellState.modeProgress = targetMode
+      mats.shared.color.copy(isDeepDive ? COLOR_DEFAULT : COLOR_GOLD)
+      mats.shared.roughness = isDeepDive ? 0.44 : 0.38
+      mats.shared.metalness = isDeepDive ? 0.88 : 0.85
+      mats.ring1.uniforms.uRuneColor.value.copy(isDeepDive ? COLOR_RUNE_RING1 : COLOR_RUNE_GOLD)
+      mats.ring2.uniforms.uRuneColor.value.copy(isDeepDive ? COLOR_RUNE_RING2 : COLOR_RUNE_GOLD)
+      mats.edge.uniforms.uRuneColor.value.copy(isDeepDive ? COLOR_RUNE_DEFAULT : COLOR_RUNE_GOLD)
+      mats.edge.uniforms.uColor1.value.copy(isDeepDive ? COLOR_DEFAULT_EDGE1 : COLOR_GOLD_EDGE1)
+      mats.edge.uniforms.uColor2.value.copy(isDeepDive ? COLOR_DEFAULT_EDGE2 : COLOR_GOLD_EDGE2)
+      mats.edge.uniforms.uModeProgress.value = targetMode
+    }
+
+    // Toggle brushed metallic surface maps in-place without recreating or disposing sharedMaterial
+    mats.shared.map = isDeepDive ? metallicTexture : null
+    mats.shared.bumpMap = isDeepDive ? metallicBumpMap : null
+    mats.shared.needsUpdate = true
+  }, [isDeepDive, metallicTexture, metallicBumpMap])
 
   // Concept 1: 54-Pyramid Magnetic Snap Assembly & Core Plasma Ignition Bloom
   const loaderPhase = useSiteLoaderStore((s) => s.phase)
@@ -1358,7 +1380,7 @@ function PolyhedronScene({
 
     // 1. Smooth mode transition logic: Quick Pitch (isDeepDive=false -> Gold) to Deep Dive (isDeepDive=true -> Indigo PBR)
     const targetMode = isDeepDive ? 1.0 : 0.0
-    sharedSpellState.modeProgress = THREE.MathUtils.lerp(sharedSpellState.modeProgress, targetMode, delta * 3.5)
+    sharedSpellState.modeProgress = THREE.MathUtils.lerp(sharedSpellState.modeProgress, targetMode, delta * 5.0)
 
     // Drive the Zustand isIgnited into sharedSpellState.ignite
     sharedSpellState.ignite = isIgnited
@@ -1406,8 +1428,8 @@ function PolyhedronScene({
     }
     mats.shared.color.lerp(targetFaceColor, delta * 6.0)
     
-    mats.shared.roughness = THREE.MathUtils.lerp(0.20, 0.32, sharedSpellState.modeProgress)
-    mats.shared.metalness = THREE.MathUtils.lerp(0.92, 0.95, sharedSpellState.modeProgress)
+    mats.shared.roughness = THREE.MathUtils.lerp(0.38, 0.44, sharedSpellState.modeProgress)
+    mats.shared.metalness = THREE.MathUtils.lerp(0.85, 0.88, sharedSpellState.modeProgress)
 
     // Edge glow color matches the runes identically in all modes and spell states
     const targetRuneEdgeCol = _scratchColor2.copy(COLOR_RUNE_GOLD).lerp(COLOR_RUNE_DEFAULT, sharedSpellState.modeProgress)
@@ -1934,8 +1956,8 @@ function PyramidFragment({
     stateRef.current.targetExpansion = targetExp
     stateRef.current.currentExpansion += (stateRef.current.targetExpansion - stateRef.current.currentExpansion) * delta * 6.0
 
-    // Transition runes color: Gold (#ffb44a) -> Default Arcane Cyan (#6AFFFF)
-    const targetRuneCol = _scratchColor1.copy(COLOR_RUNE_GOLD).lerp(COLOR_RUNE_DEFAULT, sharedSpellState.modeProgress)
+    // Transition runes color directly from isDeepDive target: Gold (#ffb44a) -> Default Arcane Cyan (#4AFFB4)
+    const targetRuneCol = isDeepDive ? COLOR_RUNE_DEFAULT : COLOR_RUNE_GOLD
 
     // Base color or ignite/lockdown colors
     if (sharedSpellState.ignite) {
@@ -2560,10 +2582,10 @@ export default function PolyhedronCanvas({
         style={{ width: '100%', height: '100%', position: 'absolute', inset: 0, pointerEvents: 'auto' }}
       >
         <CameraController isEffectiveMobile={isEffectiveMobile} />
-        <ambientLight intensity={0.20} />
-        <pointLight position={[10, 10, 10]} intensity={0.7} />
-        <directionalLight position={[-10, 8, -5]} intensity={0.45} color="#ffffff" />
-        <directionalLight position={[0, -6, 6]} intensity={0.25} color={isDeepDive ? "#4A8FFF" : "#ffb44a"} />
+        <ambientLight intensity={0.36} />
+        <pointLight position={[10, 10, 10]} intensity={0.18} />
+        <directionalLight position={[-10, 8, -5]} intensity={0.14} color="#ffffff" />
+        <directionalLight position={[0, -6, 6]} intensity={0.12} color={isDeepDive ? "#4A8FFF" : "#ffb44a"} />
         
         <Suspense fallback={null}>
           <PolyhedronScene 

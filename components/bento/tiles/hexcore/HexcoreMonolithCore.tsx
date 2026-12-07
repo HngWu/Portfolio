@@ -7,6 +7,10 @@ import { createBasaltStoneMaterial } from "../monolith/shaders/BasaltStoneMateri
 import { createEmissiveFractureMaterial } from "../monolith/shaders/EmissiveFractureShader"
 import { MonolithMicroArcs } from "../monolith/MonolithMicroArcs"
 import { sharedSpellState } from "../PolyhedronCanvas"
+import { useIgniteStore } from "@/store/useIgniteStore"
+
+const COLOR_CORE_GOLD = new THREE.Color("#ffb44a")
+const COLOR_CORE_CYAN_GREEN = new THREE.Color("#4AFFB4")
 
 interface ShardData {
   id: number
@@ -191,6 +195,7 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
 }) => {
   const masterGroupRef = useRef<THREE.Group>(null)
   const coreLightRef = useRef<THREE.PointLight>(null)
+  const isIgnitedStore = useIgniteStore((state) => state.isIgnited)
   const shards = useMemo(() => generateMonolithShards(), [])
 
   // Create materials once and encapsulate in ref for zero-warning useFrame mutation
@@ -200,6 +205,9 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
 
   // Smooth hover light lerp ref — avoids touching spring physics, only affects lighting and spin
   const hoverLightRef = useRef(0)
+  // Independent mode progress ref synced directly from isDeepDive (prevents child-before-parent frame lag)
+  const modeProgressRef = useRef(isDeepDive ? 1.0 : 0.0)
+  const hasMountedModeRef = useRef(false)
 
   const materialsRef = useRef({
     basalt: basaltMat,
@@ -232,6 +240,20 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
     return liveWorldVertices
   }, [liveWorldVertices])
 
+  // Snap modeProgress immediately on mount or while hidden so re-entering view never shows stale color
+  useEffect(() => {
+    const target = isDeepDive ? 1.0 : 0.0
+    if (!hasMountedModeRef.current || !sharedSpellState.isVisible) {
+      hasMountedModeRef.current = true
+      modeProgressRef.current = target
+      const mats = materialsRef.current
+      mats.emissive.uniforms.uModeProgress.value = target
+      if (coreLightRef.current) {
+        coreLightRef.current.color.copy(isDeepDive ? COLOR_CORE_CYAN_GREEN : COLOR_CORE_GOLD)
+      }
+    }
+  }, [isDeepDive])
+
   // Clean disposal on unmount
   useEffect(() => {
     const mats = materialsRef.current
@@ -242,13 +264,16 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
     }
   }, [shards])
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
     if (!sharedSpellState.isVisible || (typeof document !== "undefined" && document.hidden)) return
 
+    const delta = Math.min(rawDelta, 0.1)
     const t = state.clock.getElapsedTime()
-    const isIgnited = sharedSpellState.ignite
+    const isIgnited = sharedSpellState.ignite || isIgnitedStore
     const isLockdown = sharedSpellState.lockdown
-    const modeProg = sharedSpellState.modeProgress
+    const targetModeProg = isDeepDive ? 1.0 : 0.0
+    modeProgressRef.current = THREE.MathUtils.lerp(modeProgressRef.current, targetModeProg, delta * 6.0)
+    const modeProg = modeProgressRef.current
 
     // 1. Update Emissive Fracture Shader Uniforms via materialsRef
     const mats = materialsRef.current
@@ -370,18 +395,16 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
 
     // 6. Central Core Point Light inside negative cavity
     if (coreLightRef.current) {
-      const colorGold = new THREE.Color("#ffb44a")
-      const colorCyanGreen = new THREE.Color("#4AFFB4")
-      _scratchLightCol.copy(colorGold).lerp(colorCyanGreen, modeProg)
+      _scratchLightCol.copy(COLOR_CORE_GOLD).lerp(COLOR_CORE_CYAN_GREEN, modeProg)
 
       if (isIgnited) _scratchLightCol.set("#ff4500")
       else if (isLockdown) _scratchLightCol.set("#1a2530")
 
       coreLightRef.current.color.lerp(_scratchLightCol, delta * 6.0)
 
-      // Light intensifies when tension locked; also brightens on hover via hoverLightRef
-      const baseIntensity = isActive ? 5.8 : 4.0 + hoverLightRef.current * 1.4
-      const targetIntensity = isLockdown ? 0.4 : (isIgnited ? 7.0 : baseIntensity)
+      // Contained inside inner cavity (distance=1.4 never reaches outer pyramid shells at r=2.32)
+      const baseIntensity = isActive ? 1.6 : 1.2 + hoverLightRef.current * 0.4
+      const targetIntensity = isLockdown ? 0.25 : (isIgnited ? 2.2 : baseIntensity)
       coreLightRef.current.intensity = THREE.MathUtils.lerp(
         coreLightRef.current.intensity,
         targetIntensity,
@@ -409,14 +432,14 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
       {/* Dynamic Micro-Arcs of Electricity Jumping Across Cleavage Gaps */}
       <MonolithMicroArcs
         getShardVertices={getShardVertices}
-        modeProgress={sharedSpellState.modeProgress}
-        isIgnited={sharedSpellState.ignite}
+        modeProgress={isDeepDive ? 1.0 : 0.0}
+        isIgnited={isIgnitedStore}
         isLockdown={sharedSpellState.lockdown}
         tensionProgress={isDeepDive ? 1.0 : 0.0}
       />
 
-      {/* Central Core Point Light inside negative cavity */}
-      <pointLight ref={coreLightRef} position={[0, 0, 0]} distance={7} intensity={3.5} />
+      {/* Central Core Point Light contained inside negative cavity */}
+      <pointLight ref={coreLightRef} position={[0, 0, 0]} distance={1.4} intensity={1.2} />
     </group>
   )
 }

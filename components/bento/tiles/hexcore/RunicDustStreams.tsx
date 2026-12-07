@@ -7,7 +7,7 @@ const RunicDustShader = {
   uniforms: {
     uTime: { value: 0 },
     uModeBlend: { value: 0.0 }, // 0.0 = Quick Pitch, 1.0 = Deep Dive
-    uSize: { value: 15.0 },
+    uSize: { value: 0.24 },
     uSpeed: { value: 0.3 },
     uColorQPA: { value: new THREE.Color('#FF8C00') },
     uColorQPB: { value: new THREE.Color('#FFB44A') },
@@ -102,8 +102,9 @@ const RunicDustShader = {
       vec3 ddColor = mix(uColorDDA, uColorDDB, aRandoms.z);
       vColor = mix(qpColor, ddColor, uModeBlend);
       float distanceToCenter = length(pos);
-      vAlpha = smoothstep(2.5, 0.5, distanceToCenter) * (0.3 + 0.7 * aRandoms.y);
-      gl_PointSize = uSize * aSizeMultiplier * (300.0 / -mvPosition.z) * (1.0 + 0.5 * sin(time * 3.0 + aRandoms.x * 10.0));
+      vAlpha = smoothstep(2.5, 0.5, distanceToCenter) * (0.25 + 0.45 * aRandoms.y);
+      float rawPointSize = uSize * aSizeMultiplier * (300.0 / max(-mvPosition.z, 1.0)) * (1.0 + 0.25 * sin(time * 2.0 + aRandoms.x * 10.0));
+      gl_PointSize = clamp(rawPointSize, 1.0, 9.0);
     }
   `,
   fragmentShader: `
@@ -112,11 +113,10 @@ const RunicDustShader = {
     void main() {
       vec2 center = gl_PointCoord - vec2(0.5);
       float dist = length(center);
-      float glyphLine = step(0.03, abs(center.x)) * step(0.03, abs(center.y));
       float mask = smoothstep(0.5, 0.0, dist);
-      float glow = mask * (0.6 + 0.4 * (1.0 - glyphLine));
+      float glow = mask * mask;
       if (glow < 0.01) discard;
-      gl_FragColor = vec4(vColor * glow * 1.8, glow * vAlpha);
+      gl_FragColor = vec4(vColor * glow * 0.9, glow * vAlpha);
     }
   `,
 };
@@ -127,7 +127,7 @@ export const RunicDustStreams = ({ mode, count = 1500 }: { mode: 'quick-pitch' |
   const runicDustUniforms = useMemo(() => ({
     uTime: { value: 0 },
     uModeBlend: { value: 0.0 },
-    uSize: { value: 15.0 },
+    uSize: { value: 0.24 },
     uSpeed: { value: 0.3 },
     uColorQPA: { value: new THREE.Color('#FF8C00') },
     uColorQPB: { value: new THREE.Color('#FFB44A') },
@@ -183,7 +183,7 @@ export const RunicDustStreams = ({ mode, count = 1500 }: { mode: 'quick-pitch' |
         delta * 6.0
       );
 
-      const targetSize = (15.0 + hoverBoost * 1.5) * (sharedSpellState.pulseScale || 1.0);
+      const targetSize = (0.24 + hoverBoost * 0.024) * (sharedSpellState.pulseScale || 1.0);
       materialRef.current.uniforms.uSize.value = THREE.MathUtils.lerp(
         materialRef.current.uniforms.uSize.value,
         targetSize,
