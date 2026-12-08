@@ -173,7 +173,7 @@ export function BentoTile({
     : undefined
 
   const viewDetailsHint = isClickable && !href?.startsWith("http") && (
-    <div className="flex absolute bottom-2.5 right-3.5 sm:bottom-3 sm:right-4 z-[1] items-center gap-1.5 text-[11px] font-mono text-white/55 md:group-hover:text-mode-accent-bright opacity-75 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pointer-events-none select-none">
+    <div className="relative mt-2 ml-auto flex shrink-0 md:absolute md:bottom-3 md:right-4 md:mt-0 md:ml-0 z-[1] items-center gap-1.5 text-[11px] font-mono text-white/55 md:group-hover:text-mode-accent-bright opacity-75 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pointer-events-none select-none">
       <span>View Details</span>
       <span className="text-xs">→</span>
     </div>
@@ -245,7 +245,7 @@ export function BentoTile({
             )}
           >
             {renderStretchedNavLink(!isDeepDive)}
-            <div className={cn("relative z-10 flex flex-col w-full h-full", clickableContentClass)}>
+            <div className={cn("relative z-10 flex min-h-0 flex-1 flex-col w-full", clickableContentClass)}>
               {children}
             </div>
             {viewDetailsHint}
@@ -275,7 +275,7 @@ export function BentoTile({
             <div
               ref={backRef}
               className={cn(
-                "relative z-10 w-full",
+                "relative z-10 min-h-0 flex-1 w-full",
                 clickableContentClass,
                 canMorph ? "h-fit" : "h-full flex flex-col flex-1"
               )}
