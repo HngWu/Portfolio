@@ -55,6 +55,22 @@ export function SkillsTile({ id, size, index = 0, content, isDragging, sortableP
 
   const [hoveredTagOrStar, setHoveredTagOrStar] = React.useState<string | null>(null)
 
+  const renderHeader = (isDeep: boolean) => {
+    const currentTypo = isDeep ? deepTypo : typo
+    const accentIconClass = isDeep ? "text-mode-accent-bright" : "text-[var(--mode-secondary-amethyst)]"
+
+    return (
+      <div className="flex items-center justify-between mb-2 select-none shrink-0">
+        <div className="flex items-center gap-1.5">
+          <span className={cn(currentTypo.meta, "text-white/40 uppercase tracking-widest flex items-center gap-1.5")}>
+            <Cpu className={cn(currentTypo.icon, accentIconClass)} aria-hidden="true" />
+            Technical Skills
+          </span>
+        </div>
+      </div>
+    )
+  }
+
   const tags = React.useMemo(() => {
     if (content?.tags && content.tags.length > 0) {
       return Array.from(new Set([...DEFAULT_TAGS, ...content.tags]))
@@ -88,8 +104,8 @@ export function SkillsTile({ id, size, index = 0, content, isDragging, sortableP
               "inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-medium tracking-wide transition-all duration-200 cursor-pointer select-none outline-none focus-visible:ring-1",
               isActive
                 ? (isDeep
-                    ? "bg-sky-500/20 border border-sky-400 text-white shadow-[0_0_10px_rgba(56,189,248,0.4)] scale-105"
-                    : "bg-white/15 border border-[#4AFFB4] text-white shadow-[0_0_10px_rgba(74,255,180,0.3)] scale-105")
+                    ? "bg-mode-accent/20 border border-mode-accent-bright text-white shadow-[0_0_10px_rgba(var(--mode-glow-rgb),0.4)] scale-105"
+                    : "bg-mode-accent/15 border border-[var(--mode-secondary-amethyst)] text-white shadow-[0_0_10px_rgba(var(--mode-glow-rgb),0.3)] scale-105")
                 : "bg-white/5 border border-white/10 text-white/80 hover:border-white/30 hover:bg-white/10"
             )}
           >
@@ -123,16 +139,7 @@ export function SkillsTile({ id, size, index = 0, content, isDragging, sortableP
         <div className="flex flex-col justify-between h-full w-full">
           <div>
             {/* Header */}
-            <div className="flex items-center justify-between mb-2 select-none shrink-0">
-              <div className="flex items-center gap-1.5">
-                <div className="flex items-center justify-center size-5 rounded-md bg-sky-500/10 border border-sky-500/25 text-sky-400 shadow-sm">
-                  <Cpu className="size-3 animate-pulse" />
-                </div>
-                <span className={cn(deepTypo.meta, "text-white/80 uppercase tracking-widest text-[10px] font-mono")}>
-                  Technical Skills
-                </span>
-              </div>
-            </div>
+            {renderHeader(true)}
 
             {/* Center: Tech-Themed Mini Astrolabe Graphic */}
             <div className="w-full my-1.5 sm:my-2 shrink-0">
@@ -147,10 +154,6 @@ export function SkillsTile({ id, size, index = 0, content, isDragging, sortableP
             {renderBadges(true)}
           </div>
 
-          {/* Footer */}
-          <div className="mt-auto pt-3.5 sm:pt-4 flex items-center text-[10px] font-mono border-t border-sky-500/15 shrink-0">
-            <span className="text-white/40 tracking-wider">SYSTEM TOPOLOGY</span>
-          </div>
         </div>
       }
     >
@@ -158,16 +161,7 @@ export function SkillsTile({ id, size, index = 0, content, isDragging, sortableP
       <div className="flex flex-col justify-between h-full w-full">
         <div>
           {/* Header */}
-          <div className="flex items-center justify-between mb-2 select-none shrink-0">
-            <div className="flex items-center gap-1.5">
-              <div className="flex items-center justify-center size-5 rounded-md bg-white/[0.04] border border-white/10 text-[#E5B869] shadow-sm">
-                <Cpu className="size-3" />
-              </div>
-              <span className={cn(typo.meta, "text-white/60 uppercase tracking-widest text-[10px] font-mono")}>
-                Technical Skills
-              </span>
-            </div>
-          </div>
+          {renderHeader(false)}
 
           {/* Center: Interactive Mini Astrolabe Graphic */}
           <div className="w-full my-1.5 sm:my-2 shrink-0">
@@ -182,10 +176,6 @@ export function SkillsTile({ id, size, index = 0, content, isDragging, sortableP
           {renderBadges(false)}
         </div>
 
-        {/* Footer */}
-        <div className="mt-auto pt-3.5 sm:pt-4 flex items-center text-[10px] font-mono border-t border-white/5 shrink-0">
-          <span className="text-white/40 tracking-wider">SYSTEM TOPOLOGY</span>
-        </div>
       </div>
     </BentoTile>
   )

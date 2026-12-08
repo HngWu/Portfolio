@@ -1,4 +1,6 @@
 import { create } from "zustand"
+import { applyThemeToDocument } from "@/lib/apply-theme"
+import { useThemeStore } from "@/store/useThemeStore"
 import { useViewModeStore } from "@/store/useViewModeStore"
 
 export type ModeTransitionDirection = "gold-to-blue" | "blue-to-gold"
@@ -40,20 +42,20 @@ export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
     const currentMode = useViewModeStore.getState().mode
     if (currentMode === targetMode) return
 
-    useViewModeStore.getState().setMode(targetMode)
-
     clearTransitionTimer()
+
+    const targetTheme = useThemeStore.getState().getThemeForMode(targetMode)
+    applyThemeToDocument(targetTheme, targetMode)
+    useViewModeStore.getState().setMode(targetMode)
 
     if (prefersReducedMotion()) {
       set({ phase: "idle", direction: null })
       return
     }
 
+    const direction = currentMode === "quick" ? "gold-to-blue" : "blue-to-gold"
     const token = transitionToken
-    set({
-      phase: "flipping",
-      direction: currentMode === "quick" ? "gold-to-blue" : "blue-to-gold",
-    })
+    set({ phase: "flipping", direction })
 
     transitionTimer = setTimeout(() => {
       if (token !== transitionToken) return
@@ -64,6 +66,9 @@ export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
 
   reset: () => {
     clearTransitionTimer()
+    const currentMode = useViewModeStore.getState().mode
+    const currentTheme = useThemeStore.getState().getThemeForMode(currentMode)
+    applyThemeToDocument(currentTheme, currentMode)
     set({ phase: "idle", direction: null })
   },
 }))

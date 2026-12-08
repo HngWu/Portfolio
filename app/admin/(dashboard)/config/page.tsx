@@ -10,6 +10,7 @@ import { useDatabaseStore } from "@/store/useDatabaseStore"
 import { LazyCodeMirror } from "@/components/admin/LazyCodeMirror"
 import { json } from '@codemirror/lang-json'
 import { vscodeDark } from '@uiw/codemirror-theme-vscode'
+import { ThemeDefaultsPanel } from "@/components/admin/ThemeDefaultsPanel"
 
 export default function ConfigPage() {
   const { addToast } = useToastStore()
@@ -69,6 +70,7 @@ export default function ConfigPage() {
         </div>
       ) : (
         <div className="grid gap-6">
+          <ThemeDefaultsPanel />
           {config.map((item) => (
             <ConfigItemCard key={item.key} item={item} onSave={handleSave} />
           ))}

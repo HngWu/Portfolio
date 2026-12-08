@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { BentoTile } from "../BentoTile"
-import { useViewModeStore } from "@/store/useViewModeStore"
 import {
   Briefcase,
   Layers,
@@ -83,10 +82,7 @@ export function ExperienceTile({
   isDragging,
   sortableProps,
 }: ExperienceTileProps) {
-  const mode = useViewModeStore((state) => state.mode)
   const forceMobile = React.useContext(ForceMobileContext)
-  const isDeepDive = mode === "deep"
-  const typo = getTypographyClasses(size, isDeepDive, forceMobile)
   const deep = parseTileDeepDive("experience", deepDive)
 
   // Resolve items: prefer items array, fallback to single content fields merged with default items
@@ -209,6 +205,8 @@ export function ExperienceTile({
       : activeItem.highlights) || []
 
   const renderFace = (isDeep: boolean) => {
+    const currentTypo = getTypographyClasses(size, isDeep, forceMobile)
+    const accentIconClass = isDeep ? "text-mode-accent-bright" : "text-[var(--mode-secondary-amethyst)]"
     const highlights = isDeep ? deepHighlights : quickHighlights
 
     const roleHeading = isDeep ? (
@@ -242,8 +240,8 @@ export function ExperienceTile({
         {/* Top Header with Category badge and Desktop Controls */}
         <div className="flex items-center justify-between gap-3 mb-1.5 shrink-0 relative z-30 min-w-0">
           <div className="flex items-center gap-2 min-w-0 shrink">
-            <span className={cn(typo.meta, "text-white/40 uppercase tracking-widest flex items-center gap-1.5 shrink-0")}>
-              <Briefcase className={cn(typo.icon, "text-lume-primary")} />
+            <span className={cn(currentTypo.meta, "text-white/40 uppercase tracking-widest flex items-center gap-1.5 shrink-0")}>
+              <Briefcase className={cn(currentTypo.icon, accentIconClass)} aria-hidden="true" />
               Experience
             </span>
             {activeItem.category && (
@@ -389,7 +387,7 @@ export function ExperienceTile({
                             className={cn(
                               "transition-all duration-300 rounded-full",
                               isCurrent
-                                ? "w-4 h-1.5 bg-lume-primary shadow-[0_0_8px_rgba(74,255,180,0.7)]"
+                                ? "w-4 h-1.5 bg-lume-primary shadow-[0_0_8px_rgba(var(--mode-glow-rgb),0.7)]"
                                 : "w-1.5 h-1.5 bg-white/25 hover:bg-white/50"
                             )}
                           />
@@ -414,6 +412,8 @@ export function ExperienceTile({
       href="/experience"
       glowColor="mint"
       canDeepDive={true}
+      canMorph={false}
+      canExpand={false}
       isDragging={isDragging}
       sortableProps={sortableProps}
       deepContent={renderFace(true)}

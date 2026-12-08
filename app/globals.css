@@ -146,12 +146,12 @@
     from {
       opacity: 0.15;
       transform: perspective(2200px) rotateY(80deg);
-      filter: brightness(0.4) drop-shadow(-10px 0 25px rgba(74, 255, 180, 0.4));
+      filter: brightness(0.4) drop-shadow(-10px 0 25px color-mix(in srgb, var(--lume-primary) 40%, transparent));
     }
     to {
       opacity: 1;
       transform: perspective(2200px) rotateY(0deg);
-      filter: brightness(1) drop-shadow(0 0 0 rgba(74, 255, 180, 0));
+      filter: brightness(1) drop-shadow(0 0 0 transparent);
     }
   }
 
@@ -407,6 +407,7 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-color: var(--bg-void);
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 }
@@ -434,20 +435,12 @@
       0 8px 32px rgba(0,0,0,0.3);
   }
   
-  .lume-glow-mint {
-    @apply hover:shadow-[0_0_40px_rgba(74,255,180,0.15),inset_0_0_20px_rgba(74,255,180,0.15)] hover:border-[rgba(74,255,180,0.4)];
-  }
-  
-  .lume-glow-blue {
-    @apply hover:shadow-[0_0_40px_rgba(74,143,255,0.15),inset_0_0_20px_rgba(74,143,255,0.15)] hover:border-[rgba(74,143,255,0.4)];
-  }
-
-  .lume-glow-pink {
-    @apply hover:shadow-[0_0_40px_rgba(255,74,143,0.15),inset_0_0_20px_rgba(255,74,143,0.15)] hover:border-[rgba(255,74,143,0.4)];
-  }
-
-  .lume-glow-amber {
-    @apply hover:shadow-[0_0_40px_rgba(255,180,74,0.15),inset_0_0_20px_rgba(255,180,74,0.15)] hover:border-[rgba(255,180,74,0.4)];
+  .lume-glow-mint:hover,
+  .lume-glow-blue:hover,
+  .lume-glow-pink:hover,
+  .lume-glow-amber:hover {
+    box-shadow: 0 0 40px color-mix(in srgb, var(--lume-primary) 15%, transparent), inset 0 0 20px color-mix(in srgb, var(--lume-primary) 15%, transparent);
+    border-color: color-mix(in srgb, var(--lume-primary) 40%, transparent);
   }
 
   /* === Mode-aware utilities (read --mode-* tokens) === */
@@ -515,10 +508,10 @@
 
 @keyframes glitch-text {
   0% { transform: translate(0); text-shadow: none; }
-  20% { transform: translate(-2px, 2px); text-shadow: 2px 0 #FF4A8F, -2px 0 #4A8FFF; }
-  40% { transform: translate(-2px, -2px); text-shadow: -2px 0 #FF4A8F, 2px 0 #4A8FFF; }
-  60% { transform: translate(2px, 2px); text-shadow: 2px 0 #FF4A8F, -2px 0 #4A8FFF; }
-  80% { transform: translate(2px, -2px); text-shadow: -2px 0 #FF4A8F, 2px 0 #4A8FFF; }
+  20% { transform: translate(-2px, 2px); text-shadow: 2px 0 var(--mode-accent-bright), -2px 0 var(--lume-primary); }
+  40% { transform: translate(-2px, -2px); text-shadow: -2px 0 var(--mode-accent-bright), 2px 0 var(--lume-primary); }
+  60% { transform: translate(2px, 2px); text-shadow: 2px 0 var(--mode-accent-bright), -2px 0 var(--lume-primary); }
+  80% { transform: translate(2px, -2px); text-shadow: -2px 0 var(--mode-accent-bright), 2px 0 var(--lume-primary); }
   100% { transform: translate(0); text-shadow: none; }
 }
 
@@ -608,12 +601,12 @@
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(74, 255, 180, 0.35);
+  background: color-mix(in srgb, var(--lume-primary) 35%, transparent);
 }
 
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(74, 255, 180, 0.2) transparent;
+  scrollbar-color: color-mix(in srgb, var(--lume-primary) 20%, transparent) transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -632,13 +625,13 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(74, 255, 180, 0.4);
+  background: color-mix(in srgb, var(--lume-primary) 40%, transparent);
 }
 
 /* === Arcane Cyber Scrollbar === */
 .arcane-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 217, 90, 0.45) rgba(4, 7, 14, 0.85);
+  scrollbar-color: color-mix(in srgb, var(--mode-accent-bright) 45%, transparent) var(--bg-void);
 }
 
 .arcane-scrollbar::-webkit-scrollbar {
@@ -647,20 +640,20 @@
 }
 
 .arcane-scrollbar::-webkit-scrollbar-track {
-  background: rgba(4, 7, 14, 0.85);
-  border-left: 1px solid rgba(255, 217, 90, 0.12);
+  background: var(--bg-void);
+  border-left: 1px solid color-mix(in srgb, var(--mode-accent-bright) 12%, transparent);
 }
 
 .arcane-scrollbar::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #FFD95A 0%, #4affb4 50%, #C9A227 100%);
+  background: linear-gradient(180deg, var(--mode-accent-bright), var(--lume-primary), var(--mode-accent));
   border-radius: 9999px;
-  box-shadow: 0 0 8px rgba(255, 217, 90, 0.45);
+  box-shadow: var(--lume-glow-sm);
   transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .arcane-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #FFE875 0%, #4affb4 50%, #FFD95A 100%);
-  box-shadow: 0 0 12px rgba(74, 255, 180, 0.8);
+  background: linear-gradient(180deg, var(--mode-accent-bright), var(--lume-primary), var(--mode-accent));
+  box-shadow: var(--lume-glow-md);
 }
 
 /* === Native View Transitions Engine === */

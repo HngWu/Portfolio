@@ -47,7 +47,7 @@ export function getResponsiveDustCount(width: number, baseCount = arcaneConfig.d
 export const arcaneConfig: ArcaneConfig = {
   density: {
     dustCount: 110,
-    runeCount: 36,
+    runeCount: 54,
     maxPulses: 24,
     hexRadius: 44,
   },
@@ -411,6 +411,23 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     }
     window.addEventListener('pointermove', onPointerMove, { passive: true })
 
+    const refreshHoveredTileRect = () => {
+      const tileEl = hoveredTileElRef.current
+      if (tileEl?.isConnected) {
+        cachedTileRectRef.current = tileEl.getBoundingClientRect()
+      } else {
+        hoveredTileElRef.current = null
+        cachedTileRectRef.current = null
+      }
+    }
+
+    const onScroll = () => {
+      refreshHoveredTileRect()
+      bumpActivity()
+    }
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+
     const onPointerLeave = () => {
       pointerRef.current.active = false
       hoveredTileElRef.current = null
@@ -621,6 +638,8 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       coarseQuery.removeEventListener('change', onCoarseChange)
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
       document.documentElement.removeEventListener('pointerleave', onPointerLeave)
       window.removeEventListener('blur', onPointerLeave)
       document.removeEventListener('visibilitychange', onVisibilityChange)

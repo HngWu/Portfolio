@@ -131,6 +131,24 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
     [activeIndex]
   )
 
+  const renderMobileActionIndicator = (isDeep: boolean) => (
+    <div aria-hidden="true" className="flex shrink-0 items-center gap-1">
+      {items.map((item, idx) => (
+        <span
+          key={item.id || idx}
+          className={cn(
+            "rounded-full",
+            idx === safeIndex
+              ? isDeep
+                ? "h-1.5 w-2.5 bg-mode-accent-bright shadow-[0_0_6px_rgba(106,255,255,0.55)]"
+                : "h-1.5 w-2.5 bg-mode-accent-bright shadow-[0_0_6px_rgba(var(--mode-glow-rgb),0.45)]"
+              : "size-1 bg-white/20"
+          )}
+        />
+      ))}
+    </div>
+  )
+
   // Swipe / Drag Gestures
   const handleDragStart = () => {
     isInteractingRef.current = true
@@ -166,13 +184,13 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
 
   const renderFace = (isDeep: boolean) => {
     const currentTypo = isDeep ? deepTypo : typo
-    const accentIconClass = isDeep ? "text-mode-accent-bright" : "text-[#4A8FFF]"
+    const accentIconClass = isDeep ? "text-mode-accent-bright" : "text-[var(--mode-secondary-amethyst)]"
     const badgeClass = isDeep
       ? "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] shrink"
-      : "font-mono text-[9px] px-2 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-[#4A8FFF] font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] shrink"
+      : "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] shrink"
     const activeDotClass = isDeep
       ? "w-4 h-1.5 bg-mode-accent-bright shadow-[0_0_8px_rgba(106,255,255,0.7)]"
-      : "w-4 h-1.5 bg-[#4A8FFF] shadow-[0_0_8px_rgba(74,143,255,0.7)]"
+      : "w-4 h-1.5 bg-mode-accent-bright shadow-[0_0_8px_rgba(var(--mode-glow-rgb),0.7)]"
     const headingClass = isDeep
       ? cn(deepTypo.heading, "font-mono tracking-tight font-bold text-lg sm:text-xl text-white/90 line-clamp-1 leading-tight mb-1")
       : "font-display text-lg sm:text-xl font-medium text-white/90 tracking-tight mb-1 line-clamp-1 leading-tight"
@@ -303,40 +321,44 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
               </div>
 
               {/* Bottom Horizontal Project Indicator Pills */}
-              <div className="mt-auto pt-2.5 flex items-center justify-between border-t border-white/5 select-none shrink-0">
-                <span className={metaClass}>
+              <div className="mt-auto pt-2.5 flex items-center justify-between gap-1.5 border-t border-white/5 select-none shrink-0">
+                <span className={cn(metaClass, "whitespace-nowrap text-[9px] sm:text-[13px]")}>
                   {activeItem.year || "2025"}
                 </span>
-                <div
-                  className="flex items-center gap-1.5"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {items.map((item, idx) => {
-                    const isCurrent = idx === safeIndex
-                    return (
-                      <button
-                        key={item.id || idx}
-                        type="button"
-                        aria-current={isCurrent ? "true" : undefined}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          goToIndex(idx)
-                        }}
-                        aria-label={`Go to ${item.name}`}
-                        title={item.category ? `${item.name} · ${item.category}` : item.name}
-                        className="p-1 flex items-center justify-center min-w-[20px] min-h-[20px] cursor-pointer"
-                      >
-                        <span
-                          className={cn(
-                            "transition-all duration-300 rounded-full",
-                            isCurrent
-                              ? activeDotClass
-                              : "w-1.5 h-1.5 bg-white/20 hover:bg-white/50 hover:scale-125"
-                          )}
-                        />
-                      </button>
-                    )
-                  })}
+                <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+                  <div className="md:hidden">{renderMobileActionIndicator(isDeep)}</div>
+                  <span className="whitespace-nowrap text-[9px] font-mono text-white/45 md:hidden">View Details</span>
+                  <div
+                    className="hidden items-center gap-1.5 md:flex"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {items.map((item, idx) => {
+                      const isCurrent = idx === safeIndex
+                      return (
+                        <button
+                          key={item.id || idx}
+                          type="button"
+                          aria-current={isCurrent ? "true" : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            goToIndex(idx)
+                          }}
+                          aria-label={`Go to ${item.name}`}
+                          title={item.category ? `${item.name} · ${item.category}` : item.name}
+                          className="p-1 flex items-center justify-center min-w-[20px] min-h-[20px] cursor-pointer"
+                        >
+                          <span
+                            className={cn(
+                              "transition-all duration-300 rounded-full",
+                              isCurrent
+                                ? activeDotClass
+                                : "w-1.5 h-1.5 bg-white/20 hover:bg-white/50 hover:scale-125"
+                            )}
+                          />
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               </div>
             </motion.div>
@@ -356,6 +378,7 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
       canDeepDive={true}
       canMorph={false}
       canExpand={false}
+      showMobileDetailsHint={false}
       isDragging={isDragging}
       sortableProps={sortableProps}
       deepContent={renderFace(true)}

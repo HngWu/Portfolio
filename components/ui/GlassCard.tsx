@@ -97,7 +97,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     }
 
     const glowClasses = {
-      mint: "hover:border-[rgba(74,255,180,0.3)] shadow-[0_0_40px_rgba(74,255,180,0.05)]",
+      mint: "shadow-[0_0_40px_rgba(74,255,180,0.05)]",
       blue: "hover:border-[rgba(74,143,255,0.3)] shadow-[0_0_40px_rgba(74,143,255,0.05)]",
       pink: "hover:border-[rgba(255,74,143,0.3)] shadow-[0_0_40px_rgba(255,74,143,0.05)]",
       amber: "hover:border-[rgba(255,180,74,0.3)] shadow-[0_0_40px_rgba(255,180,74,0.05)]",

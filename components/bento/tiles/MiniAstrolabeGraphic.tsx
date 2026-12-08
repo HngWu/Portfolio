@@ -29,7 +29,7 @@ const STARS: ConstellationStar[] = [
     id: "core-cs",
     label: "Core CS",
     house: "House of Transmutation",
-    color: "#4AFFB4",
+    color: "var(--lume-primary)",
     x: 48,
     y: 80,
     labelPos: { x: 48, y: 98, anchor: "middle" },
@@ -38,7 +38,7 @@ const STARS: ConstellationStar[] = [
     id: "web-architecture",
     label: "Web Arch",
     house: "House of Thaumaturgy",
-    color: "#4A8FFF",
+    color: "var(--mode-secondary-amethyst)",
     x: 104,
     y: 40,
     labelPos: { x: 104, y: 25, anchor: "middle" },
@@ -47,7 +47,7 @@ const STARS: ConstellationStar[] = [
     id: "enterprise-backend",
     label: "Enterprise",
     house: "House of Alchemy",
-    color: "#FFD95A",
+    color: "var(--mode-accent-bright)",
     x: 108,
     y: 120,
     labelPos: { x: 108, y: 138, anchor: "middle" },
@@ -56,7 +56,7 @@ const STARS: ConstellationStar[] = [
     id: "creative-tech",
     label: "Creative 3D",
     house: "House of Thaumaturgy",
-    color: "#4A8FFF",
+    color: "var(--mode-secondary-amethyst)",
     x: 216,
     y: 40,
     labelPos: { x: 216, y: 25, anchor: "middle" },
@@ -65,7 +65,7 @@ const STARS: ConstellationStar[] = [
     id: "cloud-devops",
     label: "Cloud DevOps",
     house: "House of Alchemy",
-    color: "#FFD95A",
+    color: "var(--mode-accent-bright)",
     x: 212,
     y: 120,
     labelPos: { x: 212, y: 138, anchor: "middle" },
@@ -74,7 +74,7 @@ const STARS: ConstellationStar[] = [
     id: "distributed-systems",
     label: "Distributed",
     house: "House of Divination",
-    color: "#FF4A8F",
+    color: "var(--mode-accent-soft)",
     x: 272,
     y: 80,
     labelPos: { x: 272, y: 98, anchor: "middle" },
@@ -139,12 +139,12 @@ export function MiniAstrolabeGraphic({
   const bloomFilterId = `astrolabe-bloom-${rawUid}`
   const filamentFilterId = `astrolabe-filament-glow-${rawUid}`
 
-  const brassColor = isTech ? "#38BDF8" : "#E5B869"
-  const brassSubtle = isTech ? "#0284C7" : "#E5B869"
-  const stardustColor = isTech ? "#6AFFFF" : "#FFF3B0"
-  const pointerColor = isTech ? "#6AFFFF" : "#E5B869"
+  const brassColor = "var(--mode-accent-bright)"
+  const brassSubtle = "var(--mode-secondary-amethyst)"
+  const stardustColor = "var(--lume-warm)"
+  const pointerColor = "var(--mode-secondary-amethyst)"
   const pivotBg = isTech ? "#071326" : "#151226"
-  const pivotDot = isTech ? "#6AFFFF" : "#4AFFB4"
+  const pivotDot = "var(--mode-accent)"
 
   return (
     <div
@@ -164,8 +164,8 @@ export function MiniAstrolabeGraphic({
         <defs>
           {/* Radial Center Glow */}
           <radialGradient id={glowGradId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={isTech ? "#38BDF8" : "#4A8FFF"} stopOpacity={isTech ? "0.18" : "0.12"} />
-            <stop offset="60%" stopColor={isTech ? "#0284C7" : "#FFD95A"} stopOpacity="0.04" />
+            <stop offset="0%" stopColor="var(--mode-secondary-amethyst)" stopOpacity={isTech ? "0.18" : "0.12"} />
+            <stop offset="60%" stopColor="var(--mode-accent-bright)" stopOpacity="0.04" />
             <stop offset="100%" stopColor="transparent" stopOpacity="0" />
           </radialGradient>
 
@@ -215,7 +215,7 @@ export function MiniAstrolabeGraphic({
 
         {/* Tech Mode Telemetry Corner Brackets */}
         {isTech && (
-          <g opacity="0.35" stroke="#38BDF8" strokeWidth="0.8" fill="none">
+          <g opacity="0.35" stroke="var(--mode-accent-bright)" strokeWidth="0.8" fill="none">
             <path d="M 14 20 L 14 14 L 20 14" />
             <path d="M 306 20 L 306 14 L 300 14" />
             <path d="M 14 140 L 14 146 L 20 146" />
@@ -264,7 +264,7 @@ export function MiniAstrolabeGraphic({
             y1={t.y1}
             x2={t.x2}
             y2={t.y2}
-            stroke={t.isMajor && isTech ? "#6AFFFF" : brassColor}
+            stroke={t.isMajor && isTech ? "var(--mode-accent-bright)" : brassColor}
             strokeWidth={t.isMajor ? "1.2" : "0.75"}
             opacity={t.isMajor ? (isTech ? 0.8 : 0.65) : (isTech ? 0.5 : 0.4)}
           />
@@ -318,7 +318,7 @@ export function MiniAstrolabeGraphic({
             <circle
               r="22"
               fill="none"
-              stroke={isTech ? "#6AFFFF" : "#4A8FFF"}
+              stroke="var(--mode-secondary-amethyst)"
               strokeWidth="0.75"
               strokeDasharray="3 3"
               opacity={isTech ? 0.6 : 0.45}

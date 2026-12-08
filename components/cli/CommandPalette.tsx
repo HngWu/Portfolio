@@ -60,8 +60,9 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
   const previousFocusRef = React.useRef<HTMLElement | null>(null)
 
   const { navigateWithTransition } = usePageTransition()
-  const toggleTheme = useThemeStore((state) => state.togglePrimaryColor)
+  const setThemeForMode = useThemeStore((state) => state.setThemeForMode)
   const { mode } = useViewModeStore()
+  const activeTheme = useThemeStore((state) => state.getThemeForMode(mode))
   const startModeTransition = useModeTransitionStore((state) => state.startTransition)
   const setPerfPromptOpen = usePerformanceStore((state) => state.setPromptOpen)
 
@@ -138,14 +139,18 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
   // Dynamic commands list
   const commands: CommandAction[] = React.useMemo(() => {
     const quickActions: CommandAction[] = [
-      {
-        id: "theme",
-        label: "Toggle Accent Color",
-        description: "Cycle primary accent through Electric Mint, Blueprint Blue, Hot Pink, and Radiant Amber",
-        action: toggleTheme,
-        category: "Quick Actions",
+      ...([
+        { id: "legacy", label: "Classic", detail: "Current Lume accent theme" },
+        { id: "emerald", label: "Emerald & Gold", detail: "Forest green with champagne gold" },
+        { id: "frozen", label: "Frozen Water", detail: "Evergreen with cyan and sapphire" },
+      ] as const).map((theme) => ({
+        id: `theme-${theme.id}`,
+        label: `${theme.label} · ${mode === "quick" ? "Quick Pitch" : "Deep Dive"}${activeTheme === theme.id ? " (Current)" : ""}`,
+        description: `${theme.detail}. Applies to ${mode === "quick" ? "Quick Pitch" : "Deep Dive"} only.`,
+        action: () => setThemeForMode(mode, theme.id),
+        category: "Themes",
         icon: Palette,
-      },
+      })),
       {
         id: "mode",
         label: `Switch to ${mode === "quick" ? "Deep Dive" : "Quick-Pitch"} Mode`,
@@ -183,7 +188,7 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
     }))
 
     return [...quickActions, ...contentActions]
-  }, [toggleTheme, mode, startModeTransition, initialContent, setPerfPromptOpen])
+  }, [setThemeForMode, activeTheme, mode, startModeTransition, initialContent, setPerfPromptOpen])
 
   // Filter commands by search term
   const filteredCommands = React.useMemo(() => {

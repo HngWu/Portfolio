@@ -9,12 +9,10 @@ import { initCollapse, drawCollapse, type CollapseState } from "./core-collapse"
  * Deep-Dive mode toggle transition. Mounts once globally (layout.tsx), sits
  * above PageCurtain (z-[10002]).
  *
- * The rAF loop starts ONCE when a transition begins (phase leaves "idle") and
- * plays the full 1000ms core-collapse pass to completion, independent of the
- * store's intermediate phase changes (covering→peak→revealing). The store
- * drives visibility and mode-commit timing; this component only paints. The
- * loop tears down when the sequence returns to idle, so there is zero idle
- * cost.
+ * The rAF loop starts when the mode reaches its flipping phase, after the
+ * target theme is applied. It plays the core-collapse pass to completion while
+ * the store drives visibility and timing. The loop tears down when the phase
+ * leaves flipping, so there is zero idle cost.
  */
 export function ModeTransitionOverlay() {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
@@ -33,10 +31,8 @@ export function ModeTransitionOverlay() {
     directionRef.current = direction
   }, [direction])
 
-  // Stable transition-active flag: false→true once per sequence, true→false on
-  // idle. Intermediate phase changes (covering/peak/revealing) all read true,
-  // so the rAF effect never re-runs or cancels mid-animation.
-  const isTransitioning = phase !== "idle"
+  // The overlay begins with the card flip, after the target theme is applied.
+  const isTransitioning = phase === "flipping"
 
   React.useEffect(() => {
     if (!isTransitioning) return
@@ -96,9 +92,8 @@ export function ModeTransitionOverlay() {
     }
   }, [])
 
-  // Visible whenever a transition is in flight; hidden (and not rendered into
-  // the paint) once idle.
-  const visible = phase !== "idle"
+  // Visible only during the card flip.
+  const visible = phase === "flipping"
 
   return (
     <canvas

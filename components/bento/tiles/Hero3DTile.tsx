@@ -92,7 +92,7 @@ export function Hero3DTile({
             <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
 
             {/* Subtle emerald radial ambient glow */}
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(74,255,180,0.08),transparent_70%)] pointer-events-none" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(var(--mode-glow-rgb),0.08),transparent_70%)] pointer-events-none" />
 
             {/* Corner Crosshair Accents */}
             <div className="absolute top-4 left-4 size-3 border-t border-l border-white/20 pointer-events-none" />
@@ -102,7 +102,7 @@ export function Hero3DTile({
 
             {/* Top Telemetry Header */}
             <div className="flex items-center justify-between w-full z-10">
-              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full border border-lume-primary/30 bg-lume-primary/10 text-lume-primary font-mono text-[9px] sm:text-[11px] font-medium tracking-wider shadow-[0_0_20px_rgba(74,255,180,0.1)]">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full border border-lume-primary/30 bg-lume-primary/10 text-lume-primary font-mono text-[9px] sm:text-[11px] font-medium tracking-wider shadow-[0_0_20px_rgba(var(--mode-glow-rgb),0.1)]">
                 <span className="size-1.5 rounded-full bg-lume-primary animate-pulse" />
                 <span><span className="hidden xs:inline">BLUEPRINT MODE • </span>3X3 RUBIK PYRAMID</span>
               </div>
@@ -119,7 +119,7 @@ export function Hero3DTile({
               <div className="absolute size-20 xs:size-28 sm:size-44 rounded-full bg-lume-primary/10 blur-2xl animate-pulse pointer-events-none" />
 
               {/* Central container with emerald accents and shadow */}
-              <div className="relative size-16 xs:size-20 sm:size-28 md:size-32 rounded-2xl sm:rounded-3xl border border-lume-primary/30 bg-black/50 backdrop-blur-sm flex items-center justify-center shadow-[0_0_30px_rgba(74,255,180,0.15)] group/cube">
+              <div className="relative size-16 xs:size-20 sm:size-28 md:size-32 rounded-2xl sm:rounded-3xl border border-lume-primary/30 bg-black/50 backdrop-blur-sm flex items-center justify-center shadow-[0_0_30px_rgba(var(--mode-glow-rgb),0.15)] group/cube">
                 {/* Planetary orbital rings */}
                 <div className="absolute -inset-2 sm:-inset-3 rounded-full border border-dashed border-lume-primary/20 animate-spin [animation-duration:14s] pointer-events-none" />
                 <div className="absolute -inset-4 sm:-inset-6 rounded-full border border-dotted border-white/10 animate-spin [animation-duration:24s] [animation-direction:reverse] pointer-events-none" />
@@ -127,10 +127,10 @@ export function Hero3DTile({
                 {/* Glowing orb center & wireframe isometric cube */}
                 <div className="relative flex items-center justify-center text-lume-primary">
                   <div className="absolute size-5 sm:size-8 rounded-full bg-lume-primary/20 blur-sm animate-ping [animation-duration:3s]" />
-                  <div className="absolute size-3.5 sm:size-5 rounded-full bg-lume-primary/40 shadow-[0_0_20px_rgba(74,255,180,0.9)]" />
+                  <div className="absolute size-3.5 sm:size-5 rounded-full bg-lume-primary/40 shadow-[0_0_20px_rgba(var(--mode-glow-rgb),0.9)]" />
                   
                   <svg
-                    className="size-7 xs:size-8 sm:size-14 text-lume-primary drop-shadow-[0_0_12px_rgba(74,255,180,0.6)] animate-pulse"
+                    className="size-7 xs:size-8 sm:size-14 text-lume-primary drop-shadow-[0_0_12px_rgba(var(--mode-glow-rgb),0.6)] animate-pulse"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"

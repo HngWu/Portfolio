@@ -1,25 +1,32 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-interface ThemeStore {
-  primaryColor: string
-  setPrimaryColor: (color: string) => void
-  togglePrimaryColor: () => void
-}
+export type ViewMode = 'quick' | 'deep'
+export type ThemeId = 'legacy' | 'emerald' | 'frozen'
+export type ThemeSelections = Partial<Record<ViewMode, ThemeId>>
 
-const COLORS = ["#4AFFB4", "#4A8FFF", "#FF4A8F", "#FFB44A"]
+interface ThemeStore {
+  themeByMode: ThemeSelections
+  defaultThemeByMode: Record<ViewMode, ThemeId>
+  setThemeForMode: (mode: ViewMode, theme: ThemeId) => void
+  setDefaultThemes: (themes: Record<ViewMode, ThemeId>) => void
+  getThemeForMode: (mode: ViewMode) => ThemeId
+}
 
 export const useThemeStore = create<ThemeStore>()(
   persist(
     (set, get) => ({
-      primaryColor: "#4AFFB4",
-      setPrimaryColor: (color) => set({ primaryColor: color }),
-      togglePrimaryColor: () => {
-        const current = get().primaryColor
-        const nextIndex = (COLORS.indexOf(current) + 1) % COLORS.length
-        set({ primaryColor: COLORS[nextIndex] })
-      },
+      themeByMode: {},
+      defaultThemeByMode: { quick: 'legacy', deep: 'legacy' },
+      setThemeForMode: (mode, theme) => set((state) => ({
+        themeByMode: { ...state.themeByMode, [mode]: theme },
+      })),
+      setDefaultThemes: (themes) => set({ defaultThemeByMode: themes }),
+      getThemeForMode: (mode) => get().themeByMode[mode] ?? get().defaultThemeByMode[mode],
     }),
-    { name: 'theme-storage' }
+    {
+      name: 'theme-storage',
+      partialize: (state) => ({ themeByMode: state.themeByMode }),
+    }
   )
 )

@@ -104,7 +104,7 @@ export interface LayerContext {
 export const DEFAULT_CONFIG: ArcaneConfig = {
   density: {
     dustCount: 110,
-    runeCount: 36,
+    runeCount: 54,
     maxPulses: 24,
     hexRadius: 36,
   },

@@ -55,8 +55,7 @@ if (typeof window !== 'undefined') {
 }
 
 // Pre-allocated static colors to avoid 60fps GC allocation overhead
-const COLOR_GOLD = new THREE.Color("#c9a227")
-const COLOR_DEFAULT = new THREE.Color("#030308")
+const COLOR_SHELL_BLACK = new THREE.Color("#000000")
 const COLOR_GOLD_EDGE1 = new THREE.Color("#ffe875")
 const COLOR_GOLD_EDGE2 = new THREE.Color("#ffb44a")
 const COLOR_DEFAULT_EDGE1 = new THREE.Color("#4AFFB4") // Cyber Cyan-Green surge
@@ -1177,7 +1176,7 @@ function PolyhedronScene({
 
   // Shared single PBR material — stable instance across mode toggles; maps/colors update in-place
   const sharedMaterial = useMemo(() => new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#c9a227"),
+    color: COLOR_SHELL_BLACK,
     roughness: 0.38,
     metalness: 0.85,
     map: null,
@@ -1206,7 +1205,7 @@ function PolyhedronScene({
     if (!hasMountedModeSyncRef.current || !sharedSpellState.isVisible) {
       hasMountedModeSyncRef.current = true
       sharedSpellState.modeProgress = targetMode
-      mats.shared.color.copy(isDeepDive ? COLOR_DEFAULT : COLOR_GOLD)
+      mats.shared.color.copy(COLOR_SHELL_BLACK)
       mats.shared.roughness = isDeepDive ? 0.44 : 0.38
       mats.shared.metalness = isDeepDive ? 0.88 : 0.85
       mats.ring1.uniforms.uRuneColor.value.copy(isDeepDive ? COLOR_RUNE_RING1 : COLOR_RUNE_GOLD)
@@ -1419,14 +1418,8 @@ function PolyhedronScene({
 
 
 
-    // Target base face material color transitions (smoothly blending modes, ignite overloads, and EMP slate lockdowns)
-    const targetFaceColor = _scratchColor1.copy(COLOR_GOLD).lerp(COLOR_DEFAULT, sharedSpellState.modeProgress)
-    if (sharedSpellState.ignite) {
-      targetFaceColor.copy(COLOR_IGNITE_GLOW)
-    } else if (sharedSpellState.lockdown) {
-      targetFaceColor.copy(COLOR_LOCKDOWN_BASE)
-    }
-    mats.shared.color.lerp(targetFaceColor, delta * 6.0)
+    // Keep the outer shell faces black across modes and spell states.
+    mats.shared.color.copy(COLOR_SHELL_BLACK)
     
     mats.shared.roughness = THREE.MathUtils.lerp(0.38, 0.44, sharedSpellState.modeProgress)
     mats.shared.metalness = THREE.MathUtils.lerp(0.85, 0.88, sharedSpellState.modeProgress)

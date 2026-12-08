@@ -49,7 +49,7 @@ export function createBasaltStoneMaterial(): THREE.MeshStandardMaterial {
   const bumpMap = createBasaltBumpTexture()
 
   const material = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#15181f"), // Deep basalt / volcanic slate charcoal
+    color: new THREE.Color("#000000"), // Black shell stone
     roughness: 0.88,                   // High micro-roughness: unpolished stone
     metalness: 0.08,                   // Very low metalness
     bumpMap: bumpMap ?? undefined,

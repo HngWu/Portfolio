@@ -8,6 +8,8 @@ import { usePageTransition } from "@/hooks/usePageTransition"
 import { useViewModeStore } from "@/store/useViewModeStore"
 import { useNavigationStore } from "@/store/useNavigationStore"
 import { useHoverStore } from "@/store/useHoverStore"
+import { useThemeStore } from "@/store/useThemeStore"
+import { getThemeAccentStyle } from "@/lib/apply-theme"
 import { motion, useReducedMotion } from "framer-motion"
 
 interface BentoTileProps {
@@ -25,6 +27,7 @@ interface BentoTileProps {
   canDeepDive?: boolean
   canMorph?: boolean
   canExpand?: boolean
+  showMobileDetailsHint?: boolean
   layout?: boolean | "position" | "size"
   noPadding?: boolean
   forceFullHeight?: boolean
@@ -42,13 +45,9 @@ function getMobileServerSnapshot() {
   return false
 }
 
-const TILE_FLIP_STAGGER_SECONDS = 0.035
-const MAX_TILE_FLIP_DELAY_SECONDS = 0.4
-
 export function BentoTile({
   id,
   size,
-  index = 0,
   href,
   glowColor = "none",
   className,
@@ -60,6 +59,7 @@ export function BentoTile({
   canDeepDive = true,
   canMorph = true,
   canExpand = true,
+  showMobileDetailsHint = true,
   layout = true,
   noPadding = false,
   forceFullHeight: _forceFullHeight = false,
@@ -67,12 +67,13 @@ export function BentoTile({
   const { navigateWithTransition } = usePageTransition()
   const prefersReducedMotion = useReducedMotion()
   const mode = useViewModeStore((state) => state.mode)
+  const quickTheme = useThemeStore((state) => state.getThemeForMode("quick"))
+  const deepTheme = useThemeStore((state) => state.getThemeForMode("deep"))
+  const quickAccentStyle = React.useMemo(() => getThemeAccentStyle(quickTheme, "quick"), [quickTheme])
+  const deepAccentStyle = React.useMemo(() => getThemeAccentStyle(deepTheme, "deep"), [deepTheme])
   const setHoveredTile = useHoverStore((state) => state.setHoveredTile)
   const isDeepDive = mode === "deep" && canDeepDive
   const forceMobile = React.useContext(ForceMobileContext)
-  const flipDelay = prefersReducedMotion
-    ? 0
-    : Math.min(index * TILE_FLIP_STAGGER_SECONDS, MAX_TILE_FLIP_DELAY_SECONDS)
 
   const curtainState = useNavigationStore((state) => state.curtainState)
   const originTileId = useNavigationStore((state) => state.originTileId)
@@ -134,6 +135,7 @@ export function BentoTile({
 
   const spanClass = getSizeClasses(size, canExpand && isDeepDive && !dynamicRows, forceMobile)
   const isClickable = !!href && !sortableProps && !isDragging
+  const hasMobileDetailsHint = isClickable && !href?.startsWith("http")
 
   const handleClick = (event?: React.MouseEvent<HTMLElement>) => {
     if (isClickable && href) {
@@ -172,11 +174,19 @@ export function BentoTile({
     ? "pointer-events-none [&_button]:pointer-events-auto [&_a]:pointer-events-auto [&_input]:pointer-events-auto [&_form]:pointer-events-auto"
     : undefined
 
-  const viewDetailsHint = isClickable && !href?.startsWith("http") && (
-    <div className="relative mt-2 ml-auto flex shrink-0 md:absolute md:bottom-3 md:right-4 md:mt-0 md:ml-0 z-[1] items-center gap-1.5 text-[11px] font-mono text-white/55 md:group-hover:text-mode-accent-bright opacity-75 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pointer-events-none select-none">
-      <span>View Details</span>
-      <span className="text-xs">→</span>
-    </div>
+  const viewDetailsHint = hasMobileDetailsHint && (
+    <>
+      {showMobileDetailsHint && (
+        <div className="relative z-[1] mt-2 ml-auto flex shrink-0 items-center gap-1.5 text-[10px] font-mono text-white/45 md:hidden pointer-events-none select-none">
+          <span>View Details</span>
+          <span aria-hidden="true">→</span>
+        </div>
+      )}
+      <div className="hidden md:flex md:absolute md:bottom-3 md:right-4 z-[1] items-center gap-1.5 text-[11px] font-mono text-white/55 md:group-hover:text-mode-accent-bright opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pointer-events-none select-none">
+        <span>View Details</span>
+        <span className="text-xs">→</span>
+      </div>
+    </>
   )
 
   return (
@@ -215,12 +225,12 @@ export function BentoTile({
         transition={{
           rotateY: {
             duration: prefersReducedMotion ? 0 : 0.7,
-            delay: flipDelay,
+            delay: 0,
             ease: [0.34, 1.25, 0.64, 1],
           },
           z: {
             duration: prefersReducedMotion ? 0 : 0.7,
-            delay: flipDelay,
+            delay: 0,
             ease: [0.34, 1.25, 0.64, 1],
           },
         }}
@@ -228,6 +238,7 @@ export function BentoTile({
       >
         {/* Front Face (Quick Pitch) */}
         <div
+          style={quickAccentStyle as React.CSSProperties}
           className={cn(
             "absolute inset-0 h-full w-full backface-hidden preserve-3d transition-all duration-300",
             isDeepDive ? "pointer-events-none z-0 opacity-0" : "pointer-events-auto z-10 opacity-100"
@@ -256,6 +267,7 @@ export function BentoTile({
         {/* Back Face (Deep Dive) — only mounted for tiles that actually flip */}
         {canDeepDive && (
         <div
+          style={deepAccentStyle as React.CSSProperties}
           className={cn(
             "absolute inset-0 h-full w-full backface-hidden rotate-y-180 preserve-3d transition-all duration-300",
             isDeepDive ? "pointer-events-auto z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
