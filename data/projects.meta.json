@@ -14,17 +14,17 @@
       "status": "Shipped",
       "featured": true,
       "language": "TypeScript",
-      "description": "Real-time multiplayer trivia platform featuring sub-100ms synchronization and resilient multi-model AI question generation.",
+      "description": "Real-time multiplayer trivia platform with AI-generated questions, live room synchronisation, and sub-100ms consensus across 10 concurrent players.",
       "techStack": ["Next.js 16", "Gemini AI", "Redis", "SQLite", "Tailwind CSS"],
       "liveUrl": "https://triviaduel.dev",
       "githubUrl": "https://github.com/HngWu/Trivia",
       "topics": ["multiplayer", "websockets", "ai", "realtime", "nextjs"],
       "caseStudy": {
         "problem": "Traditional trivia platforms suffer from repetitive question pools, latency desync in live player lobbies, and fragile single-point AI rate-limiting during peak quiz generation.",
-        "approach": "Engineered an edge-synchronized state machine utilizing Redis pub/sub for sub-100ms room synchronization paired with dual-stage optimistic client ticks. Architected a multi-model fallback pipeline (Gemini 2.5 → DeepSeek) with local cached embeddings.",
-        "keyTechnicalDecision": "Decoupled real-time WebSocket state from persistent relational schemas by streaming delta patches over compact binary encodings rather than full JSON blobs, slashing mobile network overhead by 68%.",
-        "result": "Maintained continuous 60fps canvas animations with sub-100ms room consensus across 10 concurrent player nodes and zero question generation downtime during API latency spikes.",
-        "whatIdDoDifferently": "Implement WebRTC DataChannels for peer-to-peer audio banter to further minimize central server ingress during large multiplayer tournaments."
+        "approach": "Engineered an edge-synchronised state machine with Redis pub/sub for sub-100ms room consensus. Built a multi-model AI fallback pipeline (Gemini 2.5 → DeepSeek) with local embedding cache for zero-downtime question generation.",
+        "keyTechnicalDecision": "Decoupled WebSocket room state from persistent schemas by streaming binary delta patches instead of full JSON blobs, reducing mobile network overhead by ~68%.",
+        "result": "Sustained 60fps canvas animations and sub-100ms room consensus across 10 concurrent players with zero question generation downtime during API rate-limit spikes.",
+        "whatIdDoDifferently": "Implement WebRTC DataChannels for peer-to-peer audio banter to further minimise central server ingress during large multiplayer tournaments."
       }
     },
     {
@@ -35,17 +35,17 @@
       "status": "Shipped",
       "featured": true,
       "language": "TypeScript",
-      "description": "Forensic digital watermarking and intellectual property protection platform with LiquidGlass UI and cryptographic verification.",
+      "description": "Digital watermarking and IP protection platform supporting multiple forensic embedding layers, with cryptographic verification and in-browser processing — no cloud uploads required.",
       "techStack": ["React 19", "Node.js", "MariaDB", "Vite", "WebCrypto"],
       "liveUrl": "https://secureasset.dev",
       "githubUrl": "https://github.com/HngWu/watermark-tool",
       "topics": ["cybersecurity", "steganography", "forensics", "cryptography"],
       "caseStudy": {
-        "problem": "Digital artists and enterprises face rampant intellectual property theft where metadata watermarks are trivially stripped by screenshot tools, re-compression, or social media pipelines.",
-        "approach": "Built a multi-layered forensic embedding pipeline supporting spatial LSB (Least Significant Bit), frequency-domain Discrete Cosine Transform (DCT), and cryptographic EXIF payload seals.",
-        "keyTechnicalDecision": "Engineered the DCT frequency mask transformations in WebAssembly/Web Workers to keep forensic watermarking instantaneous in-browser without uploading sensitive assets to third-party cloud infrastructure.",
-        "result": "Watermark survival rates achieved 94% retention against aggressive JPEG re-compression (down to 45% quality) and withstands standard screenshot cropping attempts.",
-        "whatIdDoDifferently": "Incorporate deep neural watermarking (implicit neural representations) to extend tamper resilience against generative diffusion inpainting."
+        "problem": "Digital artists and enterprises face rampant IP theft where metadata watermarks are trivially stripped by screenshot tools, re-compression, or social media pipelines.",
+        "approach": "Built a multi-layered forensic embedding pipeline: spatial LSB (Least Significant Bit), frequency-domain DCT (Discrete Cosine Transform) transforms, and cryptographic EXIF payload seals, all processed client-side.",
+        "keyTechnicalDecision": "Ran DCT frequency mask transforms in Web Workers to keep forensic embedding instantaneous in-browser, eliminating sensitive asset uploads to third-party cloud infrastructure.",
+        "result": "94% watermark retention against aggressive JPEG re-compression at 45% quality and standard screenshot-crop attacks.",
+        "whatIdDoDifferently": "Incorporate deep neural watermarking using implicit neural representations to extend tamper resilience against generative diffusion inpainting."
       }
     },
     {
@@ -56,16 +56,16 @@
       "status": "In progress",
       "language": "TypeScript",
       "featured": true,
-      "description": "Cinematic dark minimalist portfolio featuring 3D WebGL artifacts, arcane spellbook transitions, and modular bento layout.",
+      "description": "Cinematic developer portfolio with a 3D interactive WebGL hexcore, arcane spellbook page-turn transitions, and a bento grid that flips between recruiter and technical views.",
       "techStack": ["Next.js 16", "Tailwind CSS v4", "React Three Fiber", "GSAP", "Zustand"],
       "liveUrl": "https://portfolio.dev",
       "githubUrl": "https://github.com/HngWu/Portfolio",
       "topics": ["creative-development", "webgl", "threejs", "gsap", "turbopack"],
       "caseStudy": {
         "problem": "Standard developer portfolios are static, template-driven, and lack authentic technical personality, tactile micro-interactions, and cinematic depth.",
-        "approach": "Crafted the 'Lume-Glass' visual ecosystem combining a 54-pyramid Rubik HexCore in R3F, realistic 3D paper leaf physics with synthesized Web Audio, and an infinite 3D project carousel with inertia physics.",
-        "keyTechnicalDecision": "Defined cross-browser CSS masking and compiled Tailwind v4 theme variables to achieve GPU-accelerated neon border beams with zero main thread layout thrashing.",
-        "result": "Achieved consistent 60fps render loops on mid-range devices while maintaining full keyboard accessibility, zero-JS HTML crawlability, and Supabase JSONB modularity.",
+        "approach": "Composed the LumeGlass system: a 54-pyramid Rubik HexCore in React Three Fiber, realistic 3D paper leaf physics with synthesised Web Audio API, and an infinite 3D project carousel with inertia physics.",
+        "keyTechnicalDecision": "Used CSS masking with compiled Tailwind v4 theme variables to drive GPU-accelerated neon border beams, keeping all animated borders off the main thread layout pipeline.",
+        "result": "Consistent 60fps on mid-range devices with full keyboard accessibility, zero-JS HTML crawlability for SEO, and Supabase JSONB modularity for content management.",
         "whatIdDoDifferently": "Implement custom GLSL post-processing chromatic aberration shaders on carousel drag inertia spikes."
       }
     },

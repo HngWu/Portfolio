@@ -51,36 +51,36 @@ export const HANDCRAFTED_SPELLS: Record<string, Partial<SpellData>> = {
     incantation: [
       {
         lead: "Database Migration:",
-        verse: "Migrated Martech Request Portal from legacy MongoDB to MariaDB schemas using Java Spring Boot APIs."
+        verse: "Migrated the Martech Request Portal from MongoDB to MariaDB, replacing direct database calls with Java Spring Boot REST APIs and Liquibase schema versioning for reproducible multi-environment deployments."
       },
       {
         lead: "CI/CD Automation:",
-        verse: "Engineered and maintained automated continuous delivery pipelines using Jenkins on OpenShift cloud clusters."
+        verse: "Engineered Jenkins delivery pipelines on OpenShift, enabling fully automated multi-environment deployments with zero manual intervention and consistent release cadence."
       },
       {
-        lead: "Frontend Overhaul & A/B Testing:",
-        verse: "Conducted frontend A/B testing and user tracking via Adobe Target and Analytics to optimize user journeys."
+        lead: "A/B Testing & Analytics:",
+        verse: "Led a full-page revamp experiment on the TSP platform using Adobe Target for variant delivery and Adobe Analytics to track user engagement and drive data-informed design decisions."
       },
       {
-        lead: "Schema Governance:",
-        verse: "Managed MariaDB schema changes and multi-environment version control using Liquibase scripts."
+        lead: "Performance Optimization:",
+        verse: "Optimized high-volume spreadsheet modules handling large enterprise datasets using efficient data structures, reducing load times on data-heavy screens."
       }
     ],
     effects: [
       {
         rune: "✓",
-        outcome: "Zero-downtime database migration achieved with 100% data integrity and transaction safety",
-        metric: "100% Parity"
+        outcome: "Zero-downtime database migration from MongoDB to MariaDB with full data and transaction integrity",
+        metric: "Migration"
       },
       {
         rune: "✓",
-        outcome: "Accelerated high-volume spreadsheet module data throughput with optimized structures",
-        metric: "+45% Speed"
+        outcome: "Performance uplift on high-data spreadsheet modules via data structure optimisation",
+        metric: "Optimised"
       },
       {
         rune: "✓",
-        outcome: "Elevated portal adoption and completed workflow tracking across enterprise users",
-        metric: "Enterprise Grade"
+        outcome: "Data-driven full-page A/B experiment on TSP platform tracked and measured via Adobe Analytics",
+        metric: "A/B Tested"
       }
     ]
   },
