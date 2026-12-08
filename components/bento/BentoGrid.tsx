@@ -37,53 +37,46 @@ export function BentoGrid({
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
     if (!isLoaded) {
-      if (prefersReduced) {
-        gsap.set(tiles, { opacity: 0 })
-      } else {
-        gsap.set(tiles, { opacity: 0, y: 24, scale: 0.94, filter: "brightness(1.5) blur(6px)" })
+      if (!prefersReduced) {
+        gsap.set(tiles, { y: 24, scale: 0.94, filter: "brightness(1.5) blur(6px)" })
       }
-    } else {
-      if (prefersReduced) {
-        gsap.to(tiles, { opacity: 1, duration: 0.35 })
-      } else {
-        // Find hero tile index to serve as the epicenter of the radial wave
-        let heroIndex = tiles.findIndex(t => 
-          t.getAttribute('data-id')?.includes('hero') || 
-          t.getAttribute('data-id')?.includes('polyhedron') ||
-          t.querySelector('canvas')
-        )
-        if (heroIndex === -1) heroIndex = 0
+    } else if (!prefersReduced) {
+      // Find hero tile index to serve as the epicenter of the radial wave
+      let heroIndex = tiles.findIndex(t =>
+        t.getAttribute('data-id')?.includes('hero') ||
+        t.getAttribute('data-id')?.includes('polyhedron') ||
+        t.querySelector('canvas')
+      )
+      if (heroIndex === -1) heroIndex = 0
 
-        gsap.fromTo(
-          tiles,
-          { opacity: 0, y: 24, scale: 0.94, filter: "brightness(1.5) blur(6px)" },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            filter: "brightness(1) blur(0px)",
-            clearProps: "filter",
-            duration: 0.85,
-            stagger: {
-              amount: 0.38,
-              from: heroIndex,
-              grid: "auto"
-            },
-            ease: "power3.out",
-            onStart: function () {
-              const target = this.targets()[0] as HTMLElement
-              if (target) {
-                target.style.boxShadow = "0 0 35px rgba(74, 255, 180, 0.38)"
-                target.style.borderColor = "rgba(74, 255, 180, 0.6)"
-                setTimeout(() => {
-                  target.style.boxShadow = ""
-                  target.style.borderColor = ""
-                }, 650)
-              }
+      gsap.fromTo(
+        tiles,
+        { y: 24, scale: 0.94, filter: "brightness(1.5) blur(6px)" },
+        {
+          y: 0,
+          scale: 1,
+          filter: "brightness(1) blur(0px)",
+          clearProps: "filter",
+          duration: 0.85,
+          stagger: {
+            amount: 0.38,
+            from: heroIndex,
+            grid: "auto"
+          },
+          ease: "power3.out",
+          onStart: function () {
+            const target = this.targets()[0] as HTMLElement
+            if (target) {
+              target.style.boxShadow = "0 0 35px rgba(74, 255, 180, 0.38)"
+              target.style.borderColor = "rgba(74, 255, 180, 0.6)"
+              setTimeout(() => {
+                target.style.boxShadow = ""
+                target.style.borderColor = ""
+              }, 650)
             }
           }
-        )
-      }
+        }
+      )
     }
   }, [isLoaded])
 
@@ -153,8 +146,8 @@ export function BentoGrid({
       <div 
         ref={gridRef}
         className={cn(
-          "w-full relative transition-opacity duration-300",
-          !isLoaded ? "opacity-0 invisible pointer-events-none" : "opacity-100 visible"
+          "w-full relative",
+          !isLoaded ? "invisible pointer-events-none" : "visible"
         )}
       >
         <div

@@ -38,7 +38,7 @@ describe("Initial Loader & Bento Grid Static Occlusion Suite", () => {
     })
   })
 
-  it("renders BentoGrid with static invisible and opacity-0 classes when isLoaded is false", () => {
+  it("keeps BentoGrid hidden until it is loaded without fading the grid opacity", () => {
     const { container } = render(
       <BentoGrid>
         <div data-id="tile-1">Tile 1</div>
@@ -46,14 +46,18 @@ describe("Initial Loader & Bento Grid Static Occlusion Suite", () => {
     )
 
     // The gridRef container wrapping the tiles
-    const gridContainer = container.querySelector('[class*="opacity-0"][class*="invisible"]')
+    const gridContainer = Array.from(container.querySelectorAll("div")).find((element) =>
+      element.classList.contains("invisible")
+    )
     expect(gridContainer).not.toBeNull()
-    expect(gridContainer?.className).toContain("opacity-0")
     expect(gridContainer?.className).toContain("invisible")
     expect(gridContainer?.className).toContain("pointer-events-none")
+    expect(gridContainer?.className).not.toContain("transition-opacity")
+    expect(gridContainer?.className).not.toContain("opacity-0")
+    expect(container.querySelector<HTMLElement>("[data-id='tile-1']")?.style.opacity).toBe("")
   })
 
-  it("switches BentoGrid container to visible and opacity-100 when isLoaded is true", () => {
+  it("shows BentoGrid immediately when isLoaded is true", () => {
     useSiteLoaderStore.setState({ isLoaded: true, phase: "settled" })
 
     const { container } = render(
@@ -62,11 +66,15 @@ describe("Initial Loader & Bento Grid Static Occlusion Suite", () => {
       </BentoGrid>
     )
 
-    const gridContainer = container.querySelector('[class*="opacity-100"][class*="visible"]')
+    const gridContainer = Array.from(container.querySelectorAll("div")).find((element) =>
+      element.classList.contains("visible")
+    )
     expect(gridContainer).not.toBeNull()
-    expect(gridContainer?.className).toContain("opacity-100")
     expect(gridContainer?.className).toContain("visible")
     expect(gridContainer?.className).not.toContain("invisible")
+    expect(gridContainer?.className).not.toContain("transition-opacity")
+    expect(gridContainer?.className).not.toContain("opacity-100")
+    expect(container.querySelector<HTMLElement>("[data-id='tile-1']")?.style.opacity).toBe("")
   })
 
   it("renders InitialLoaderOverlay with solid blocking backdrop veil and HUD telemetry in booting phase", () => {

@@ -119,8 +119,8 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         className={cn(
-          "relative group bg-[var(--glass-fill,rgba(255,255,255,0.03))] backdrop-blur-xl rounded-2xl border border-[var(--glass-border,rgba(255,255,255,0.08))] overflow-hidden",
-          "shadow-[0_8px_32px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.05)]",
+          "relative group bg-white/[0.04] backdrop-blur-2xl rounded-2xl border border-white/[0.10] overflow-hidden",
+          "shadow-[inset_0_1px_0_rgba(255,255,255,0.08),inset_0_-1px_0_rgba(0,0,0,0.15)]",
           glowClasses[glowColor],
           className
         )}
