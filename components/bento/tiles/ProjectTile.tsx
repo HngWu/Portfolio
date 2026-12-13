@@ -9,6 +9,7 @@ import { ForceMobileContext } from "../ForceMobileContext"
 import { parseTileDeepDive, type ProjectContent, type ProjectItem } from "@/lib/tiles/schemas"
 import type { Json } from "@/types/supabase"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
+import { getTabGlyph } from "@/lib/tiles/tabCounter"
 
 interface ProjectTileProps {
   id: string
@@ -132,20 +133,23 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
   )
 
   const renderMobileActionIndicator = (isDeep: boolean) => (
-    <div aria-hidden="true" className="flex shrink-0 items-center gap-1">
-      {items.map((item, idx) => (
-        <span
-          key={item.id || idx}
-          className={cn(
-            "rounded-full",
-            idx === safeIndex
-              ? isDeep
-                ? "h-1.5 w-2.5 bg-mode-accent-bright shadow-[0_0_6px_rgba(106,255,255,0.55)]"
-                : "h-1.5 w-2.5 bg-mode-accent-bright shadow-[0_0_6px_rgba(var(--mode-glow-rgb),0.45)]"
-              : "size-1 bg-white/20"
-          )}
-        />
-      ))}
+    <div aria-hidden="true" className="flex shrink-0 items-center gap-2">
+      {items.map((item, idx) => {
+        const isCurrent = idx === safeIndex
+        return (
+          <span
+            key={item.id || idx}
+            className={cn(
+              "leading-none text-[11px] transition-all duration-300",
+              isCurrent
+                ? "text-mode-accent-bright drop-shadow-[0_0_5px_rgba(var(--mode-glow-rgb),0.7)]"
+                : "text-white/25"
+            )}
+          >
+            {getTabGlyph(idx, isDeep, isCurrent)}
+          </span>
+        )
+      })}
     </div>
   )
 
@@ -188,20 +192,12 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
     const badgeClass = isDeep
       ? "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] shrink"
       : "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] shrink"
-    const activeDotClass = isDeep
-      ? "w-4 h-1.5 bg-mode-accent-bright shadow-[0_0_8px_rgba(106,255,255,0.7)]"
-      : "w-4 h-1.5 bg-mode-accent-bright shadow-[0_0_8px_rgba(var(--mode-glow-rgb),0.7)]"
     const headingClass = isDeep
-      ? cn(deepTypo.heading, "font-mono tracking-tight font-bold text-lg sm:text-xl text-white/90 line-clamp-1 leading-tight mb-1")
+      ? cn(deepTypo.heading, "font-mono tracking-tight font-bold text-lg sm:text-xl md:text-xl text-white/90 line-clamp-1 leading-tight mb-1")
       : "font-display text-lg sm:text-xl font-medium text-white/90 tracking-tight mb-1 line-clamp-1 leading-tight"
     const bodyClass = isDeep
       ? cn(deepTypo.body, "font-mono text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-relaxed mb-0")
       : cn(typo.body, "text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-relaxed mb-0")
-    const metaClass = isDeep
-      ? cn(deepTypo.meta, "text-white/60 font-mono text-xs sm:text-[13px]")
-      : cn(typo.meta, "text-white/60 font-mono text-xs sm:text-[13px]")
-
-
     return (
       <div
         role="region"
@@ -225,13 +221,13 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
                 {activeItem.category}
               </span>
             )}
+            <span className="shrink-0 border-l border-white/10 pl-2 font-mono text-[9px] sm:text-[10px] text-white/40">
+              {activeItem.year || "2025"}
+            </span>
           </div>
 
-          {/* Desktop Controls & Counter */}
+          {/* Desktop Controls */}
           <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-            <span className="text-[10px] font-mono text-white/30 mr-1 select-none">
-              {String(safeIndex + 1).padStart(2, "0")}/{String(items.length).padStart(2, "0")}
-            </span>
             <div className="flex items-center bg-white/[0.04] border border-white/10 rounded-lg p-0.5 shadow-sm">
               <button
                 type="button"
@@ -318,18 +314,15 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
                 <p className={bodyClass}>
                   {activeItem.description}
                 </p>
+                <p className="mt-1.5 text-[11px] font-mono text-white/40 tracking-wide">{activeItem.year || "2025"}</p>
               </div>
 
-              {/* Bottom Horizontal Project Indicator Pills */}
+              {/* Bottom Bar: project counter left, View Details right */}
               <div className="mt-auto pt-2.5 flex items-center justify-between gap-1.5 border-t border-white/5 select-none shrink-0">
-                <span className={cn(metaClass, "whitespace-nowrap text-[9px] sm:text-[13px]")}>
-                  {activeItem.year || "2025"}
-                </span>
-                <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+                <div className="flex min-w-0 shrink-0 items-center">
                   <div className="md:hidden">{renderMobileActionIndicator(isDeep)}</div>
-                  <span className="whitespace-nowrap text-[9px] font-mono text-white/45 md:hidden">View Details</span>
                   <div
-                    className="hidden items-center gap-1.5 md:flex"
+                    className="hidden items-center gap-2 md:flex"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {items.map((item, idx) => {
@@ -345,21 +338,27 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
                           }}
                           aria-label={`Go to ${item.name}`}
                           title={item.category ? `${item.name} · ${item.category}` : item.name}
-                          className="p-1 flex items-center justify-center min-w-[20px] min-h-[20px] cursor-pointer"
+                          className="flex items-center justify-center min-w-[20px] min-h-[20px] cursor-pointer"
                         >
                           <span
                             className={cn(
-                              "transition-all duration-300 rounded-full",
+                              "transition-all duration-300 leading-none text-[13px]",
                               isCurrent
-                                ? activeDotClass
-                                : "w-1.5 h-1.5 bg-white/20 hover:bg-white/50 hover:scale-125"
+                                ? "text-mode-accent-bright drop-shadow-[0_0_6px_rgba(var(--mode-glow-rgb),0.8)]"
+                                : "text-white/25 hover:text-white/50"
                             )}
-                          />
+                          >
+                            {getTabGlyph(idx, isDeep, isCurrent)}
+                          </span>
                         </button>
                       )
                     })}
                   </div>
                 </div>
+                <span className="ml-auto whitespace-nowrap text-[9px] font-mono text-white/45 md:hidden">View Details</span>
+                <span className="ml-auto hidden text-[10px] font-mono text-white/40 group-hover:text-mode-accent-bright opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap md:inline-block">
+                  View Details →
+                </span>
               </div>
             </motion.div>
           </AnimatePresence>
@@ -379,6 +378,7 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
       canMorph={false}
       canExpand={false}
       showMobileDetailsHint={false}
+      showDetailsHint={false}
       isDragging={isDragging}
       sortableProps={sortableProps}
       deepContent={renderFace(true)}

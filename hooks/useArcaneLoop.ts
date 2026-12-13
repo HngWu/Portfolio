@@ -450,10 +450,10 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
 
-    // Minimum interval between frames during idle (100ms ≈ 10fps).
-    const IDLE_FRAME_INTERVAL = 100
-    // After this many ms without pointer activity the loop throttles to 10fps.
-    const IDLE_GRACE_MS = 3000
+    // Minimum interval between frames during idle (120ms ≈ 8fps).
+    const IDLE_FRAME_INTERVAL = 120
+    // After this many ms without pointer activity the loop throttles to 8fps.
+    const IDLE_GRACE_MS = 1500
 
     // 7. Render loop
     const render = (now: number) => {

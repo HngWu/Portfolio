@@ -19,6 +19,7 @@ import { ForceMobileContext } from "../ForceMobileContext"
 import { Json } from "@/types/supabase"
 import type { ExperienceContent, ExperienceItem } from "@/lib/tiles/schemas"
 import { parseTileDeepDive } from "@/lib/tiles/schemas"
+import { getTabGlyph } from "@/lib/tiles/tabCounter"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
 
 interface ExperienceTileProps {
@@ -220,7 +221,7 @@ export function ExperienceTile({
     )
 
     const companyDateClass = isDeep
-      ? "text-lume-primary mb-3 sm:mb-3.5 text-xs sm:text-[13px] font-mono tracking-wide"
+      ? "text-mode-accent-bright mb-3 sm:mb-3.5 text-xs sm:text-[13px] font-mono tracking-wide"
       : "text-white/60 mb-3 sm:mb-3.5 text-xs sm:text-[13px] font-mono tracking-wide"
 
     const highlightTextClass = isDeep
@@ -247,18 +248,15 @@ export function ExperienceTile({
             {activeItem.category && (
               <span
                 title={activeItem.category}
-                className="hidden sm:inline-flex font-mono text-[9px] px-2 py-0.5 rounded-full bg-lume-primary/10 border border-lume-primary/20 text-lume-primary font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] lg:max-w-[180px] shrink"
+                className="hidden sm:inline-flex font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] lg:max-w-[180px] shrink"
               >
                 {activeItem.category}
               </span>
             )}
           </div>
 
-          {/* Desktop & Mobile Controls & Counter */}
+          {/* Desktop & Mobile Controls */}
           <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-            <span className="text-[10px] font-mono text-white/30 mr-1 select-none">
-              {String(safeIndex + 1).padStart(2, "0")}/{String(items.length).padStart(2, "0")}
-            </span>
             <div className="flex items-center bg-white/[0.04] border border-white/10 rounded-lg p-0.5 shadow-sm">
               <button
                 type="button"
@@ -268,7 +266,7 @@ export function ExperienceTile({
                 }}
                 aria-label="Previous role"
                 title="Previous role (Swipe Right / Left Arrow)"
-                className="p-1.5 hover:bg-white/10 hover:text-lume-primary text-white/50 rounded transition-colors active:scale-95 min-w-[28px] min-h-[28px] flex items-center justify-center cursor-pointer"
+                className="p-1.5 hover:bg-white/10 hover:text-mode-accent-bright text-white/50 rounded transition-colors active:scale-95 min-w-[28px] min-h-[28px] flex items-center justify-center cursor-pointer"
               >
                 <ChevronLeft className="size-3.5" />
               </button>
@@ -281,7 +279,7 @@ export function ExperienceTile({
                 }}
                 aria-label="Next role"
                 title="Next role (Swipe Left / Right Arrow)"
-                className="p-1.5 hover:bg-white/10 hover:text-lume-primary text-white/50 rounded transition-colors active:scale-95 min-w-[28px] min-h-[28px] flex items-center justify-center cursor-pointer"
+                className="p-1.5 hover:bg-white/10 hover:text-mode-accent-bright text-white/50 rounded transition-colors active:scale-95 min-w-[28px] min-h-[28px] flex items-center justify-center cursor-pointer"
               >
                 <ChevronRight className="size-3.5" />
               </button>
@@ -350,10 +348,10 @@ export function ExperienceTile({
                   <div className={highlightSpacingClass}>
                     {highlights.slice(0, 4).map((highlight, i) => (
                       <div key={i} className="flex items-start gap-2.5 group/item">
-                        <div className="shrink-0 p-1 mt-0.5 bg-transparent rounded-md border border-white/10 group-hover/item:border-lume-primary/30 transition-colors">
+                        <div className="shrink-0 p-1 mt-0.5 bg-transparent rounded-md border border-white/10 group-hover/item:border-mode-accent/30 transition-colors">
                           {getHighlightIcon(
                             highlight,
-                            "size-3 md:size-3.5 text-lume-primary/70 group-hover/item:text-lume-primary transition-colors"
+                            "size-3 md:size-3.5 text-mode-accent/70 group-hover/item:text-mode-accent-bright transition-colors"
                           )}
                         </div>
                         <span className={highlightTextClass}>
@@ -364,8 +362,8 @@ export function ExperienceTile({
                   </div>
                 </div>
 
-                {/* Role Indicator Dots */}
-                <div className="mt-3 pt-2.5 flex items-center justify-center border-t border-white/5 select-none shrink-0">
+                {/* Role Indicator Glyphs + View Details */}
+                <div className="mt-3 pt-2.5 flex items-center justify-between border-t border-white/5 select-none shrink-0">
                   <div
                     className="flex items-center gap-2"
                     onClick={(e) => e.stopPropagation()}
@@ -381,20 +379,25 @@ export function ExperienceTile({
                             goToIndex(idx)
                           }}
                           aria-label={`Go to ${item.company}`}
-                          className="p-1 flex items-center justify-center min-w-[24px] min-h-[24px] cursor-pointer"
+                          className="flex items-center justify-center min-w-[24px] min-h-[24px] cursor-pointer"
                         >
                           <span
                             className={cn(
-                              "transition-all duration-300 rounded-full",
+                              "transition-all duration-300 leading-none text-[13px]",
                               isCurrent
-                                ? "w-4 h-1.5 bg-lume-primary shadow-[0_0_8px_rgba(var(--mode-glow-rgb),0.7)]"
-                                : "w-1.5 h-1.5 bg-white/25 hover:bg-white/50"
+                                ? "text-mode-accent-bright drop-shadow-[0_0_6px_rgba(var(--mode-glow-rgb),0.8)]"
+                                : "text-white/25 hover:text-white/50"
                             )}
-                          />
+                          >
+                            {getTabGlyph(idx, isDeep, isCurrent)}
+                          </span>
                         </button>
                       )
                     })}
                   </div>
+                  <span className="hidden md:inline-block text-[10px] font-mono text-white/40 group-hover:text-mode-accent-bright opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap">
+                    View Details →
+                  </span>
                 </div>
               </div>
             </motion.div>
@@ -410,10 +413,12 @@ export function ExperienceTile({
       size={size}
       index={index}
       href="/experience"
-      glowColor="mint"
+      glowColor="amber"
       canDeepDive={true}
       canMorph={false}
       canExpand={false}
+      showMobileDetailsHint={false}
+      showDetailsHint={false}
       isDragging={isDragging}
       sortableProps={sortableProps}
       deepContent={renderFace(true)}

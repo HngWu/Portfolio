@@ -28,6 +28,7 @@ interface BentoTileProps {
   canMorph?: boolean
   canExpand?: boolean
   showMobileDetailsHint?: boolean
+  showDetailsHint?: boolean
   layout?: boolean | "position" | "size"
   noPadding?: boolean
   forceFullHeight?: boolean
@@ -60,6 +61,7 @@ export function BentoTile({
   canMorph = true,
   canExpand = true,
   showMobileDetailsHint = true,
+  showDetailsHint = true,
   layout = true,
   noPadding = false,
   forceFullHeight: _forceFullHeight = false,
@@ -174,7 +176,7 @@ export function BentoTile({
     ? "pointer-events-none [&_button]:pointer-events-auto [&_a]:pointer-events-auto [&_input]:pointer-events-auto [&_form]:pointer-events-auto"
     : undefined
 
-  const viewDetailsHint = hasMobileDetailsHint && (
+  const viewDetailsHint = hasMobileDetailsHint && showDetailsHint && (
     <>
       {showMobileDetailsHint && (
         <div className="relative z-[1] mt-2 ml-auto flex shrink-0 items-center gap-1.5 text-[10px] font-mono text-white/45 md:hidden pointer-events-none select-none">
@@ -182,10 +184,6 @@ export function BentoTile({
           <span aria-hidden="true">→</span>
         </div>
       )}
-      <div className="hidden md:flex md:absolute md:bottom-3 md:right-4 z-[1] items-center gap-1.5 text-[11px] font-mono text-white/55 md:group-hover:text-mode-accent-bright opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pointer-events-none select-none">
-        <span>View Details</span>
-        <span className="text-xs">→</span>
-      </div>
     </>
   )
 

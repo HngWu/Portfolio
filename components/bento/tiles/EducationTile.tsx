@@ -8,6 +8,7 @@ import { GraduationCap, ChevronLeft, ChevronRight } from "lucide-react"
 import { parseTileDeepDive, type EducationContent, type EducationItem } from "@/lib/tiles/schemas"
 import type { Json } from "@/types/supabase"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
+import { getTabGlyph } from "@/lib/tiles/tabCounter"
 
 interface EducationTileProps {
   id: string
@@ -136,20 +137,23 @@ export function EducationTile({
   )
 
   const renderMobileActionIndicator = (isDeep: boolean) => (
-    <div aria-hidden="true" className="flex shrink-0 items-center gap-1">
-      {items.map((item, idx) => (
-        <span
-          key={item.id || idx}
-          className={cn(
-            "rounded-full",
-            idx === safeIndex
-              ? isDeep
-                ? "h-1.5 w-2.5 bg-mode-accent-bright shadow-[0_0_6px_rgba(106,255,255,0.55)]"
-                : "h-1.5 w-2.5 bg-mode-accent-bright shadow-[0_0_6px_rgba(var(--mode-glow-rgb),0.45)]"
-              : "size-1 bg-white/20"
-          )}
-        />
-      ))}
+    <div aria-hidden="true" className="flex shrink-0 items-center gap-2">
+      {items.map((item, idx) => {
+        const isCurrent = idx === safeIndex
+        return (
+          <span
+            key={item.id || idx}
+            className={cn(
+              "leading-none text-[11px] transition-all duration-300",
+              isCurrent
+                ? "text-mode-accent-bright drop-shadow-[0_0_5px_rgba(var(--mode-glow-rgb),0.7)]"
+                : "text-white/25"
+            )}
+          >
+            {getTabGlyph(idx, isDeep, isCurrent)}
+          </span>
+        )
+      })}
     </div>
   )
 
@@ -195,9 +199,6 @@ export function EducationTile({
     const badgeClass = isDeep
       ? "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider"
       : "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider"
-    const activeDotClass = isDeep
-      ? "w-4 h-1.5 bg-mode-accent-bright shadow-[0_0_8px_rgba(106,255,255,0.7)]"
-      : "w-4 h-1.5 bg-mode-accent-bright shadow-[0_0_8px_rgba(var(--mode-glow-rgb),0.7)]"
     const headingClass = isDeep
       ? "font-mono tracking-tight font-bold text-xl sm:text-xl md:text-2xl text-white/90 mb-1 line-clamp-2 leading-tight"
       : "font-display text-xl sm:text-xl md:text-2xl font-medium text-white/90 tracking-tight mb-1 line-clamp-2 leading-tight"
@@ -222,11 +223,8 @@ export function EducationTile({
             </span>
           </div>
 
-          {/* Desktop Controls & Counter */}
+          {/* Desktop Controls */}
           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-            <span className="text-[10px] font-mono text-white/30 mr-1 select-none">
-              {String(safeIndex + 1).padStart(2, "0")}/{String(items.length).padStart(2, "0")}
-            </span>
             <div className="flex items-center bg-white/[0.04] border border-white/10 rounded-lg p-0.5 shadow-sm">
               <button
                 type="button"
@@ -306,17 +304,15 @@ export function EducationTile({
                 <p className={cn(currentTypo.body, "text-white/75 text-sm xs:text-[15px] sm:text-sm font-normal line-clamp-2 leading-snug mt-1")}>
                   {activeItem.degree}
                 </p>
+                <p className="mt-1.5 text-[11px] font-mono text-white/40 tracking-wide">{activeItem.date}</p>
               </div>
 
               <div className="mt-auto pt-2.5 flex items-center justify-between gap-1.5 border-t border-white/5 select-none shrink-0">
-                <span className={cn(currentTypo.meta, "whitespace-nowrap text-white/60 font-mono text-[9px] sm:text-[13px]")}>{activeItem.date}</span>
-                <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+                {/* Left: glyphs */}
+                <div className="flex items-center gap-1.5">
                   <div className="md:hidden">{renderMobileActionIndicator(isDeep)}</div>
-                  <span className="whitespace-nowrap text-[9px] font-mono text-white/45 md:hidden">View Details</span>
-
-                  {/* Horizontal Level Indicator Pills */}
                   <div
-                    className="hidden items-center gap-1.5 md:flex"
+                    className="hidden items-center gap-2 md:flex"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {items.map((item, idx) => {
@@ -332,21 +328,28 @@ export function EducationTile({
                           }}
                           aria-label={`Go to ${item.institution}`}
                           title={`${item.levelLabel || item.institution} (${item.date})`}
-                          className="p-1 flex items-center justify-center min-w-[20px] min-h-[20px] cursor-pointer"
+                          className="flex items-center justify-center min-w-[20px] min-h-[20px] cursor-pointer"
                         >
                           <span
                             className={cn(
-                              "transition-all duration-300 rounded-full",
+                              "transition-all duration-300 leading-none text-[13px]",
                               isCurrent
-                                ? activeDotClass
-                                : "w-1.5 h-1.5 bg-white/20 hover:bg-white/50 hover:scale-125"
+                                ? "text-mode-accent-bright drop-shadow-[0_0_6px_rgba(var(--mode-glow-rgb),0.8)]"
+                                : "text-white/25 hover:text-white/50"
                             )}
-                          />
+                          >
+                            {getTabGlyph(idx, isDeep, isCurrent)}
+                          </span>
                         </button>
                       )
                     })}
                   </div>
                 </div>
+                {/* Right: View Details */}
+                <span className="hidden md:inline-block text-[10px] font-mono text-white/40 group-hover:text-mode-accent-bright opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap">
+                  View Details →
+                </span>
+                <span className="whitespace-nowrap text-[9px] font-mono text-white/45 md:hidden">View Details</span>
               </div>
             </motion.div>
           </AnimatePresence>
@@ -368,6 +371,7 @@ export function EducationTile({
       canMorph={false}
       canExpand={false}
       showMobileDetailsHint={false}
+      showDetailsHint={false}
       deepContent={renderFace(true)}
     >
       {renderFace(false)}
