@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, IBM_Plex_Sans_Condensed } from "next/font/google";
 import { Playfair_Display } from "next/font/google";
 import { CommandPalette } from "@/components/cli/CommandPalette";
 import { UnifiedTransitionOverlay } from "@/components/layout/UnifiedTransitionOverlay";
@@ -27,6 +27,14 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
   display: "swap",
   preload: true,
+});
+
+const deepDiveFont = IBM_Plex_Sans_Condensed({
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-deep-dive",
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
 });
 
 const playfair = Playfair_Display({
@@ -69,7 +77,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className="dark overflow-x-hidden" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} antialiased bg-[#050505] overflow-x-hidden w-full max-w-full min-h-screen relative`}
+        className={`${geistSans.variable} ${geistMono.variable} ${deepDiveFont.variable} ${playfair.variable} antialiased bg-[#050505] overflow-x-hidden w-full max-w-full min-h-screen relative`}
       >
         <InitialLoaderOverlay />
         <ThemeApplier />

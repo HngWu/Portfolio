@@ -52,18 +52,19 @@ export function getTypographyClasses(sizeKey: string, isDeepDive: boolean = fals
   // Returns classes for [heading, body, metadata]
   const isSmall = ["1x1", "2x1"].includes(sizeKey)
   const isMedium = ["2x2", "3x2", "4x2"].includes(sizeKey)
+  const headingStyle = isDeepDive ? "font-mono tracking-tight font-bold" : "font-display"
 
   let classesObj;
   if (isSmall) {
     classesObj = {
-      heading: isDeepDive ? "text-base md:text-lg font-mono tracking-tight font-bold" : "text-base md:text-lg font-display",
+      heading: `text-base md:text-lg ${headingStyle}`,
       body: "text-[10px] md:text-xs leading-relaxed",
       meta: "text-[9px] font-mono",
       icon: "size-3.5"
     }
   } else if (isMedium) {
     classesObj = {
-      heading: isDeepDive ? "text-lg md:text-xl font-mono tracking-tight font-bold" : "text-xl md:text-2xl font-display",
+      heading: `text-xl md:text-2xl ${headingStyle}`,
       body: "text-xs md:text-sm leading-relaxed",
       meta: "text-[10px] font-mono",
       icon: "size-4.5"
@@ -71,7 +72,7 @@ export function getTypographyClasses(sizeKey: string, isDeepDive: boolean = fals
   } else {
     // Large or default
     classesObj = {
-      heading: isDeepDive ? "text-xl md:text-2xl font-mono tracking-tight font-bold" : "text-2xl md:text-3xl font-display",
+      heading: `text-2xl md:text-3xl ${headingStyle}`,
       body: "text-sm md:text-base leading-relaxed",
       meta: "text-xs font-mono",
       icon: "size-5"

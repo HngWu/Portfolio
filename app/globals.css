@@ -301,6 +301,10 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+html[data-mode="deep"] body {
+  --font-mono: var(--font-deep-dive);
+}
+
 @layer base {
   :root {
     --bg-void: #080808;

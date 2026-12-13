@@ -21,10 +21,10 @@ describe("Typography Mode Alignment (getTypographyClasses)", () => {
     expect(small.heading).toBe("text-base md:text-lg font-mono tracking-tight font-bold")
 
     const medium = getTypographyClasses("2x2", true)
-    expect(medium.heading).toBe("text-lg md:text-xl font-mono tracking-tight font-bold")
+    expect(medium.heading).toBe("text-xl md:text-2xl font-mono tracking-tight font-bold")
 
     const large = getTypographyClasses("4x4", true)
-    expect(large.heading).toBe("text-xl md:text-2xl font-mono tracking-tight font-bold")
+    expect(large.heading).toBe("text-2xl md:text-3xl font-mono tracking-tight font-bold")
   })
 
   it("handles forceMobile correctly preserving typography styles", () => {
@@ -32,6 +32,6 @@ describe("Typography Mode Alignment (getTypographyClasses)", () => {
     expect(mobileQuickPitch.heading).toBe("text-xl font-display")
 
     const mobileDeepDive = getTypographyClasses("2x2", true, true)
-    expect(mobileDeepDive.heading).toBe("text-lg font-mono tracking-tight font-bold")
+    expect(mobileDeepDive.heading).toBe("text-xl font-mono tracking-tight font-bold")
   })
 })

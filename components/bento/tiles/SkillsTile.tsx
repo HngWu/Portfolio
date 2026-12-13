@@ -136,17 +136,18 @@ export function SkillsTile({ id, size, index = 0, content, isDragging, sortableP
       canExpand={false}
       deepContent={
         /* Deep Dive: Tech-Themed Architecture & Stack */
-        <div className="flex flex-col justify-between h-full w-full">
-          <div>
+        <div className="flex h-full w-full flex-col">
+          <div className="flex min-h-0 w-full flex-1 flex-col">
             {/* Header */}
             {renderHeader(true)}
 
             {/* Center: Tech-Themed Mini Astrolabe Graphic */}
-            <div className="w-full my-1.5 sm:my-2 shrink-0">
+            <div className="flex w-full flex-1 items-center justify-center py-1 min-h-[7rem] sm:min-h-[7.5rem] md:min-h-[8rem]">
               <MiniAstrolabeGraphic
                 mode="deep"
                 activeStarId={hoveredTagOrStar}
                 onHoverStar={setHoveredTagOrStar}
+                className="h-full min-h-[7rem] max-h-40 sm:min-h-[7.5rem] md:min-h-[8rem]"
               />
             </div>
 
@@ -158,17 +159,18 @@ export function SkillsTile({ id, size, index = 0, content, isDragging, sortableP
       }
     >
       {/* Quick-Pitch: Header + Mini Astrolabe Graphic + Interactive Badges */}
-      <div className="flex flex-col justify-between h-full w-full">
-        <div>
+      <div className="flex h-full w-full flex-col">
+        <div className="flex min-h-0 w-full flex-1 flex-col">
           {/* Header */}
           {renderHeader(false)}
 
           {/* Center: Interactive Mini Astrolabe Graphic */}
-          <div className="w-full my-1.5 sm:my-2 shrink-0">
+          <div className="flex w-full flex-1 items-center justify-center py-1 min-h-[7rem] sm:min-h-[7.5rem] md:min-h-[8rem]">
             <MiniAstrolabeGraphic
               mode="quick"
               activeStarId={hoveredTagOrStar}
               onHoverStar={setHoveredTagOrStar}
+              className="h-full min-h-[7rem] max-h-40 sm:min-h-[7.5rem] md:min-h-[8rem]"
             />
           </div>
 
