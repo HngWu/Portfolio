@@ -438,6 +438,18 @@ html[data-mode="deep"] body {
       0 1px 3px rgba(0,0,0,0.5),
       0 8px 32px rgba(0,0,0,0.3);
   }
+
+  /* Pause decorative hover-only animations until the parent .group is hovered.
+     Prevents 20+ mounted GlassCard overlays from running continuous GPU/CSS
+     keyframes while invisible (opacity: 0). */
+  .glass-hover-fx,
+  .glass-hover-fx * {
+    animation-play-state: paused !important;
+  }
+  .group:hover .glass-hover-fx,
+  .group:hover .glass-hover-fx * {
+    animation-play-state: running !important;
+  }
   
   .lume-glow-mint:hover,
   .lume-glow-blue:hover,

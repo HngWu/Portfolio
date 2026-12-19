@@ -342,7 +342,7 @@ export function InitialLoaderOverlay() {
             >
               {/* Blueprint Grid Texture & Sub-surface Noise */}
               <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none" />
-              <div className="absolute inset-0 bg-[url('/assets/noise.svg')] opacity-[0.03] mix-blend-overlay pointer-events-none" />
+              <div className="absolute inset-0 bg-[url('/assets/noise.png')] bg-repeat opacity-[0.03] pointer-events-none" />
 
               {/* Corner Crosshair Accents */}
               <div

@@ -1009,8 +1009,6 @@ function PolyhedronScene({
   const ring2GlassRef = useRef<THREE.MeshPhysicalMaterial>(null)
   const pyramidsGroupRef = useRef<THREE.Group>(null)
 
-  const ring1TextRefs = useRef<(THREE.Mesh | null)[]>([])
-  const ring2TextRefs = useRef<(THREE.Mesh | null)[]>([])
   const smoothScroll = useRef(0)
   const scrollPercentRef = useRef(0)
 
@@ -1188,12 +1186,37 @@ function PolyhedronScene({
     polygonOffsetUnits: 1.0
   }), [])
 
+  // Shared rune text materials — replaces 302 per-glyph MeshBasicMaterial instances with 3 shared ones
+  const ring1TextMaterial = useMemo(() => new THREE.MeshBasicMaterial({
+    color: "#ffe875",
+    toneMapped: false,
+    depthWrite: false,
+    transparent: true,
+    opacity: 0.95,
+  }), [])
+
+  const ring2TextMaterial = useMemo(() => new THREE.MeshBasicMaterial({
+    color: "#ffe875",
+    toneMapped: false,
+    depthWrite: false,
+    transparent: true,
+    opacity: 0.95,
+  }), [])
+
+  const pyramidRuneMaterial = useMemo(() => new THREE.MeshBasicMaterial({
+    color: "#ffb44a",
+    toneMapped: false,
+  }), [])
+
   // Wrap materials in a ref for zero-warning useFrame modification
   const materialsRef = useRef({
     edge: edgeMaterial,
     ring1: ring1Material,
     ring2: ring2Material,
-    shared: sharedMaterial
+    shared: sharedMaterial,
+    ring1Text: ring1TextMaterial,
+    ring2Text: ring2TextMaterial,
+    pyramidRune: pyramidRuneMaterial,
   })
 
   const hasMountedModeSyncRef = useRef(false)
@@ -1214,6 +1237,9 @@ function PolyhedronScene({
       mats.edge.uniforms.uColor1.value.copy(isDeepDive ? COLOR_DEFAULT_EDGE1 : COLOR_GOLD_EDGE1)
       mats.edge.uniforms.uColor2.value.copy(isDeepDive ? COLOR_DEFAULT_EDGE2 : COLOR_GOLD_EDGE2)
       mats.edge.uniforms.uModeProgress.value = targetMode
+      mats.ring1Text.color.copy(isDeepDive ? COLOR_RUNE_RING1 : COLOR_RUNE_GOLD)
+      mats.ring2Text.color.copy(isDeepDive ? COLOR_RUNE_RING2 : COLOR_RUNE_GOLD)
+      mats.pyramidRune.color.copy(isDeepDive ? COLOR_RUNE_DEFAULT : COLOR_RUNE_GOLD)
     }
 
     // Toggle brushed metallic surface maps in-place without recreating or disposing sharedMaterial
@@ -1273,6 +1299,9 @@ function PolyhedronScene({
       ring1Material.dispose()
       ring2Material.dispose()
       sharedMaterial.dispose()
+      ring1TextMaterial.dispose()
+      ring2TextMaterial.dispose()
+      pyramidRuneMaterial.dispose()
       metallicTexture?.dispose()
       metallicBumpMap?.dispose()
 
@@ -1288,6 +1317,9 @@ function PolyhedronScene({
     ring1Material,
     ring2Material,
     sharedMaterial,
+    ring1TextMaterial,
+    ring2TextMaterial,
+    pyramidRuneMaterial,
     metallicTexture,
     metallicBumpMap,
     ring1Geo,
@@ -1483,21 +1515,8 @@ function PolyhedronScene({
     mats.edge.uniforms.uIgnite.value = sharedSpellState.ignite ? 1.0 : 0.0
     mats.edge.uniforms.uLockdown.value = sharedSpellState.lockdown ? 1.0 : 0.0
 
-    // Capture pointer ray hits for 54 fragment Proximity Swells
-    const { raycaster, pointer, camera } = state
-    raycaster.setFromCamera(pointer, camera)
-    
-    // Intersect objects in group
-    if (pyramidsGroupRef.current) {
-      const intersects = raycaster.intersectObjects(pyramidsGroupRef.current.children, true)
-      const pyrMeshIntersects = intersects.filter(i => i.object.name === "pyramid-mesh")
-      if (pyrMeshIntersects.length > 0) {
-        sharedSpellState.hitPoint.copy(pyrMeshIntersects[0].point)
-        sharedSpellState.isHit = true
-      } else {
-        sharedSpellState.isHit = false
-      }
-    }
+    // Pointer coordinates for magnetic tilt and ring cursor effects
+    const { pointer, camera } = state
 
     // Query scroll progress from our optimized ref instead of thrashing the DOM layout
     const scrollPercent = scrollPercentRef.current
@@ -1507,12 +1526,6 @@ function PolyhedronScene({
 
     // Stable camera positioning with dynamic viewport-based zoom scaling to prevent horizontal clipping on narrow mobile devices
     const aspect = state.size.width / (state.size.height || 1)
-    if (camera instanceof THREE.PerspectiveCamera) {
-      if (Math.abs(camera.aspect - aspect) > 0.001) {
-        camera.aspect = aspect
-        camera.updateProjectionMatrix()
-      }
-    }
     const baseZ = isEffectiveMobile ? 11.0 : 12.0
     const targetZ = aspect < 1.0 ? Math.max(baseZ, (baseZ * 0.92) / Math.max(aspect, 0.65)) : baseZ
     camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, 0.1)
@@ -1589,19 +1602,17 @@ function PolyhedronScene({
       ref.current.scale.setScalar(1.0)
     })
 
-    // Update concentric ring text colors dynamically to match their emissive shader colors
-    ring1TextRefs.current.forEach(t => {
-      if (t && t.material && !Array.isArray(t.material)) {
-        const mat = t.material as THREE.MeshBasicMaterial
-        mat.color.copy(mats.ring1.uniforms.uRuneColor.value)
-      }
-    })
-    ring2TextRefs.current.forEach(t => {
-      if (t && t.material && !Array.isArray(t.material)) {
-        const mat = t.material as THREE.MeshBasicMaterial
-        mat.color.copy(mats.ring2.uniforms.uRuneColor.value)
-      }
-    })
+    // Update the 3 shared rune text materials once per frame (replaces 302 per-glyph updates)
+    mats.ring1Text.color.copy(mats.ring1.uniforms.uRuneColor.value)
+    mats.ring2Text.color.copy(mats.ring2.uniforms.uRuneColor.value)
+    const targetRuneCol = isDeepDive ? COLOR_RUNE_DEFAULT : COLOR_RUNE_GOLD
+    if (sharedSpellState.ignite) {
+      mats.pyramidRune.color.lerp(COLOR_RUNE_IGNITE, delta * 8.0)
+    } else if (sharedSpellState.lockdown) {
+      mats.pyramidRune.color.lerp(COLOR_RUNE_LOCKDOWN, delta * 8.0)
+    } else {
+      mats.pyramidRune.color.lerp(targetRuneCol, delta * 8.0)
+    }
 
     // 5.1 Hover Magnetic spring-damped Tilt (natural, subtle tactile inclination)
     let targetTiltX = 0
@@ -1669,15 +1680,14 @@ function PolyhedronScene({
           {ring1Runes.map((rd, i) => (
             <Text
               key={i}
-              ref={(el) => { ring1TextRefs.current[i] = el as THREE.Mesh | null }}
               position={rd.pos}
               rotation={rd.rot}
               fontSize={0.20}
               font="/fonts/NotoSansRunic-Regular.ttf"
               anchorX="center"
               anchorY="middle"
+              material={ring1TextMaterial}
             >
-              <meshBasicMaterial color="#ffe875" toneMapped={false} depthWrite={false} transparent opacity={0.95} />
               {rd.rune}
             </Text>
           ))}
@@ -1693,15 +1703,14 @@ function PolyhedronScene({
           {ring2Runes.map((rd, i) => (
             <Text
               key={i}
-              ref={(el) => { ring2TextRefs.current[i] = el as THREE.Mesh | null }}
               position={rd.pos}
               rotation={rd.rot}
               fontSize={0.24}
               font="/fonts/NotoSansRunic-Regular.ttf"
               anchorX="center"
               anchorY="middle"
+              material={ring2TextMaterial}
             >
-              <meshBasicMaterial color="#ffe875" toneMapped={false} depthWrite={false} transparent opacity={0.95} />
               {rd.rune}
             </Text>
           ))}
@@ -1716,6 +1725,7 @@ function PolyhedronScene({
               assemblyProgress={assemblyProgress} 
               sharedMaterial={sharedMaterial}
               edgeMat={edgeMaterial}
+              runeMaterial={pyramidRuneMaterial}
               isDeepDive={isDeepDive} 
               onHover={onHoverFragment}
             />
@@ -1734,6 +1744,7 @@ function PyramidFragment({
   assemblyProgress: _assemblyProgress, 
   sharedMaterial,
   edgeMat, 
+  runeMaterial,
   isDeepDive,
   onHover 
 }: { 
@@ -1741,12 +1752,12 @@ function PyramidFragment({
   assemblyProgress: number, 
   sharedMaterial: THREE.MeshStandardMaterial,
   edgeMat: THREE.ShaderMaterial, 
+  runeMaterial: THREE.MeshBasicMaterial,
   isDeepDive: boolean,
   onHover: (rune: string | null, name: string | null, desc: string | null) => void 
 }) {
   const meshGroupRef = useRef<THREE.Group>(null)
   const currentProximity = useRef(0.0)
-  const textRefs = useRef<(THREE.Mesh | null)[]>([])
   
   const stateRef = useRef<{
     currentQuat: THREE.Quaternion    // Current rendering orientation
@@ -1922,7 +1933,10 @@ function PyramidFragment({
     }
   }, [geometry, edgeGeo])
 
-  const currentRuneColor = useRef(new THREE.Color(isDeepDive ? "#4AFFB4" : "#ffb44a"))
+  const pieceSeed = useMemo(() => {
+    const idHash = data.id.split('-').reduce((acc, val) => acc * 31 + parseInt(val, 10), 0)
+    return data.center.length() + idHash
+  }, [data.id, data.center])
 
   const floatHashX = useMemo(() => (Math.abs(Math.sin(data.center.x * 12.9898 + data.center.y * 78.233)) * 43758.5453) % (Math.PI * 2), [data.center])
   const floatHashY = useMemo(() => (Math.abs(Math.cos(data.center.y * 39.346 + data.center.z * 11.135)) * 43758.5453) % (Math.PI * 2), [data.center])
@@ -1949,24 +1963,7 @@ function PyramidFragment({
     stateRef.current.targetExpansion = targetExp
     stateRef.current.currentExpansion += (stateRef.current.targetExpansion - stateRef.current.currentExpansion) * delta * 6.0
 
-    // Transition runes color directly from isDeepDive target: Gold (#ffb44a) -> Default Arcane Cyan (#4AFFB4)
-    const targetRuneCol = isDeepDive ? COLOR_RUNE_DEFAULT : COLOR_RUNE_GOLD
-
-    // Base color or ignite/lockdown colors
-    if (sharedSpellState.ignite) {
-      currentRuneColor.current.lerp(COLOR_RUNE_IGNITE, delta * 8.0)
-    } else if (sharedSpellState.lockdown) {
-      currentRuneColor.current.lerp(COLOR_RUNE_LOCKDOWN, delta * 8.0)
-    } else {
-      currentRuneColor.current.lerp(targetRuneCol, delta * 8.0)
-    }
-
-    textRefs.current.forEach(t => {
-      if (t && t.material && !Array.isArray(t.material)) {
-        const mat = t.material as THREE.MeshBasicMaterial
-        mat.color.copy(currentRuneColor.current)
-      }
-    })
+    const elapsedTime = state.clock.getElapsedTime()
 
     // Handle Antigravity zero-g float drift
     if (sharedSpellState.antigravity) {
@@ -2054,35 +2051,32 @@ function PyramidFragment({
       
       const driftOffset = _scratchVector3.set(0, 0, 0)
       if (sharedSpellState.antigravity) {
-        const driftAmp = 1.0 + Math.sin(state.clock.getElapsedTime() * 1.5 + data.center.x) * 0.25
+        const driftAmp = 1.0 + Math.sin(elapsedTime * 1.5 + data.center.x) * 0.25
         driftOffset.set(
-          Math.sin(state.clock.getElapsedTime() * 0.8 + data.center.y) * 0.5,
-          Math.cos(state.clock.getElapsedTime() * 1.1 + data.center.z) * 0.5 + driftAmp,
-          Math.cos(state.clock.getElapsedTime() * 0.9 + data.center.x) * 0.5
+          Math.sin(elapsedTime * 0.8 + data.center.y) * 0.5,
+          Math.cos(elapsedTime * 1.1 + data.center.z) * 0.5 + driftAmp,
+          Math.cos(elapsedTime * 0.9 + data.center.x) * 0.5
         )
       }
 
       const floatDrift = _scratchVector4.set(0, 0, 0)
       if (stateRef.current.shatterVal > 0.05) {
         const floatAmp = stateRef.current.shatterVal * 0.38
-        const idHash = data.id.split('-').reduce((acc, val) => acc * 31 + parseInt(val, 10), 0)
-        const pieceSeed = data.center.length() + idHash
         floatDrift.set(
-          Math.sin(state.clock.getElapsedTime() * 2.2 + pieceSeed) * 0.08 * floatAmp,
-          Math.cos(state.clock.getElapsedTime() * 1.8 + pieceSeed) * 0.08 * floatAmp,
-          Math.sin(state.clock.getElapsedTime() * 2.5 + pieceSeed) * 0.08 * floatAmp
+          Math.sin(elapsedTime * 2.2 + pieceSeed) * 0.08 * floatAmp,
+          Math.cos(elapsedTime * 1.8 + pieceSeed) * 0.08 * floatAmp,
+          Math.sin(elapsedTime * 2.5 + pieceSeed) * 0.08 * floatAmp
         )
       }
 
       // Asymmetric zero-G micro-levitation drift
       const microLevitation = _scratchVector3.set(0, 0, 0)
       if (!sharedSpellState.lockdown && !sharedSpellState.antigravity) {
-        const tTime = state.clock.getElapsedTime()
         const levAmp = (isDeepDive ? 0.045 : 0.035) * (1.0 + currentProximity.current * 0.5)
         microLevitation.set(
-          Math.sin(tTime * 1.6 + floatHashX) * levAmp,
-          Math.cos(tTime * 1.3 + floatHashY) * levAmp * 1.2,
-          Math.sin(tTime * 1.9 + floatHashZ) * levAmp
+          Math.sin(elapsedTime * 1.6 + floatHashX) * levAmp,
+          Math.cos(elapsedTime * 1.3 + floatHashY) * levAmp * 1.2,
+          Math.sin(elapsedTime * 1.9 + floatHashZ) * levAmp
         )
       }
 
@@ -2176,17 +2170,14 @@ function PyramidFragment({
       {runeData.map((rd, i) => (
         <Text
           key={i}
-          ref={(el) => { textRefs.current[i] = el }}
           position={rd.pos}
           fontSize={0.28}
-          // @ts-expect-error: Drei Text component might not expose toneMapped in some type definitions
-          toneMapped={false}
           font="/fonts/NotoSansRunic-Regular.ttf"
           anchorX="center"
           anchorY="middle"
           rotation={rd.rot}
+          material={runeMaterial}
         >
-          <meshBasicMaterial color={isDeepDive ? "#6AFFFF" : "#ffb44a"} toneMapped={false} />
           {rd.rune}
         </Text>
       ))}
@@ -2559,6 +2550,8 @@ export default function PolyhedronCanvas({
         key={canvasGeneration}
         onCreated={(state) => {
           rendererStateRef.current = state
+          // Render the transmission refraction pass at quarter resolution (16x fewer pixels)
+          state.gl.transmissionResolutionScale = 0.25
           if (isVisibleRef.current && clockElapsedRef.current !== null) {
             const now = performance.now()
             state.clock.elapsedTime = clockElapsedRef.current

@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useState } from 'react';
+import React, { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { sharedSpellState } from '../PolyhedronCanvas';
@@ -15,7 +15,7 @@ interface LightningArcsProps {
 export const RingLightningArcs: React.FC<LightningArcsProps> = ({ mode, ringARef, ringBRef, pyramidsGroupRef }) => {
   const lineRef = useRef<THREE.LineSegments>(null);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
-  const [active, setActive] = useState(false);
+  const activeRef = useRef(false);
   const triggerTimer = useRef(1.0);
   const arcDuration = useRef(0);
   const maxSegments = 32;
@@ -108,11 +108,12 @@ export const RingLightningArcs: React.FC<LightningArcsProps> = ({ mode, ringARef
   };
 
   useFrame((state, rawDelta) => {
+    if (!sharedSpellState.isVisible || (typeof document !== 'undefined' && document.hidden)) return;
     poolIdxRef.current = 0; // Reset scratch index at the start of frame
     const delta = Math.min(rawDelta, 0.1);
     if (sharedSpellState.lockdown) {
-      if (active) {
-        setActive(false);
+      if (activeRef.current) {
+        activeRef.current = false;
         if (lineRef.current) {
           const pos = lineRef.current.geometry.attributes.position as THREE.BufferAttribute;
           pos.array.fill(0);
@@ -129,10 +130,10 @@ export const RingLightningArcs: React.FC<LightningArcsProps> = ({ mode, ringARef
     const interval = activeSpell ? 0.15 : THREE.MathUtils.lerp(0.85, 0.45, hoverBoost);
     const maxDuration = activeSpell ? 0.22 : 0.40;
 
-    if (!active && triggerTimer.current > interval) {
+    if (!activeRef.current && triggerTimer.current > interval) {
       const probability = activeSpell ? 0.95 : THREE.MathUtils.lerp(0.70, 0.88, hoverBoost);
       if (Math.random() < probability && ringARef.current && ringBRef.current) {
-        setActive(true);
+        activeRef.current = true;
         arcDuration.current = 0;
         triggerTimer.current = 0;
 
@@ -144,10 +145,10 @@ export const RingLightningArcs: React.FC<LightningArcsProps> = ({ mode, ringARef
       }
     }
 
-    if (active) {
+    if (activeRef.current) {
       arcDuration.current += delta;
       if (arcDuration.current > maxDuration) {
-        setActive(false);
+        activeRef.current = false;
         if (lineRef.current) {
           const pos = lineRef.current.geometry.attributes.position as THREE.BufferAttribute;
           pos.array.fill(0);
@@ -249,7 +250,7 @@ export const RingLightningArcs: React.FC<LightningArcsProps> = ({ mode, ringARef
       materialRef.current.uniforms.uModeBlend.value = THREE.MathUtils.lerp(materialRef.current.uniforms.uModeBlend.value, targetBlend, 0.08);
       const pulseMult = (sharedSpellState.pulseScale || 1.0);
       const baseGlow = activeSpell ? THREE.MathUtils.lerp(3.0, 4.5, targetBlend) : THREE.MathUtils.lerp(1.8, 2.6, targetBlend);
-      materialRef.current.uniforms.uGlowIntensity.value = active ? (1.0 - arcDuration.current / maxDuration) * baseGlow * pulseMult : 0.0;
+      materialRef.current.uniforms.uGlowIntensity.value = activeRef.current ? (1.0 - arcDuration.current / maxDuration) * baseGlow * pulseMult : 0.0;
     }
   });
 

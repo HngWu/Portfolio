@@ -264,12 +264,12 @@ export function renderRunes(ctx: LayerContext, runes: RuneNode[]): void {
         targetShadowBlur = 0
       } else {
         targetFill = baseAccentBright
-        targetShadowBlur = 8 * rune.ignite
+        targetShadowBlur = rune.ignite > 0.5 ? 8 : 4
       }
     } else {
       // Deep Dive (mix >= 0.5)
       targetFill = baseAccentBright
-      targetShadowBlur = rune.ignite > 0.05 ? 8 * rune.ignite : 0
+      targetShadowBlur = rune.ignite > 0.5 ? 8 : rune.ignite > 0.05 ? 4 : 0
     }
 
     // Apply canvas state changes lazily

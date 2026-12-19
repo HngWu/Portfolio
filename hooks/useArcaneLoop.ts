@@ -47,7 +47,7 @@ export function getResponsiveDustCount(width: number, baseCount = arcaneConfig.d
 export const arcaneConfig: ArcaneConfig = {
   density: {
     dustCount: 110,
-    runeCount: 54,
+    runeCount: 36,
     maxPulses: 24,
     hexRadius: 44,
   },
@@ -226,6 +226,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
 
     let animationFrameId: number | null = null
     let resizeTimer: ReturnType<typeof setTimeout> | null = null
+    let scrollRafId: number | null = null
     let isPaused = typeof document !== 'undefined' && document.hidden
     let lastTime = performance.now()
     let width = window.innerWidth
@@ -412,6 +413,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     window.addEventListener('pointermove', onPointerMove, { passive: true })
 
     const refreshHoveredTileRect = () => {
+      scrollRafId = null
       const tileEl = hoveredTileElRef.current
       if (tileEl?.isConnected) {
         cachedTileRectRef.current = tileEl.getBoundingClientRect()
@@ -422,8 +424,9 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     }
 
     const onScroll = () => {
-      refreshHoveredTileRect()
-      bumpActivity()
+      if (scrollRafId === null && hoveredTileElRef.current) {
+        scrollRafId = requestAnimationFrame(refreshHoveredTileRect)
+      }
     }
     window.addEventListener('scroll', onScroll, { passive: true, capture: true })
     window.addEventListener('resize', onScroll, { passive: true })
@@ -631,6 +634,10 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       stopLoop()
       if (resizeTimer) {
         clearTimeout(resizeTimer)
+      }
+      if (scrollRafId !== null) {
+        cancelAnimationFrame(scrollRafId)
+        scrollRafId = null
       }
       unsubPerformance()
       observer.disconnect()

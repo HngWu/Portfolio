@@ -121,7 +121,7 @@ const RunicDustShader = {
   `,
 };
 
-export const RunicDustStreams = ({ mode, count = 1500 }: { mode: 'quick-pitch' | 'deep-dive', count?: number }) => {
+export const RunicDustStreams = ({ mode, count = 450 }: { mode: 'quick-pitch' | 'deep-dive', count?: number }) => {
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   
   const runicDustUniforms = useMemo(() => ({
@@ -159,6 +159,7 @@ export const RunicDustStreams = ({ mode, count = 1500 }: { mode: 'quick-pitch' |
   }, [count]);
 
   useFrame((state, rawDelta) => {
+    if (!sharedSpellState.isVisible || (typeof document !== 'undefined' && document.hidden)) return;
     const delta = Math.min(rawDelta, 0.1);
     if (materialRef.current) {
       materialRef.current.uniforms.uTime.value = state.clock.getElapsedTime();

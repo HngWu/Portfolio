@@ -160,35 +160,39 @@ export function renderDust(ctx: LayerContext, motes: DustMote[]): void {
     }
   }
 
-  // 3. Render motes dots with glow
+  // 3. Render motes dots with glow (batched into 2 fill calls instead of 2*N)
+  c.fillStyle = baseAccent
+  c.globalAlpha = 0.24 * overallAlpha
+  c.beginPath()
   for (let i = 0; i < motes.length; i++) {
     const mote = motes[i]
-
-    // Compute lifetime fade factor (fade in at start, fade out near end)
     const lifeRatio = Math.max(0, Math.min(1, mote.life / mote.maxLife))
     const lifeFade = Math.sin(lifeRatio * Math.PI)
-
-    // Render mote with glow using globalAlpha for zero allocation
-    const shimmer = reducedMotion ? 1.0 : 0.8 + 0.2 * Math.sin(safeTime * 1.5 + mote.phase)
-    const effAlpha = Math.max(0, Math.min(1, mote.baseAlpha * overallAlpha * shimmer * lifeFade))
+    const effAlpha = Math.max(0, Math.min(1, mote.baseAlpha * overallAlpha * lifeFade))
     if (effAlpha <= 0.005) {
       continue
     }
-
-    // Subtle outer halo glow
-    c.fillStyle = baseAccent
-    c.globalAlpha = effAlpha * 0.5
-    c.beginPath()
-    c.arc(mote.x, mote.y, mote.size * 2, 0, Math.PI * 2)
-    c.fill()
-
-    // Inner bright core
-    c.fillStyle = baseAccentBright
-    c.globalAlpha = effAlpha
-    c.beginPath()
-    c.arc(mote.x, mote.y, mote.size, 0, Math.PI * 2)
-    c.fill()
+    const haloR = mote.size * 2
+    c.moveTo(mote.x + haloR, mote.y)
+    c.arc(mote.x, mote.y, haloR, 0, Math.PI * 2)
   }
+  c.fill()
+
+  c.fillStyle = baseAccentBright
+  c.globalAlpha = 0.55 * overallAlpha
+  c.beginPath()
+  for (let i = 0; i < motes.length; i++) {
+    const mote = motes[i]
+    const lifeRatio = Math.max(0, Math.min(1, mote.life / mote.maxLife))
+    const lifeFade = Math.sin(lifeRatio * Math.PI)
+    const effAlpha = Math.max(0, Math.min(1, mote.baseAlpha * overallAlpha * lifeFade))
+    if (effAlpha <= 0.005) {
+      continue
+    }
+    c.moveTo(mote.x + mote.size, mote.y)
+    c.arc(mote.x, mote.y, mote.size, 0, Math.PI * 2)
+  }
+  c.fill()
 
   c.restore()
 }

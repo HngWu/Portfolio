@@ -9,6 +9,7 @@ import { HextechBlueprint } from "./HextechBlueprint"
 export interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
   glowColor?: "mint" | "blue" | "pink" | "amber" | "none"
   interactive?: boolean
+  isActive?: boolean
 }
 
 export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
@@ -17,6 +18,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
       className,
       glowColor = "none",
       interactive = true,
+      isActive = true,
       children,
       onMouseEnter,
       onMouseMove,
@@ -27,13 +29,21 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     ref
   ) => {
     const localRef = React.useRef<HTMLDivElement | null>(null)
+    const cachedRectRef = React.useRef<DOMRect | null>(null)
     const rafRef = React.useRef<number | null>(null)
     const mousePosRef = React.useRef<{ x: number; y: number } | null>(null)
 
     const mode = useViewModeStore((state) => state.mode)
 
     React.useEffect(() => {
+      const invalidateRect = () => {
+        cachedRectRef.current = null
+      }
+      window.addEventListener("scroll", invalidateRect, { passive: true, capture: true })
+      window.addEventListener("resize", invalidateRect, { passive: true })
       return () => {
+        window.removeEventListener("scroll", invalidateRect, true)
+        window.removeEventListener("resize", invalidateRect)
         if (rafRef.current !== null) {
           cancelAnimationFrame(rafRef.current)
           rafRef.current = null
@@ -44,6 +54,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     const setRefs = React.useCallback(
       (node: HTMLDivElement | null) => {
         localRef.current = node
+        cachedRectRef.current = null
         if (typeof ref === "function") {
           ref(node)
         } else if (ref) {
@@ -56,7 +67,8 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     const updateMouseCoordinates = (clientX: number, clientY: number) => {
       if (!interactive || !localRef.current) return
 
-      const rect = localRef.current.getBoundingClientRect()
+      const rect = cachedRectRef.current ?? localRef.current.getBoundingClientRect()
+      cachedRectRef.current = rect
       const x = clientX - rect.left
       const y = clientY - rect.top
       mousePosRef.current = { x, y }
@@ -75,6 +87,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     const handleMouseEnter = (e: React.MouseEvent<HTMLDivElement>) => {
       if (interactive && localRef.current) {
         const rect = localRef.current.getBoundingClientRect()
+        cachedRectRef.current = rect
         const x = e.clientX - rect.left
         const y = e.clientY - rect.top
         localRef.current.style.setProperty("--mouse-x", `${x}px`)
@@ -89,6 +102,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     }
 
     const handleMouseLeave = (e: React.MouseEvent<HTMLDivElement>) => {
+      cachedRectRef.current = null
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current)
         rafRef.current = null
@@ -119,30 +133,31 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         className={cn(
-          "relative group bg-white/[0.04] backdrop-blur-2xl rounded-2xl border border-white/[0.10] overflow-hidden",
+          "relative group bg-white/[0.04] rounded-2xl border border-white/[0.10] overflow-hidden",
+          isActive ? "backdrop-blur-md" : "backdrop-blur-none",
           "shadow-[inset_0_1px_0_rgba(255,255,255,0.08),inset_0_-1px_0_rgba(0,0,0,0.15)]",
           glowClasses[glowColor],
           className
         )}
-        style={style}
+        style={{ contain: "layout style paint", ...style }}
         {...props}
       >
-        {/* Base Noise/Grain Texture */}
+        {/* Base Noise/Grain Texture (static bitmap tile, zero feTurbulence overhead) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 opacity-[0.03] mix-blend-overlay bg-[url('/assets/noise.svg')]"
+          className="pointer-events-none absolute inset-0 z-0 opacity-[0.03] bg-[url('/assets/noise.png')] bg-repeat"
         />
 
-        {/* Dynamic Interactive Glow */}
+        {/* Dynamic Interactive Glow (soft radial gradient, no expensive blur-3xl filter) */}
         {interactive && (
           <div
             aria-hidden="true"
             style={{
               left: "var(--mouse-x, 50%)",
               top: "var(--mouse-y, 50%)",
-              background: `radial-gradient(circle at center, ${accentColor[glowColor]}, transparent 70%)`,
+              background: `radial-gradient(circle at center, ${accentColor[glowColor]} 0%, transparent 65%)`,
             }}
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-64 h-64 blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-72 h-72 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
           />
         )}
 
@@ -150,7 +165,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
         {interactive && mode === "quick" && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 rounded-[inherit] opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
+            className="glass-hover-fx pointer-events-none absolute inset-0 z-0 rounded-[inherit] opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
           >
             {/* Diagonal Refractive Glass Sheen Sweep */}
             <div
@@ -304,7 +319,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
         {interactive && mode === "deep" && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 rounded-[inherit] opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
+            className="glass-hover-fx pointer-events-none absolute inset-0 z-0 rounded-[inherit] opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
           >
             {/* Crisp cobalt #2563EB wireframe border */}
             <div className="absolute inset-0 rounded-[inherit] border border-[#2563EB] shadow-[0_0_15px_rgba(37,99,235,0.2)]" />

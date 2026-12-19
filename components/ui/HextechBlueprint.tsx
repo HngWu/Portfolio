@@ -59,7 +59,7 @@ export function HextechBlueprint({ className }: HextechBlueprintProps) {
     >
       <svg
         viewBox="0 0 400 400"
-        className="size-[340px] sm:size-[420px] max-w-none shrink-0 animate-blueprint-spin transform-gpu will-change-transform origin-center motion-reduce:animate-none select-none"
+        className="size-[340px] sm:size-[420px] max-w-none shrink-0 animate-blueprint-spin transform-gpu origin-center motion-reduce:animate-none select-none"
         fill="none"
         aria-hidden="true"
       >

@@ -424,8 +424,6 @@ export const HexcoreMonolithCore: React.FC<HexcoreMonolithCoreProps> = ({
           }}
           geometry={shard.geometry}
           material={materials}
-          castShadow
-          receiveShadow
         />
       ))}
 

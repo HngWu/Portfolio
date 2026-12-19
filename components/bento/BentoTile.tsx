@@ -246,6 +246,7 @@ export function BentoTile({
             glowColor={glowColor}
             onClick={handleClick}
             interactive={!isDragging && !isDeepDive}
+            isActive={!isDeepDive}
             style={{ backgroundColor: "var(--bg-surface)" }}
             className={cn(
               noPadding ? "p-0" : "p-4 md:p-6",
@@ -275,6 +276,7 @@ export function BentoTile({
             glowColor={glowColor}
             onClick={handleClick}
             interactive={!isDragging && isDeepDive}
+            isActive={isDeepDive}
             style={{ backgroundColor: "var(--bg-surface)" }}
             className={cn(
               noPadding ? "p-0" : "p-4 md:p-6",

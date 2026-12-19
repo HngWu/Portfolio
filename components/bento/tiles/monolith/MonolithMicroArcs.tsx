@@ -3,6 +3,7 @@
 import React, { useRef, useMemo } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
+import { sharedSpellState } from "../PolyhedronCanvas"
 
 const UP = new THREE.Vector3(0, 1, 0)
 const COLOR_GOLD = new THREE.Color("#ffb44a")
@@ -141,9 +142,14 @@ export const MonolithMicroArcs: React.FC<MonolithMicroArcsProps> = ({
 
   const baseColor = useMemo(() => new THREE.Color(), [])
   const targetColor = useMemo(() => new THREE.Color(), [])
+  const frameCounterRef = useRef(0)
 
   useFrame(() => {
-    if (!lineGeoRef.current) return
+    if (!lineGeoRef.current || !sharedSpellState.isVisible || (typeof document !== "undefined" && document.hidden)) return
+
+    // Throttle fractal arc regeneration & GPU buffer upload to every 2nd frame (~30fps)
+    frameCounterRef.current = (frameCounterRef.current + 1) & 1
+    if (frameCounterRef.current !== 0 && !isLockdown) return
 
     if (isLockdown) {
       // Lockdown halts all electrical discharges
