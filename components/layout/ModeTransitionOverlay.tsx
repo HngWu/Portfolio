@@ -2,17 +2,13 @@
 
 import * as React from "react"
 import { useModeTransitionStore } from "@/store/useModeTransitionStore"
+import { resolveThemePair } from "@/lib/theme-palette"
 import { initCollapse, drawCollapse, type CollapseState } from "./core-collapse"
 
 /**
- * Core Collapse overlay — a full-screen 2D canvas that plays the Quick-Pitch ⇄
- * Deep-Dive mode toggle transition. Mounts once globally (layout.tsx), sits
- * above PageCurtain (z-[10002]).
- *
- * The rAF loop starts when the mode reaches its flipping phase, after the
- * target theme is applied. It plays the core-collapse pass to completion while
- * the store drives visibility and timing. The loop tears down when the phase
- * leaves flipping, so there is zero idle cost.
+ * Core Collapse overlay — full-screen 2D canvas that plays the Quick-Pitch ⇄
+ * Deep-Dive mode toggle transition, morphing cleanly between the exact outgoing
+ * and incoming theme palettes (supporting mixed-theme setups).
  */
 export function ModeTransitionOverlay() {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
@@ -21,26 +17,29 @@ export function ModeTransitionOverlay() {
 
   const phase = useModeTransitionStore((s) => s.phase)
   const direction = useModeTransitionStore((s) => s.direction)
+  const fromMode = useModeTransitionStore((s) => s.fromMode)
+  const toMode = useModeTransitionStore((s) => s.toMode)
+  const fromTheme = useModeTransitionStore((s) => s.fromTheme)
+  const toTheme = useModeTransitionStore((s) => s.toTheme)
 
-  // Mirror direction into a ref so the rAF effect (keyed on the stable boolean
-  // below) reads the latest value without re-subscribing / re-initing on every
-  // phase change. Written in an effect rather than during render to satisfy
-  // react-hooks/refs.
-  const directionRef = React.useRef(direction)
+  const metaRef = React.useRef({ direction, fromMode, toMode, fromTheme, toTheme })
   React.useEffect(() => {
-    directionRef.current = direction
-  }, [direction])
+    metaRef.current = { direction, fromMode, toMode, fromTheme, toTheme }
+  }, [direction, fromMode, toMode, fromTheme, toTheme])
 
-  // The overlay begins with the card flip, after the target theme is applied.
   const isTransitioning = phase === "flipping"
 
   React.useEffect(() => {
     if (!isTransitioning) return
-    const direction = directionRef.current
-    if (!direction) return
+    const {
+      direction: dir,
+      fromMode: fMode,
+      toMode: tMode,
+      fromTheme: fTheme,
+      toTheme: tTheme,
+    } = metaRef.current
+    if (!dir) return
 
-    // Respect reduced motion: the store's startTransition still commits the
-    // mode, but we render no canvas.
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -51,8 +50,7 @@ export function ModeTransitionOverlay() {
     const ctx = canvas.getContext("2d")
     if (!ctx) return
 
-    // Size the canvas to viewport * backing-store for crispness.
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
     const w = window.innerWidth
     const h = window.innerHeight
     canvas.width = Math.floor(w * dpr)
@@ -61,7 +59,14 @@ export function ModeTransitionOverlay() {
     canvas.style.height = `${h}px`
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-    stateRef.current = initCollapse(direction, w, h)
+    const resolvedFromMode = fMode ?? (dir === "gold-to-blue" ? "quick" : "deep")
+    const resolvedToMode = tMode ?? (dir === "gold-to-blue" ? "deep" : "quick")
+    const pair = resolveThemePair(resolvedFromMode, resolvedToMode, {
+      from: fTheme ?? "legacy",
+      to: tTheme ?? "legacy",
+    })
+
+    stateRef.current = initCollapse(dir, w, h, pair)
 
     const loop = (now: number) => {
       if (!stateRef.current) return
@@ -69,8 +74,6 @@ export function ModeTransitionOverlay() {
       if (alive) {
         rafRef.current = requestAnimationFrame(loop)
       } else {
-        // The pass has finished drawing. Hold the final frame until the store
-        // settles to idle, at which point the canvas is hidden (phase === idle).
         rafRef.current = null
       }
     }
@@ -85,14 +88,12 @@ export function ModeTransitionOverlay() {
     }
   }, [isTransitioning])
 
-  // Hard cleanup if the component ever unmounts mid-effect.
   React.useEffect(() => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     }
   }, [])
 
-  // Visible only during the card flip.
   const visible = phase === "flipping"
 
   return (

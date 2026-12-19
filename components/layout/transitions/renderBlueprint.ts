@@ -1,11 +1,6 @@
+import { resolveCanvasPalette, type ThemeCanvasPalette } from "@/lib/theme-palette"
 import type { PresetRenderer, TransitionMode, TransitionOrigin } from "./types"
 import { rgba, clamp01, easeInOutCubic } from "./types"
-
-const COLOR_CAD_VOID = "#030914"
-const COLOR_CAD_GRID = "#00F0FF"
-const COLOR_CAD_CYAN = "#38BDF8"
-const COLOR_CAD_WHITE = "#E2F1FF"
-const COLOR_CAD_ACCENT = "#0EA5E9"
 
 export interface BlueprintPulse {
   x: number
@@ -18,6 +13,7 @@ export interface BlueprintState {
   w: number
   h: number
   mode: TransitionMode
+  palette: ThemeCanvasPalette
   gridSpacing: number
   majorGridSpacing: number
   intersectionPulses: BlueprintPulse[]
@@ -26,11 +22,11 @@ export interface BlueprintState {
 }
 
 export const blueprintRenderer: PresetRenderer<BlueprintState> = {
-  initState: (mode, w, h, origin) => {
+  initState: (mode, w, h, origin, palette) => {
+    const resolvedPalette = palette ?? resolveCanvasPalette("legacy", mode)
     const gridSpacing = 40
     const majorGridSpacing = 200
 
-    // Pre-calculate sample intersection points for active circuit pulses
     const cols = Math.min(12, Math.floor(w / majorGridSpacing) + 1)
     const rows = Math.min(8, Math.floor(h / majorGridSpacing) + 1)
     const totalPulses = cols * rows
@@ -52,6 +48,7 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
       w,
       h,
       mode,
+      palette: resolvedPalette,
       gridSpacing,
       majorGridSpacing,
       intersectionPulses,
@@ -64,34 +61,28 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     ctx.save()
     const eased = easeInOutCubic(p)
     const scanX = eased * w
+    const pal = state.palette
 
     ctx.clearRect(0, 0, w, h)
 
-    // Deep blueprint drafting substrate
-    ctx.fillStyle = rgba(COLOR_CAD_VOID, clamp01(p * 1.2))
+    ctx.fillStyle = rgba(pal.voidBg, clamp01(p * 1.2))
     ctx.fillRect(0, 0, w, h)
 
-    // CAD drafting grid sweeps across viewport up to scanX
     if (scanX > 2) {
-      // Minor grid lines
-      ctx.strokeStyle = rgba(COLOR_CAD_GRID, 0.08 * p)
+      ctx.strokeStyle = rgba(pal.accentBright, 0.08 * p)
       ctx.lineWidth = 1
       ctx.beginPath()
-
-      // Vertical lines
       for (let x = 0; x <= scanX; x += state.gridSpacing) {
         ctx.moveTo(x, 0)
         ctx.lineTo(x, h)
       }
-      // Horizontal lines within swept area
       for (let y = 0; y <= h; y += state.gridSpacing) {
         ctx.moveTo(0, y)
         ctx.lineTo(scanX, y)
       }
       ctx.stroke()
 
-      // Major grid lines
-      ctx.strokeStyle = rgba(COLOR_CAD_CYAN, 0.18 * p)
+      ctx.strokeStyle = rgba(pal.accent, 0.2 * p)
       ctx.lineWidth = 1.2
       ctx.beginPath()
       for (let x = 0; x <= scanX; x += state.majorGridSpacing) {
@@ -105,14 +96,13 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
       ctx.stroke()
     }
 
-    // Coordinate rulers sliding in from top and left
     const rulerAlpha = clamp01(p * 1.5)
     if (rulerAlpha > 0.01) {
-      ctx.fillStyle = rgba(COLOR_CAD_VOID, 0.85 * rulerAlpha)
+      ctx.fillStyle = rgba(pal.voidBg, 0.88 * rulerAlpha)
       ctx.fillRect(0, 0, scanX, 22)
       ctx.fillRect(0, 0, 22, h)
 
-      ctx.strokeStyle = rgba(COLOR_CAD_CYAN, 0.3 * rulerAlpha)
+      ctx.strokeStyle = rgba(pal.accent, 0.34 * rulerAlpha)
       ctx.lineWidth = 1
       ctx.beginPath()
       ctx.moveTo(0, 22)
@@ -121,33 +111,28 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
       ctx.lineTo(22, h)
       ctx.stroke()
 
-      // Top ruler tick marks
-      ctx.strokeStyle = rgba(COLOR_CAD_CYAN, 0.45 * rulerAlpha)
+      ctx.strokeStyle = rgba(pal.accentBright, 0.45 * rulerAlpha)
       ctx.beginPath()
       for (let x = 30; x <= scanX; x += 10) {
-        const isTen = x % 50 === 0
         ctx.moveTo(x, 22)
-        ctx.lineTo(x, 22 - (isTen ? 8 : 4))
+        ctx.lineTo(x, 22 - (x % 50 === 0 ? 8 : 4))
       }
       ctx.stroke()
     }
 
-    // High-speed vertical laser scanline wipes left-to-right
     if (scanX > 0 && scanX < w + 20) {
-      // Laser beam wide glow
       const beamGrad = ctx.createLinearGradient(scanX - 25, 0, scanX + 15, 0)
-      beamGrad.addColorStop(0, rgba(COLOR_CAD_GRID, 0))
-      beamGrad.addColorStop(0.65, rgba(COLOR_CAD_GRID, 0.25))
-      beamGrad.addColorStop(0.95, rgba(COLOR_CAD_WHITE, 0.95))
-      beamGrad.addColorStop(1, rgba(COLOR_CAD_GRID, 0))
+      beamGrad.addColorStop(0, rgba(pal.accentBright, 0))
+      beamGrad.addColorStop(0.65, rgba(pal.accent, 0.28))
+      beamGrad.addColorStop(0.95, rgba(pal.text, 0.95))
+      beamGrad.addColorStop(1, rgba(pal.accentBright, 0))
 
       ctx.fillStyle = beamGrad
       ctx.fillRect(scanX - 25, 0, 40, h)
 
-      // Intense laser line core
-      ctx.strokeStyle = rgba(COLOR_CAD_WHITE, 0.95)
+      ctx.strokeStyle = rgba(pal.text, 0.95)
       ctx.lineWidth = 2
-      ctx.shadowColor = COLOR_CAD_GRID
+      ctx.shadowColor = pal.accentBright
       ctx.shadowBlur = 14
       ctx.beginPath()
       ctx.moveTo(scanX, 0)
@@ -164,17 +149,15 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
 
   drawHolding: (ctx, state, elapsed, w, h, mode) => {
     ctx.save()
-    // Support both milliseconds (standard performance.now()) and fractional seconds
     const t = elapsed > 100 ? elapsed * 0.001 : elapsed
     const ox = state.origin.x
     const oy = state.origin.y
+    const pal = state.palette
 
-    // Deep blueprint substrate
-    ctx.fillStyle = COLOR_CAD_VOID
+    ctx.fillStyle = pal.voidBg
     ctx.fillRect(0, 0, w, h)
 
-    // 1. Full CAD drafting grid
-    ctx.strokeStyle = rgba(COLOR_CAD_GRID, 0.07)
+    ctx.strokeStyle = rgba(pal.accentBright, 0.07)
     ctx.lineWidth = 1
     ctx.beginPath()
     for (let x = 0; x <= w; x += state.gridSpacing) {
@@ -187,7 +170,7 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     }
     ctx.stroke()
 
-    ctx.strokeStyle = rgba(COLOR_CAD_CYAN, 0.16)
+    ctx.strokeStyle = rgba(pal.accent, 0.18)
     ctx.lineWidth = 1.2
     ctx.beginPath()
     for (let x = 0; x <= w; x += state.majorGridSpacing) {
@@ -200,28 +183,23 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     }
     ctx.stroke()
 
-    // 2. Oscillating horizontal laser scanline sweeping across the viewport
     const scanY = h * (0.5 + 0.44 * Math.sin(t * 1.8))
-
-    // Laser beam vertical falloff gradient
     const beamGrad = ctx.createLinearGradient(0, scanY - 30, 0, scanY + 30)
-    beamGrad.addColorStop(0, rgba(COLOR_CAD_GRID, 0))
-    beamGrad.addColorStop(0.5, rgba(COLOR_CAD_CYAN, 0.2))
-    beamGrad.addColorStop(0.51, rgba(COLOR_CAD_WHITE, 0.8))
-    beamGrad.addColorStop(0.52, rgba(COLOR_CAD_CYAN, 0.2))
-    beamGrad.addColorStop(1, rgba(COLOR_CAD_GRID, 0))
+    beamGrad.addColorStop(0, rgba(pal.accentBright, 0))
+    beamGrad.addColorStop(0.5, rgba(pal.accent, 0.22))
+    beamGrad.addColorStop(0.51, rgba(pal.text, 0.85))
+    beamGrad.addColorStop(0.52, rgba(pal.accent, 0.22))
+    beamGrad.addColorStop(1, rgba(pal.accentBright, 0))
 
     ctx.fillStyle = beamGrad
     ctx.fillRect(0, scanY - 30, w, 60)
 
-    // High-voltage leading line with sine jitter
-    ctx.strokeStyle = rgba(COLOR_CAD_WHITE, 0.9)
+    ctx.strokeStyle = rgba(pal.text, 0.9)
     ctx.lineWidth = 1.6
-    ctx.shadowColor = COLOR_CAD_GRID
+    ctx.shadowColor = pal.accentBright
     ctx.shadowBlur = 10
     ctx.beginPath()
-    const step = 24
-    for (let x = 0; x <= w; x += step) {
+    for (let x = 0; x <= w; x += 24) {
       const jitter = Math.sin(x * 0.05 + t * 14) * 1.8
       if (x === 0) ctx.moveTo(x, scanY + jitter)
       else ctx.lineTo(x, scanY + jitter)
@@ -229,12 +207,11 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     ctx.stroke()
     ctx.shadowBlur = 0
 
-    // 3. Coordinate rulers along top and left edges
-    ctx.fillStyle = rgba(COLOR_CAD_VOID, 0.9)
+    ctx.fillStyle = rgba(pal.voidBg, 0.92)
     ctx.fillRect(0, 0, w, 22)
     ctx.fillRect(0, 0, 22, h)
 
-    ctx.strokeStyle = rgba(COLOR_CAD_CYAN, 0.35)
+    ctx.strokeStyle = rgba(pal.accent, 0.36)
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(0, 22)
@@ -243,31 +220,24 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     ctx.lineTo(22, h)
     ctx.stroke()
 
-    // Top ticks
-    ctx.strokeStyle = rgba(COLOR_CAD_CYAN, 0.5)
+    ctx.strokeStyle = rgba(pal.accentBright, 0.5)
     ctx.beginPath()
     for (let x = 30; x <= w; x += 10) {
-      const isTen = x % 50 === 0
       ctx.moveTo(x, 22)
-      ctx.lineTo(x, 22 - (isTen ? 8 : 4))
+      ctx.lineTo(x, 22 - (x % 50 === 0 ? 8 : 4))
     }
-    // Left ticks
     for (let y = 30; y <= h; y += 10) {
-      const isTen = y % 50 === 0
       ctx.moveTo(22, y)
-      ctx.lineTo(22 - (isTen ? 8 : 4), y)
+      ctx.lineTo(22 - (y % 50 === 0 ? 8 : 4), y)
     }
     ctx.stroke()
 
-    // 4. Glowing grid intersection pulses
-    const pulseLen = state.intersectionPulses.length
-    for (let i = 0; i < pulseLen; i++) {
+    for (let i = 0; i < state.intersectionPulses.length; i++) {
       const pt = state.intersectionPulses[i]
       const pulseAlpha = 0.2 + 0.45 * Math.sin(t * 3.2 + pt.seed)
-      ctx.strokeStyle = rgba(COLOR_CAD_GRID, pulseAlpha)
+      ctx.strokeStyle = rgba(pal.accentBright, pulseAlpha)
       ctx.lineWidth = 1.2
       ctx.beginPath()
-      // Cross mark at intersection
       ctx.moveTo(pt.x - 4, pt.y)
       ctx.lineTo(pt.x + 4, pt.y)
       ctx.moveTo(pt.x, pt.y - 4)
@@ -275,12 +245,9 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
       ctx.stroke()
     }
 
-    // 5. Animated crosshair reticle with rotating measurement arcs
     const reticleAngle = t * 1.2
     const reticleR = 42
-
-    // Outer measurement arc
-    ctx.strokeStyle = rgba(COLOR_CAD_GRID, 0.65)
+    ctx.strokeStyle = rgba(pal.accentBright, 0.65)
     ctx.lineWidth = 1.5
     ctx.beginPath()
     ctx.arc(ox, oy, reticleR, reticleAngle, reticleAngle + Math.PI * 0.7)
@@ -289,8 +256,7 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     ctx.arc(ox, oy, reticleR, reticleAngle + Math.PI, reticleAngle + Math.PI * 1.7)
     ctx.stroke()
 
-    // Precision crosshairs
-    ctx.strokeStyle = rgba(COLOR_CAD_WHITE, 0.8)
+    ctx.strokeStyle = rgba(pal.text, 0.8)
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(ox - reticleR - 10, oy)
@@ -303,24 +269,22 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     ctx.lineTo(ox, oy + reticleR + 10)
     ctx.stroke()
 
-    // Center precision dot
-    ctx.fillStyle = rgba(COLOR_CAD_WHITE, 0.95)
+    ctx.fillStyle = rgba(pal.text, 0.95)
     ctx.fillRect(ox - 1.5, oy - 1.5, 3, 3)
 
-    // 6. Real-time CAD coordinate readout
-    const roundedW = Math.round(w)
-    const roundedH = Math.round(h)
-    const roundedScanY = Math.round(scanY)
-    const modeLabel = mode === "deep" ? "DEEP_DIVE // 60FPS" : "QUICK_PITCH // 60FPS"
+    // Subtle backing chip for high-contrast telemetry readability
+    ctx.fillStyle = rgba(pal.voidBg, 0.72)
+    ctx.fillRect(28, h - 66, 300, 62)
 
+    const modeLabel = mode === "deep" ? "DEEP_DIVE // 60FPS" : "QUICK_PITCH // 60FPS"
     ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace"
-    ctx.fillStyle = rgba(COLOR_CAD_WHITE, 0.8)
+    ctx.fillStyle = rgba(pal.text, 0.88)
     ctx.fillText("SEC-04 // CAD_SCHEMATIC_LOAD", 36, h - 52)
-    ctx.fillStyle = rgba(COLOR_CAD_CYAN, 0.7)
+    ctx.fillStyle = rgba(pal.accentBright, 0.78)
     ctx.fillText(`MODE: ${modeLabel}`, 36, h - 38)
-    ctx.fillStyle = rgba(COLOR_CAD_GRID, 0.6)
-    ctx.fillText(`COORDS: [X: ${roundedW}, Y: ${roundedH}] // SCAN_Y: ${roundedScanY} μm`, 36, h - 24)
-    ctx.fillStyle = rgba(COLOR_CAD_ACCENT, 0.5)
+    ctx.fillStyle = rgba(pal.accent, 0.7)
+    ctx.fillText(`COORDS: [X: ${Math.round(w)}, Y: ${Math.round(h)}] // SCAN_Y: ${Math.round(scanY)} μm`, 36, h - 24)
+    ctx.fillStyle = rgba(pal.primary, 0.58)
     ctx.fillText("TOLERANCE: ±0.002 // SYNC_LOCK_ENGAGED", 36, h - 10)
 
     ctx.restore()
@@ -334,14 +298,13 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     const eased = easeInOutCubic(p)
     const clearX = eased * w
     const remainingAlpha = clamp01(1 - p)
+    const pal = state.palette
 
     ctx.clearRect(0, 0, w, h)
 
-    // Draw blueprint substrate
-    ctx.fillStyle = COLOR_CAD_VOID
+    ctx.fillStyle = pal.voidBg
     ctx.fillRect(0, 0, w, h)
 
-    // Unmask canvas from left to right using destination-out
     if (clearX > 0) {
       ctx.globalCompositeOperation = "destination-out"
       ctx.beginPath()
@@ -349,23 +312,20 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
       ctx.fill()
     }
 
-    // High-voltage laser scanline on the revealing unmask boundary
     ctx.globalCompositeOperation = "source-over"
     if (clearX > 0 && clearX < w + 20 && remainingAlpha > 0.01) {
-      // Glow trailing edge
       const edgeGrad = ctx.createLinearGradient(clearX - 20, 0, clearX + 10, 0)
-      edgeGrad.addColorStop(0, rgba(COLOR_CAD_GRID, 0))
-      edgeGrad.addColorStop(0.7, rgba(COLOR_CAD_GRID, 0.3 * remainingAlpha))
-      edgeGrad.addColorStop(0.95, rgba(COLOR_CAD_WHITE, 0.9 * remainingAlpha))
-      edgeGrad.addColorStop(1, rgba(COLOR_CAD_GRID, 0))
+      edgeGrad.addColorStop(0, rgba(pal.accentBright, 0))
+      edgeGrad.addColorStop(0.7, rgba(pal.accent, 0.3 * remainingAlpha))
+      edgeGrad.addColorStop(0.95, rgba(pal.text, 0.9 * remainingAlpha))
+      edgeGrad.addColorStop(1, rgba(pal.accentBright, 0))
 
       ctx.fillStyle = edgeGrad
       ctx.fillRect(clearX - 20, 0, 30, h)
 
-      // Laser beam line
-      ctx.strokeStyle = rgba(COLOR_CAD_WHITE, 0.95 * remainingAlpha)
+      ctx.strokeStyle = rgba(pal.text, 0.95 * remainingAlpha)
       ctx.lineWidth = 2.5
-      ctx.shadowColor = COLOR_CAD_GRID
+      ctx.shadowColor = pal.accentBright
       ctx.shadowBlur = 16 * remainingAlpha
       ctx.beginPath()
       ctx.moveTo(clearX, 0)

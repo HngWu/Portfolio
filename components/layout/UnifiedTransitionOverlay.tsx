@@ -4,7 +4,9 @@ import * as React from "react"
 import { usePathname } from "next/navigation"
 import { isPathMatch, useNavigationStore } from "@/store/useNavigationStore"
 import { useViewModeStore } from "@/store/useViewModeStore"
+import { useThemeStore } from "@/store/useThemeStore"
 import { usePageTransitionsStore } from "@/store/usePageTransitionsStore"
+import { resolveCanvasPalette } from "@/lib/theme-palette"
 import type { TransitionPreset, CurtainState } from "@/types/transitions"
 
 import { singularityRenderer } from "./transitions/renderSingularity"
@@ -86,8 +88,9 @@ export function UnifiedTransitionOverlay() {
     isPageLoadedRef.current = isPageLoaded
   }, [isPageLoaded])
 
-  // 2. View Mode & Pathname connections
+  // 2. View Mode, Theme & Pathname connections
   const mode = useViewModeStore((s) => s.mode)
+  const theme = useThemeStore((s) => s.getThemeForMode(mode))
   const pathname = usePathname()
 
   // Track initial path to reliably detect route changes when targetPath is not explicitly set
@@ -200,7 +203,7 @@ export function UnifiedTransitionOverlay() {
     const ctx = canvas.getContext("2d")
     if (!ctx) return
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
     let w = window.innerWidth
     let h = window.innerHeight
     canvas.width = Math.floor(w * dpr)
@@ -210,7 +213,7 @@ export function UnifiedTransitionOverlay() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
     const handleResize = () => {
-      const newDpr = Math.min(window.devicePixelRatio || 1, 2)
+      const newDpr = Math.min(window.devicePixelRatio || 1, 1.5)
       w = window.innerWidth
       h = window.innerHeight
       canvas.width = Math.floor(w * newDpr)
@@ -223,7 +226,8 @@ export function UnifiedTransitionOverlay() {
 
     const renderer = getPresetRenderer(activePreset)
     const origin = resolveOrigin(originRect, w, h)
-    const state = renderer.initState(mode, w, h, origin)
+    const palette = resolveCanvasPalette(theme, mode)
+    const state = renderer.initState(mode, w, h, origin, palette)
 
     let isDisposed = false
     const safeDispose = () => {
@@ -362,6 +366,7 @@ export function UnifiedTransitionOverlay() {
     activePreset,
     originRect,
     mode,
+    theme,
     targetPath,
     pathname,
     setCurtainState,

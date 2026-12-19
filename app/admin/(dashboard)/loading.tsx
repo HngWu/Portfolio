@@ -5,7 +5,7 @@ export default function DashboardLoading() {
   return (
     <div className="space-y-8 animate-pulse">
       {/* Welcome Banner Skeleton */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-8 bg-gradient-to-r from-lume-primary/[0.04] via-transparent to-blue-500/[0.04] border border-white/5 rounded-3xl backdrop-blur-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-8 bg-gradient-to-r from-lume-primary/[0.06] via-transparent to-mode-accent/[0.06] border border-white/5 rounded-3xl backdrop-blur-md">
         <div className="space-y-3 flex-1">
           <div className="inline-flex items-center gap-2">
             <div className="h-5 w-36 bg-lume-primary/10 border border-lume-primary/20 rounded-full" />
@@ -72,7 +72,7 @@ export default function DashboardLoading() {
               <Activity className="size-4 text-lume-primary/40" />
               <div className="h-4 w-24 bg-white/10 rounded" />
             </div>
-            <div className="h-5 w-16 bg-emerald-500/10 border border-emerald-500/20 rounded-full" />
+            <div className="h-5 w-16 bg-lume-primary/10 border border-lume-primary/20 rounded-full" />
           </div>
 
           <div className="space-y-3">
@@ -92,7 +92,7 @@ export default function DashboardLoading() {
         <div className="p-6 bg-white/[0.02] border border-white/5 rounded-2xl space-y-6 lg:col-span-2">
           <div className="flex items-center justify-between border-b border-white/5 pb-4">
             <div className="flex items-center gap-2.5">
-              <Layers className="size-4 text-blue-400/40" />
+              <Layers className="size-4 text-mode-accent/50" />
               <div className="h-4 w-36 bg-white/10 rounded" />
             </div>
             <div className="h-3 w-14 bg-white/10 rounded" />

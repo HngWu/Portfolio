@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import { applyThemeToDocument } from "@/lib/apply-theme"
-import { useThemeStore } from "@/store/useThemeStore"
+import { useThemeStore, type ThemeId, type ViewMode } from "@/store/useThemeStore"
 import { useViewModeStore } from "@/store/useViewModeStore"
 
 export type ModeTransitionDirection = "gold-to-blue" | "blue-to-gold"
@@ -11,7 +11,11 @@ const FLIP_DURATION_MS = 1100
 interface ModeTransitionStore {
   phase: ModeTransitionPhase
   direction: ModeTransitionDirection | null
-  startTransition: (targetMode: "quick" | "deep") => void
+  fromMode: ViewMode | null
+  toMode: ViewMode | null
+  fromTheme: ThemeId | null
+  toTheme: ThemeId | null
+  startTransition: (targetMode: ViewMode) => void
   reset: () => void
 }
 
@@ -37,6 +41,10 @@ function prefersReducedMotion() {
 export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
   phase: "idle",
   direction: null,
+  fromMode: null,
+  toMode: null,
+  fromTheme: null,
+  toTheme: null,
 
   startTransition: (targetMode) => {
     const currentMode = useViewModeStore.getState().mode
@@ -44,23 +52,46 @@ export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
 
     clearTransitionTimer()
 
-    const targetTheme = useThemeStore.getState().getThemeForMode(targetMode)
-    applyThemeToDocument(targetTheme, targetMode)
+    const themeStore = useThemeStore.getState()
+    const fromTheme = themeStore.getThemeForMode(currentMode)
+    const toTheme = themeStore.getThemeForMode(targetMode)
+    applyThemeToDocument(toTheme, targetMode)
     useViewModeStore.getState().setMode(targetMode)
 
     if (prefersReducedMotion()) {
-      set({ phase: "idle", direction: null })
+      set({
+        phase: "idle",
+        direction: null,
+        fromMode: null,
+        toMode: null,
+        fromTheme: null,
+        toTheme: null,
+      })
       return
     }
 
     const direction = currentMode === "quick" ? "gold-to-blue" : "blue-to-gold"
     const token = transitionToken
-    set({ phase: "flipping", direction })
+    set({
+      phase: "flipping",
+      direction,
+      fromMode: currentMode,
+      toMode: targetMode,
+      fromTheme,
+      toTheme,
+    })
 
     transitionTimer = setTimeout(() => {
       if (token !== transitionToken) return
       transitionTimer = null
-      set({ phase: "idle", direction: null })
+      set({
+        phase: "idle",
+        direction: null,
+        fromMode: null,
+        toMode: null,
+        fromTheme: null,
+        toTheme: null,
+      })
     }, FLIP_DURATION_MS)
   },
 
@@ -69,6 +100,13 @@ export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
     const currentMode = useViewModeStore.getState().mode
     const currentTheme = useThemeStore.getState().getThemeForMode(currentMode)
     applyThemeToDocument(currentTheme, currentMode)
-    set({ phase: "idle", direction: null })
+    set({
+      phase: "idle",
+      direction: null,
+      fromMode: null,
+      toMode: null,
+      fromTheme: null,
+      toTheme: null,
+    })
   },
 }))

@@ -188,6 +188,9 @@ export function renderFog(ctx: LayerContext, holders: FogSpriteHolders): void {
   if (palette.isLight) {
     c.fillStyle = LIGHT_WASH_STR
     c.fillRect(0, 0, width, height)
+  } else if (palette.voidBg) {
+    c.fillStyle = rgbaToString(palette.voidBg)
+    c.fillRect(0, 0, width, height)
   } else {
     const voidColor = lerpRGBA(VOID_QUICK, VOID_DEEP, mix)
     c.fillStyle = rgbaToString(voidColor)

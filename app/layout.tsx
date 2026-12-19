@@ -10,7 +10,9 @@ import { ModeApplier } from "@/components/providers/ModeApplier";
 import { DynamicFavicon } from "@/components/ui/DynamicFavicon";
 import { PerformanceMonitor } from "@/components/performance/PerformanceMonitor";
 import { PageTransitionsProvider } from "@/components/providers/PageTransitionsProvider";
+import { buildPreHydrationThemeScript } from "@/lib/theme-palette";
 import { getPageTransitions } from "@/app/actions/page-transitions";
+import { getThemeDefaults } from "@/app/actions/theme-settings";
 import { getPortfolioContent, getSearchableContent } from "@/lib/content/portfolio";
 import { Navbar } from "@/components/nav/Navbar";
 import "./globals.css";
@@ -73,14 +75,22 @@ export default async function RootLayout({
   const content = await getPortfolioContent();
   const searchableContent = getSearchableContent(content);
   const transitionRules = await getPageTransitions();
+  const themeDefaults = await getThemeDefaults().catch(() => ({
+    quick: "legacy" as const,
+    deep: "legacy" as const,
+  }));
+  const preHydrationScript = buildPreHydrationThemeScript(themeDefaults);
 
   return (
     <html lang="en" className="dark overflow-x-hidden" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: preHydrationScript }} />
+      </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${deepDiveFont.variable} ${playfair.variable} antialiased bg-[#050505] overflow-x-hidden w-full max-w-full min-h-screen relative`}
+        className={`${geistSans.variable} ${geistMono.variable} ${deepDiveFont.variable} ${playfair.variable} antialiased overflow-x-hidden w-full max-w-full min-h-screen relative`}
       >
-        <InitialLoaderOverlay />
-        <ThemeApplier />
+        <InitialLoaderOverlay initialDefaults={themeDefaults} />
+        <ThemeApplier initialDefaults={themeDefaults} />
         <ModeApplier />
         <DynamicFavicon />
         <PerformanceMonitor />

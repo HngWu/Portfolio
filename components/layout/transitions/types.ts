@@ -1,4 +1,5 @@
 import type { OriginRect } from "@/store/useNavigationStore"
+import type { ThemeCanvasPalette } from "@/lib/theme-palette"
 
 export type TransitionMode = "quick" | "deep"
 
@@ -9,17 +10,15 @@ export interface TransitionOrigin {
 
 /**
  * Modular canvas renderer interface for page transition presets.
- * Allows presets to manage their own lifecycle, particle state, and rendering phases.
  */
 export interface PresetRenderer<TState = unknown> {
-  /** Initializes renderer-specific state at the start of a transition */
   initState: (
     mode: TransitionMode,
     w: number,
     h: number,
-    origin: TransitionOrigin
+    origin: TransitionOrigin,
+    palette?: ThemeCanvasPalette
   ) => TState
-  /** Renders the covering sweep phase (progress p: 0 -> 1) */
   drawCover: (
     ctx: CanvasRenderingContext2D,
     state: TState,
@@ -29,7 +28,6 @@ export interface PresetRenderer<TState = unknown> {
     mode: TransitionMode,
     dt: number
   ) => void
-  /** Renders continuous active animation while holding during route swap / page load */
   drawHolding: (
     ctx: CanvasRenderingContext2D,
     state: TState,
@@ -39,7 +37,6 @@ export interface PresetRenderer<TState = unknown> {
     mode: TransitionMode,
     dt: number
   ) => void
-  /** Renders the reveal unwinding phase (progress p: 0 -> 1) */
   drawReveal: (
     ctx: CanvasRenderingContext2D,
     state: TState,
@@ -49,21 +46,14 @@ export interface PresetRenderer<TState = unknown> {
     mode: TransitionMode,
     dt: number
   ) => void
-  /** Optional cleanup callback invoked when the transition completes or unmounts */
   dispose?: (state: TState) => void
 }
 
-/**
- * Clamps a number to the [0, 1] range, with NaN safety.
- */
 export function clamp01(t: number): number {
   if (Number.isNaN(t)) return 0
   return t < 0 ? 0 : t > 1 ? 1 : t
 }
 
-/**
- * Cubic ease-in-out easing curve optimized to avoid Math.pow allocations in hot loops.
- */
 export function easeInOutCubic(t: number): number {
   const clamped = clamp01(t)
   if (clamped < 0.5) {
@@ -73,15 +63,8 @@ export function easeInOutCubic(t: number): number {
   return 1 - (f * f * f) / 2
 }
 
-/**
- * RGB tuple cache for hex parsing to eliminate substring / parsing allocations
- * during 60FPS canvas draw passes.
- */
 const HEX_CACHE = new Map<string, [number, number, number]>()
 
-/**
- * Parses a hex color string into an [r, g, b] tuple, caching parsed results.
- */
 function parseHex(hex: string): [number, number, number] {
   const cached = HEX_CACHE.get(hex)
   if (cached) return cached
@@ -107,20 +90,12 @@ function parseHex(hex: string): [number, number, number] {
   return rgb
 }
 
-/**
- * Converts a hex color string (#RRGGBB or #RGB) into an rgba(r, g, b, a) CSS string.
- * Uses cached RGB values and bounds-checked alpha.
- */
 export function rgba(hex: string, a: number): string {
   const [r, g, b] = parseHex(hex)
   const safeAlpha = clamp01(a)
   return `rgba(${r}, ${g}, ${b}, ${safeAlpha})`
 }
 
-/**
- * Resolves the transition effect origin from a clicked tile's bounding rect.
- * Falls back to viewport center ({ x: w / 2, h / 2 }) when rect is null or contains non-finite bounds.
- */
 export function resolveOrigin(
   rect: OriginRect | null,
   w: number,
@@ -143,4 +118,73 @@ export function resolveOrigin(
     x: rect.left + rect.width / 2,
     y: rect.top + rect.height / 2,
   }
+}
+
+export interface SimpleParticle {
+  x: number
+  y: number
+  size: number
+  isAlt: boolean
+}
+
+/**
+ * Draws a set of particles in 2 batched fill passes per color group (no shadowBlur).
+ */
+export function drawBatchedCircleParticles(
+  ctx: CanvasRenderingContext2D,
+  particles: SimpleParticle[],
+  primaryColor: string,
+  altColor: string,
+  alpha: number
+): void {
+  const safeAlpha = clamp01(alpha)
+  if (safeAlpha <= 0.005 || particles.length === 0) return
+
+  // Primary group
+  ctx.fillStyle = primaryColor
+  ctx.globalAlpha = safeAlpha * 0.25
+  ctx.beginPath()
+  for (let i = 0; i < particles.length; i++) {
+    const pt = particles[i]
+    if (pt.isAlt) continue
+    const r = pt.size * 2
+    ctx.moveTo(pt.x + r, pt.y)
+    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2)
+  }
+  ctx.fill()
+
+  ctx.globalAlpha = safeAlpha
+  ctx.beginPath()
+  for (let i = 0; i < particles.length; i++) {
+    const pt = particles[i]
+    if (pt.isAlt) continue
+    ctx.moveTo(pt.x + pt.size, pt.y)
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2)
+  }
+  ctx.fill()
+
+  // Alternate group
+  ctx.fillStyle = altColor
+  ctx.globalAlpha = safeAlpha * 0.25
+  ctx.beginPath()
+  for (let i = 0; i < particles.length; i++) {
+    const pt = particles[i]
+    if (!pt.isAlt) continue
+    const r = pt.size * 2
+    ctx.moveTo(pt.x + r, pt.y)
+    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2)
+  }
+  ctx.fill()
+
+  ctx.globalAlpha = safeAlpha
+  ctx.beginPath()
+  for (let i = 0; i < particles.length; i++) {
+    const pt = particles[i]
+    if (!pt.isAlt) continue
+    ctx.moveTo(pt.x + pt.size, pt.y)
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2)
+  }
+  ctx.fill()
+
+  ctx.globalAlpha = 1
 }

@@ -81,6 +81,7 @@ const DEFAULT_QUICK_PALETTE: RuntimePalette = {
   secondary: { r: 142, g: 68, b: 173, a: 1 },
   lumePrimary: { r: 74, g: 255, b: 180, a: 1 }, // #4AFFB4
   lumeSecondary: { r: 74, g: 143, b: 255, a: 1 }, // #4A8FFF
+  voidBg: { r: 8, g: 8, b: 8, a: 1 },
   isLight: false,
 }
 
@@ -94,6 +95,7 @@ const DEFAULT_DEEP_PALETTE: RuntimePalette = {
   secondary: { r: 142, g: 68, b: 173, a: 1 },
   lumePrimary: { r: 74, g: 255, b: 180, a: 1 },
   lumeSecondary: { r: 74, g: 143, b: 255, a: 1 },
+  voidBg: { r: 6, g: 8, b: 14, a: 1 },
   isLight: false,
 }
 
@@ -118,6 +120,7 @@ function lerpPalette(current: RuntimePalette, target: RuntimePalette, t: number)
     secondary: secondaryAmethyst,
     lumePrimary: lerpRGBA(current.lumePrimary, target.lumePrimary, t),
     lumeSecondary: lerpRGBA(current.lumeSecondary, target.lumeSecondary, t),
+    voidBg: current.voidBg && target.voidBg ? lerpRGBA(current.voidBg, target.voidBg, t) : target.voidBg,
     isLight: target.isLight,
   }
 }
@@ -141,6 +144,7 @@ function samplePalette(): { palette: RuntimePalette; isDeep: boolean; isLight: b
   const secondaryAmethystStr = computed.getPropertyValue('--mode-secondary-amethyst').trim()
   const lumePrimaryStr = computed.getPropertyValue('--lume-primary').trim()
   const lumeSecondaryStr = computed.getPropertyValue('--lume-secondary').trim()
+  const voidBgStr = computed.getPropertyValue('--bg-void').trim()
   const glowRgbStr = computed.getPropertyValue('--mode-glow-rgb').trim()
 
   const glowParsed = parseColorToRGBA(glowRgbStr, { ...fallback.glowRgb, a: 1 })
@@ -158,6 +162,9 @@ function samplePalette(): { palette: RuntimePalette; isDeep: boolean; isLight: b
       secondary: parseColorToRGBA(secondaryAmethystStr, fallback.secondaryAmethyst),
       lumePrimary: parseColorToRGBA(lumePrimaryStr, fallback.lumePrimary),
       lumeSecondary: parseColorToRGBA(lumeSecondaryStr, fallback.lumeSecondary),
+      voidBg: isDeep
+        ? { r: 6, g: 8, b: 14, a: 1 }
+        : parseColorToRGBA(voidBgStr, fallback.voidBg ?? { r: 8, g: 8, b: 8, a: 1 }),
       isLight,
     },
   }
@@ -246,7 +253,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       ctx.scale(dpr, dpr)
       ctx.fillStyle = paletteRef.current.isLight
         ? 'rgba(250, 250, 252, 0.35)'
-        : (mixRef.current > 0.5 ? '#06080e' : '#050409')
+        : paletteRef.current.voidBg ? ('rgb(' + paletteRef.current.voidBg.r + ', ' + paletteRef.current.voidBg.g + ', ' + paletteRef.current.voidBg.b + ')') : (mixRef.current > 0.5 ? '#06080e' : '#050409')
       ctx.fillRect(0, 0, width, height)
       ctx.restore()
     }
@@ -298,7 +305,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     })
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-mode'],
+      attributeFilter: ['data-mode', 'data-theme'],
     })
 
     // 3. Performance store subscription for background FX toggle

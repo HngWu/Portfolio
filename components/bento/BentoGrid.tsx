@@ -67,8 +67,8 @@ export function BentoGrid({
           onStart: function () {
             const target = this.targets()[0] as HTMLElement
             if (target) {
-              target.style.boxShadow = "0 0 35px rgba(74, 255, 180, 0.38)"
-              target.style.borderColor = "rgba(74, 255, 180, 0.6)"
+              target.style.boxShadow = "0 0 35px rgba(var(--mode-glow-rgb), 0.38)"
+              target.style.borderColor = "rgba(var(--mode-glow-rgb), 0.6)"
               setTimeout(() => {
                 target.style.boxShadow = ""
                 target.style.borderColor = ""

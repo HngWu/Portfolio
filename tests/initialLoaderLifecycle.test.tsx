@@ -85,11 +85,12 @@ describe("Initial Loader & Bento Grid Static Occlusion Suite", () => {
     expect(overlay).not.toBeNull()
     expect(overlay?.className).toContain("z-[10002]")
 
-    // Verify blocking veil element has solid background and opacity
-    const veil = container.querySelector(".bg-\\[\\#050505\\]")
+    // Verify blocking veil element uses true theme --bg-void (no obsidian darkening)
+    const veil = container.querySelector<HTMLElement>("[data-loader-veil]")
     expect(veil).not.toBeNull()
-    expect(veil?.className).toContain("bg-[#050505]")
     expect(veil?.className).toContain("opacity-100")
+    expect(veil?.style.backgroundColor).toContain("--bg-void")
+    expect(veil?.style.backgroundColor).not.toContain("--loader-obsidian")
 
     // Verify telemetry HUD is rendered immediately in DOM
     const hud = container.textContent

@@ -22,6 +22,7 @@ export interface RuntimePalette {
   secondary?: RGBA
   lumePrimary: RGBA
   lumeSecondary: RGBA
+  voidBg?: RGBA
   isLight: boolean
 }
 
