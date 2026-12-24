@@ -77,7 +77,7 @@ describe("Initial Loader & Bento Grid Static Occlusion Suite", () => {
     expect(container.querySelector<HTMLElement>("[data-id='tile-1']")?.style.opacity).toBe("")
   })
 
-  it("renders InitialLoaderOverlay with solid blocking backdrop veil and HUD telemetry in booting phase", () => {
+  it("renders InitialLoaderOverlay with solid blocking backdrop veil and minimalist percentage readout in booting phase", () => {
     const { container } = render(<InitialLoaderOverlay />)
 
     // Verify outer overlay container
@@ -92,9 +92,14 @@ describe("Initial Loader & Bento Grid Static Occlusion Suite", () => {
     expect(veil?.style.backgroundColor).toContain("--bg-void")
     expect(veil?.style.backgroundColor).not.toContain("--loader-obsidian")
 
-    // Verify telemetry HUD is rendered immediately in DOM
-    const hud = container.textContent
-    expect(hud).toContain("CALIBRATING CELESTIAL ORRERY")
+    // Verify minimalist HUD shows only numeric percentage and accessible skip control
+    const hud = container.textContent ?? ""
+    expect(hud).toContain("%")
+    expect(hud).not.toContain("CALIBRATING CELESTIAL ORRERY")
+    expect(hud).not.toContain("HEXTECH CORE")
+    expect(hud).not.toContain("Tap anywhere")
+    const skipBtn = container.querySelector('button[aria-label="Skip boot sequence"]')
+    expect(skipBtn).not.toBeNull()
   })
 
   it("returns null on subpages when pathname is not root '/'", () => {

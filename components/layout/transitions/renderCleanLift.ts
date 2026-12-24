@@ -1,6 +1,6 @@
 import { resolveCanvasPalette, type ThemeCanvasPalette } from "@/lib/theme-palette"
 import type { PresetRenderer, TransitionMode, TransitionOrigin } from "./types"
-import { rgba, clamp01, easeInOutCubic } from "./types"
+import { rgba, clamp01, easeInOutQuart } from "./types"
 
 function easeCubicBezier016(p: number): number {
   const tTarget = clamp01(p)
@@ -68,7 +68,7 @@ export const cleanLiftRenderer: PresetRenderer<CleanLiftState> = {
 
   drawCover: (ctx, state, p, w, h) => {
     ctx.save()
-    const eased = easeInOutCubic(p)
+    const eased = easeInOutQuart(p)
     const leadY = h * (1 - eased)
     const pal = state.palette
 
@@ -140,15 +140,6 @@ export const cleanLiftRenderer: PresetRenderer<CleanLiftState> = {
       ctx.fillRect(dot.x - 0.75, dotY - 0.75, 1.5, 1.5)
     }
     ctx.globalAlpha = 1
-
-    ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace"
-    ctx.fillStyle = rgba(pal.text, 0.65)
-    ctx.fillText("CURATION ARCHIVE // SYS.01", 32, h - 14)
-
-    if (w >= 440) {
-      ctx.fillStyle = rgba(pal.accentBright, 0.52)
-      ctx.fillText(`MODE: ${mode.toUpperCase()} // EDITION: 2026.IV`, w - 220, h - 14)
-    }
 
     ctx.restore()
     ctx.globalCompositeOperation = "source-over"

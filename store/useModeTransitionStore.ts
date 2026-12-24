@@ -2,11 +2,12 @@ import { create } from "zustand"
 import { applyThemeToDocument } from "@/lib/apply-theme"
 import { useThemeStore, type ThemeId, type ViewMode } from "@/store/useThemeStore"
 import { useViewModeStore } from "@/store/useViewModeStore"
+import type { OriginRect } from "@/store/useNavigationStore"
 
 export type ModeTransitionDirection = "gold-to-blue" | "blue-to-gold"
 export type ModeTransitionPhase = "idle" | "flipping"
 
-const FLIP_DURATION_MS = 1100
+const FLIP_DURATION_MS = 900
 
 interface ModeTransitionStore {
   phase: ModeTransitionPhase
@@ -15,7 +16,10 @@ interface ModeTransitionStore {
   toMode: ViewMode | null
   fromTheme: ThemeId | null
   toTheme: ThemeId | null
-  startTransition: (targetMode: ViewMode) => void
+  originRect: OriginRect | null
+  hasCommitted: boolean
+  startTransition: (targetMode: ViewMode, originRect?: OriginRect | null) => void
+  commitTargetMode: () => void
   reset: () => void
 }
 
@@ -38,27 +42,38 @@ function prefersReducedMotion() {
   )
 }
 
-export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
+export const useModeTransitionStore = create<ModeTransitionStore>((set, get) => ({
   phase: "idle",
   direction: null,
   fromMode: null,
   toMode: null,
   fromTheme: null,
   toTheme: null,
+  originRect: null,
+  hasCommitted: false,
 
-  startTransition: (targetMode) => {
-    const currentMode = useViewModeStore.getState().mode
-    if (currentMode === targetMode) return
+  startTransition: (targetMode, originRect = null) => {
+    const state = get()
+    // If mid-transition and not yet committed, compare against the in-flight target
+    const effectiveMode = state.phase === "flipping" && state.toMode ? state.toMode : useViewModeStore.getState().mode
+    if (effectiveMode === targetMode) return
 
     clearTransitionTimer()
 
+    // Ensure any previous in-flight target is resolved before starting the next hop
+    if (state.phase === "flipping" && !state.hasCommitted && state.toMode && state.toTheme) {
+      applyThemeToDocument(state.toTheme, state.toMode)
+      useViewModeStore.getState().setMode(state.toMode)
+    }
+
+    const currentMode = useViewModeStore.getState().mode
     const themeStore = useThemeStore.getState()
     const fromTheme = themeStore.getThemeForMode(currentMode)
     const toTheme = themeStore.getThemeForMode(targetMode)
-    applyThemeToDocument(toTheme, targetMode)
-    useViewModeStore.getState().setMode(targetMode)
 
     if (prefersReducedMotion()) {
+      applyThemeToDocument(toTheme, targetMode)
+      useViewModeStore.getState().setMode(targetMode)
       set({
         phase: "idle",
         direction: null,
@@ -66,6 +81,8 @@ export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
         toMode: null,
         fromTheme: null,
         toTheme: null,
+        originRect: null,
+        hasCommitted: false,
       })
       return
     }
@@ -79,11 +96,14 @@ export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
       toMode: targetMode,
       fromTheme,
       toTheme,
+      originRect,
+      hasCommitted: false,
     })
 
     transitionTimer = setTimeout(() => {
       if (token !== transitionToken) return
       transitionTimer = null
+      get().commitTargetMode()
       set({
         phase: "idle",
         direction: null,
@@ -91,8 +111,18 @@ export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
         toMode: null,
         fromTheme: null,
         toTheme: null,
+        originRect: null,
+        hasCommitted: false,
       })
     }, FLIP_DURATION_MS)
+  },
+
+  commitTargetMode: () => {
+    const { hasCommitted, toMode, toTheme } = get()
+    if (hasCommitted || !toMode || !toTheme) return
+    applyThemeToDocument(toTheme, toMode)
+    useViewModeStore.getState().setMode(toMode)
+    set({ hasCommitted: true })
   },
 
   reset: () => {
@@ -107,6 +137,8 @@ export const useModeTransitionStore = create<ModeTransitionStore>((set) => ({
       toMode: null,
       fromTheme: null,
       toTheme: null,
+      originRect: null,
+      hasCommitted: false,
     })
   },
 }))

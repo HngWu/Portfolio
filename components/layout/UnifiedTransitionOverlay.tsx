@@ -6,6 +6,7 @@ import { isPathMatch, useNavigationStore } from "@/store/useNavigationStore"
 import { useViewModeStore } from "@/store/useViewModeStore"
 import { useThemeStore } from "@/store/useThemeStore"
 import { usePageTransitionsStore } from "@/store/usePageTransitionsStore"
+import { usePerformanceStore } from "@/store/usePerformanceStore"
 import { resolveCanvasPalette } from "@/lib/theme-palette"
 import type { TransitionPreset, CurtainState } from "@/types/transitions"
 
@@ -92,6 +93,33 @@ export function UnifiedTransitionOverlay() {
   const mode = useViewModeStore((s) => s.mode)
   const theme = useThemeStore((s) => s.getThemeForMode(mode))
   const pathname = usePathname()
+
+  // Mirror dynamic values into refs so route/theme updates never tear down an active rAF loop
+  const modeRef = React.useRef(mode)
+  const themeRef = React.useRef(theme)
+  const pathnameRef = React.useRef(pathname)
+  const targetPathRef = React.useRef(targetPath)
+  const originRectRef = React.useRef(originRect)
+  const activePresetRef = React.useRef(activePreset)
+
+  React.useEffect(() => {
+    modeRef.current = mode
+  }, [mode])
+  React.useEffect(() => {
+    themeRef.current = theme
+  }, [theme])
+  React.useEffect(() => {
+    pathnameRef.current = pathname
+  }, [pathname])
+  React.useEffect(() => {
+    targetPathRef.current = targetPath
+  }, [targetPath])
+  React.useEffect(() => {
+    originRectRef.current = originRect
+  }, [originRect])
+  React.useEffect(() => {
+    activePresetRef.current = activePreset
+  }, [activePreset])
 
   // Track initial path to reliably detect route changes when targetPath is not explicitly set
   React.useEffect(() => {
@@ -203,7 +231,11 @@ export function UnifiedTransitionOverlay() {
     const ctx = canvas.getContext("2d")
     if (!ctx) return
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+    const perf = usePerformanceStore.getState()
+    const lowFx = !perf.enableBackgroundFx || perf.isLagging
+    const getDpr = () => (lowFx ? 1 : Math.min(window.devicePixelRatio || 1, 1.5))
+
+    let dpr = getDpr()
     let w = window.innerWidth
     let h = window.innerHeight
     canvas.width = Math.floor(w * dpr)
@@ -213,21 +245,21 @@ export function UnifiedTransitionOverlay() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
     const handleResize = () => {
-      const newDpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      dpr = getDpr()
       w = window.innerWidth
       h = window.innerHeight
-      canvas.width = Math.floor(w * newDpr)
-      canvas.height = Math.floor(h * newDpr)
+      canvas.width = Math.floor(w * dpr)
+      canvas.height = Math.floor(h * dpr)
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
-      ctx.setTransform(newDpr, 0, 0, newDpr, 0, 0)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
     window.addEventListener("resize", handleResize)
 
-    const renderer = getPresetRenderer(activePreset)
-    const origin = resolveOrigin(originRect, w, h)
-    const palette = resolveCanvasPalette(theme, mode)
-    const state = renderer.initState(mode, w, h, origin, palette)
+    const renderer = getPresetRenderer(activePresetRef.current)
+    const origin = resolveOrigin(originRectRef.current, w, h)
+    const palette = resolveCanvasPalette(themeRef.current, modeRef.current)
+    const state = renderer.initState(modeRef.current, w, h, origin, palette)
 
     let isDisposed = false
     const safeDispose = () => {
@@ -271,16 +303,17 @@ export function UnifiedTransitionOverlay() {
         phaseStartTime = now
       }
 
-      const isDeep = mode === "deep"
+      const activeMode = modeRef.current
+      const isDeep = activeMode === "deep"
       const currentModeValue = isDeep ? "deep" : "quick"
-      const defaultDuration = isDeep ? 220 : 260
+      const defaultDuration = isDeep ? 260 : 300
 
       // Preset Configured Duration Integration:
       // Query usePageTransitionsStore so custom durations configured in admin are respected
-      const currentRoute = targetPath || pathname
+      const currentRoute = targetPathRef.current || pathnameRef.current
       const configuredDuration = usePageTransitionsStore
         .getState()
-        .resolveTransition(currentRoute, mode)?.durationMs
+        .resolveTransition(currentRoute, activeMode)?.durationMs
       const coverDuration =
         typeof configuredDuration === "number" && configuredDuration > 0
           ? configuredDuration
@@ -288,6 +321,7 @@ export function UnifiedTransitionOverlay() {
       const revealDuration = coverDuration
 
       if (currentPhase === "covering") {
+        canvas.style.opacity = "1"
         const elapsed = now - phaseStartTime
         const p = clamp01(elapsed / coverDuration)
         renderer.drawCover(ctx, state, p, w, h, currentModeValue, dt)
@@ -306,6 +340,7 @@ export function UnifiedTransitionOverlay() {
           }
         }
       } else if (currentPhase === "holding") {
+        canvas.style.opacity = "1"
         if (holdingStartTime === null) {
           holdingStartTime = now
         }
@@ -319,13 +354,14 @@ export function UnifiedTransitionOverlay() {
           setCurtainState("peak")
         }
       } else if (currentPhase === "peak") {
+        canvas.style.opacity = "1"
         if (peakHoldStarted === null) {
           peakHoldStarted = now
         }
         const elapsed = holdingStartTime !== null ? now - holdingStartTime : now - phaseStartTime
         renderer.drawHolding(ctx, state, elapsed, w, h, currentModeValue, dt)
 
-        if (now - peakHoldStarted >= 50) {
+        if (now - peakHoldStarted >= 40) {
           currentPhase = "revealing"
           phaseStartTime = now
           setCurtainState("revealing")
@@ -334,8 +370,11 @@ export function UnifiedTransitionOverlay() {
         const elapsed = now - phaseStartTime
         const p = clamp01(elapsed / revealDuration)
         renderer.drawReveal(ctx, state, p, w, h, currentModeValue, dt)
+        // Soft tail fade prevents any single-frame unmount flash on residual glows
+        canvas.style.opacity = p > 0.82 ? String(clamp01((1 - p) / 0.18)) : "1"
 
         if (elapsed >= revealDuration) {
+          canvas.style.opacity = "0"
           currentPhase = "idle"
           setCurtainState("idle")
           setActivePreset(null)
@@ -363,12 +402,6 @@ export function UnifiedTransitionOverlay() {
     }
   }, [
     isTransitionActive,
-    activePreset,
-    originRect,
-    mode,
-    theme,
-    targetPath,
-    pathname,
     setCurtainState,
     setActivePreset,
     setPageLoaded,

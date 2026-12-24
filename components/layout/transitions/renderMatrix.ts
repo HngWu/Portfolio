@@ -1,6 +1,6 @@
 import { resolveCanvasPalette, type ThemeCanvasPalette } from "@/lib/theme-palette"
 import type { PresetRenderer, TransitionMode, TransitionOrigin } from "./types"
-import { rgba, clamp01, easeInOutCubic } from "./types"
+import { rgba, clamp01, easeInOutQuart, easeOutQuint } from "./types"
 
 const GLYPH_TABLE = [
   "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
@@ -113,7 +113,7 @@ export const matrixRenderer: PresetRenderer<MatrixState> = {
 
   drawCover: (ctx, state, p, w, h) => {
     ctx.save()
-    const eased = easeInOutCubic(p)
+    const eased = easeInOutQuart(p)
     const currentR = eased * state.maxRadius * 1.15
     const ox = state.origin.x
     const oy = state.origin.y
@@ -276,14 +276,6 @@ export const matrixRenderer: PresetRenderer<MatrixState> = {
     ctx.lineTo(w, baseY)
     ctx.stroke()
 
-    ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace"
-    ctx.fillStyle = rgba(pal.primary, 0.8)
-    ctx.fillText("NEURAL_STREAM // MATRIX_PULSE_ACTIVE", 32, 34)
-    ctx.fillStyle = rgba(pal.accentBright, 0.65)
-    ctx.fillText(`MODE: ${mode.toUpperCase()} // PACKET_FLOW: 104.2 GB/s`, 32, 48)
-    ctx.fillStyle = rgba(pal.accent, 0.5)
-    ctx.fillText("SYNAPSE_PARITY: OK // ZERO_DROP", 32, 62)
-
     ctx.restore()
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = 1
@@ -292,7 +284,7 @@ export const matrixRenderer: PresetRenderer<MatrixState> = {
 
   drawReveal: (ctx, state, p, w, h) => {
     ctx.save()
-    const eased = easeInOutCubic(p)
+    const eased = easeOutQuint(p)
     const apertureR = eased * state.maxRadius * 1.25
     const ox = state.origin.x
     const oy = state.origin.y

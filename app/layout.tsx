@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, IBM_Plex_Sans_Condensed } from "next/font/google";
 import { Playfair_Display } from "next/font/google";
 import { CommandPalette } from "@/components/cli/CommandPalette";
 import { UnifiedTransitionOverlay } from "@/components/layout/UnifiedTransitionOverlay";
+import { ModeTransitionOverlay } from "@/components/layout/ModeTransitionOverlay";
 import { InitialLoaderOverlay } from "@/components/layout/InitialLoaderOverlay";
 import { ArcaneBackground } from "@/components/background/ArcaneBackground";
 import { ThemeApplier } from "@/components/providers/ThemeApplier";
@@ -95,6 +96,7 @@ export default async function RootLayout({
         <DynamicFavicon />
         <PerformanceMonitor />
         <ArcaneBackground />
+        <ModeTransitionOverlay />
         <UnifiedTransitionOverlay />
         <CommandPalette initialContent={searchableContent} />
         <Navbar />

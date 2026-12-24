@@ -1,6 +1,6 @@
 import { resolveCanvasPalette, type ThemeCanvasPalette } from "@/lib/theme-palette"
 import type { PresetRenderer, TransitionMode, TransitionOrigin } from "./types"
-import { rgba, clamp01, easeInOutCubic, drawBatchedCircleParticles } from "./types"
+import { rgba, clamp01, easeInOutQuart, easeOutQuint, drawBatchedCircleParticles } from "./types"
 
 export interface SingularityParticle {
   x: number
@@ -118,7 +118,7 @@ export const singularityRenderer: PresetRenderer<SingularityState> = {
 
   drawCover: (ctx, state, p, w, h) => {
     ctx.save()
-    const eased = easeInOutCubic(p)
+    const eased = easeInOutQuart(p)
     const currentR = eased * state.maxRadius * 1.15
     const ox = state.origin.x
     const oy = state.origin.y
@@ -285,18 +285,6 @@ export const singularityRenderer: PresetRenderer<SingularityState> = {
         pt.y = oy + Math.sin(pAngle) * pDist
       }
       drawBatchedCircleParticles(ctx, state.particles, pal.accentBright, pal.primary, 0.78)
-
-      const hexIndex = Math.floor(t * 7) % state.hexCoords.length
-      const hexCoord = state.hexCoords[hexIndex]
-      const nextHex = state.hexCoords[(hexIndex + 1) % state.hexCoords.length]
-      const textX = ox > w - 240 ? ox - 240 : ox + 60
-      ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace"
-      ctx.fillStyle = rgba(pal.accentBright, 0.78)
-      ctx.fillText(`SINGULARITY_LOCK // ${hexCoord}:${nextHex}`, textX, oy - 20)
-      ctx.fillStyle = rgba(pal.primary, 0.62)
-      ctx.fillText("GRAV_WELL: ACTIVE // 1.28e9 M☉", textX, oy - 6)
-      ctx.fillStyle = rgba(pal.accent, 0.48)
-      ctx.fillText("EVENT_HORIZON: RADIAL_1.5_RAD/S", textX, oy + 8)
     }
 
     ctx.restore()
@@ -307,7 +295,7 @@ export const singularityRenderer: PresetRenderer<SingularityState> = {
 
   drawReveal: (ctx, state, p, w, h) => {
     ctx.save()
-    const eased = easeInOutCubic(p)
+    const eased = easeOutQuint(p)
     const apertureR = eased * state.maxRadius * 1.25
     const ox = state.origin.x
     const oy = state.origin.y

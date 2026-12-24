@@ -22,10 +22,13 @@ export const usePageTransitionsStore = create<PageTransitionsState>((set, get) =
     // 1. Find exact match
     let match = rules.find((r) => r.enabled && r.route === cleanPath)
 
-    // 2. Find prefix match (e.g. /projects/slug matching /projects)
+    // 2. Find prefix match respecting segment boundaries (e.g. /projects/slug matching /projects)
     if (!match) {
       match = rules.find(
-        (r) => r.enabled && r.route !== "*" && cleanPath.startsWith(r.route)
+        (r) =>
+          r.enabled &&
+          r.route !== "*" &&
+          (cleanPath === r.route || cleanPath.startsWith(`${r.route}/`))
       )
     }
 

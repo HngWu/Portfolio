@@ -38,7 +38,7 @@ export function BentoGrid({
 
     if (!isLoaded) {
       if (!prefersReduced) {
-        gsap.set(tiles, { y: 24, scale: 0.94, filter: "brightness(1.5) blur(6px)" })
+        gsap.set(tiles, { y: 16, scale: 0.97, filter: "brightness(1.18) blur(4px)" })
       }
     } else if (!prefersReduced) {
       // Find hero tile index to serve as the epicenter of the radial wave
@@ -51,15 +51,15 @@ export function BentoGrid({
 
       gsap.fromTo(
         tiles,
-        { y: 24, scale: 0.94, filter: "brightness(1.5) blur(6px)" },
+        { y: 16, scale: 0.97, filter: "brightness(1.18) blur(4px)" },
         {
           y: 0,
           scale: 1,
           filter: "brightness(1) blur(0px)",
           clearProps: "filter",
-          duration: 0.85,
+          duration: 0.72,
           stagger: {
-            amount: 0.38,
+            amount: 0.34,
             from: heroIndex,
             grid: "auto"
           },

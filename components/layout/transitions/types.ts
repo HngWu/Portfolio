@@ -63,6 +63,21 @@ export function easeInOutCubic(t: number): number {
   return 1 - (f * f * f) / 2
 }
 
+export function easeInOutQuart(t: number): number {
+  const clamped = clamp01(t)
+  if (clamped < 0.5) {
+    return 8 * clamped * clamped * clamped * clamped
+  }
+  const f = -2 * clamped + 2
+  return 1 - (f * f * f * f) / 2
+}
+
+export function easeOutQuint(t: number): number {
+  const clamped = clamp01(t)
+  const inv = 1 - clamped
+  return 1 - inv * inv * inv * inv * inv
+}
+
 const HEX_CACHE = new Map<string, [number, number, number]>()
 
 function parseHex(hex: string): [number, number, number] {

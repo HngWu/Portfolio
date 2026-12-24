@@ -9,6 +9,7 @@ import type { ThemeDefaults } from "@/app/actions/theme-settings"
 import { usePathname } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
+import { ArrowRight } from "lucide-react"
 import {
   initGyroscope,
   drawGyroscope,
@@ -19,12 +20,7 @@ import {
   type GyroPalette,
 } from "./gyroscope-engine"
 
-const MILESTONES = [
-  { id: "01", threshold: 25, label: "ORRERY" },
-  { id: "02", threshold: 50, label: "MATRIX" },
-  { id: "03", threshold: 75, label: "HEXCORE" },
-  { id: "04", threshold: 95, label: "LOCK" },
-] as const
+const MILESTONE_THRESHOLDS = [25, 50, 75, 95] as const
 
 export interface InitialLoaderOverlayProps {
   initialDefaults?: ThemeDefaults
@@ -61,7 +57,6 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
   }, [pathname, forceComplete])
 
   const [finishedSequence, setFinishedSequence] = useState(false)
-  const [hasInteracted, setHasInteracted] = useState(false)
   const isOverchargingRef = useRef(false)
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -158,21 +153,34 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
     return () => clearTimeout(fallbackTimer)
   }, [pathname, markModelReady])
 
-  // 3. Smooth steady progress simulation (~1.4s total load pacing)
+  // 3. Smooth rAF-paced progress simulation (~1.35s natural ease-out curve to 92%)
   useEffect(() => {
     if (finishedSequence || (pathname && pathname !== "/")) return
 
-    const interval = setInterval(() => {
-      const current = useSiteLoaderStore.getState().progress
-      if (current >= 92) {
-        clearInterval(interval)
-        return
-      }
-      const increment = current < 35 ? 3 : current < 75 ? 2 : 1
-      setProgress(Math.min(92, current + increment))
-    }, 32)
+    let rafId: number | null = null
+    let startTime: number | null = null
+    let lastReported = useSiteLoaderStore.getState().progress
+    const DURATION_MS = 1350
 
-    return () => clearInterval(interval)
+    const tick = (now: number) => {
+      if (startTime === null) startTime = now
+      const t = Math.min(1, (now - startTime) / DURATION_MS)
+      // Smooth ease-out cubic curve so progress glides quickly at first and settles organically
+      const eased = 1 - Math.pow(1 - t, 3)
+      const target = Math.min(92, Math.round(eased * 92))
+      if (target > lastReported) {
+        lastReported = target
+        setProgress(target)
+      }
+      if (t < 1 && useSiteLoaderStore.getState().progress < 92) {
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId)
+    }
   }, [setProgress, finishedSequence, pathname])
 
   const phase = useSiteLoaderStore((s) => s.phase)
@@ -233,10 +241,10 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
         }
         startTransition()
 
-        await new Promise((r) => setTimeout(r, 280))
+        await new Promise((r) => setTimeout(r, 320))
         triggerIgnition()
 
-        await new Promise((r) => setTimeout(r, 550))
+        await new Promise((r) => setTimeout(r, 620))
         completeTransition()
       }
 
@@ -286,30 +294,15 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
       if (stateRef.current) {
         triggerPulse(stateRef.current, e.clientX, e.clientY, paletteRef.current, true)
       }
-      if (!hasInteracted) {
-        setHasInteracted(true)
-      }
       const current = useSiteLoaderStore.getState().progress
       if (current < 92) {
         setProgress(Math.min(92, current + 4))
       }
     },
-    [phase, hasInteracted, setProgress]
+    [phase, setProgress]
   )
 
-  const telemetryMessage =
-    progress < 25
-      ? "[01/04] CALIBRATING CELESTIAL ORRERY"
-      : progress < 55
-      ? "[02/04] SYNCHRONIZING NEURAL MATRIX"
-      : progress < 85
-      ? "[03/04] HEXCORE PYRAMID INDUCTION"
-      : "[04/04] LOCKING SINGULARITY // READY"
-
   if (phase === "settled" || (pathname && pathname !== "/")) return null
-
-  const isDeep = mode === "deep"
-  const themeTag = `${themePalette.themeLabel.toUpperCase()} · ${isDeep ? "DEEP DIVE" : "QUICK PITCH"}`
 
   return (
     <div
@@ -317,12 +310,12 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
-      {/* 1. Backdrop Veil: Theme --bg-void (obsidian in deep dive) with subtle low-intensity aurora wash */}
+      {/* 1. Backdrop Veil: Theme --bg-void with subtle low-intensity aurora wash */}
       <div
         data-loader-veil
         onPointerDown={handleCanvasCharge}
         className={cn(
-          "absolute inset-0 z-0 transition-opacity duration-500 ease-out",
+          "absolute inset-0 z-0 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
           phase === "booting" ? "opacity-100 pointer-events-auto cursor-pointer" : "opacity-0 pointer-events-none"
         )}
         style={{
@@ -340,179 +333,73 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
 
       {/* 3. Subtle Theme-Tinted Scanline Overlay */}
       <motion.div
-        animate={{ opacity: phase === "booting" ? 0.12 : 0 }}
-        transition={{ duration: 0.35 }}
+        animate={{ opacity: phase === "booting" ? 0.1 : 0 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         className="absolute inset-0 bg-[size:100%_2px,6px_100%] pointer-events-none z-10"
         style={{
-          backgroundImage: `linear-gradient(rgba(${themePalette.voidBgRgb}, 0) 50%, rgba(${themePalette.accentDeepRgb}, 0.16) 50%), linear-gradient(90deg, rgba(${themePalette.accentRgb}, 0.012), rgba(${themePalette.accentBrightRgb}, 0.008))`,
+          backgroundImage: `linear-gradient(rgba(${themePalette.voidBgRgb}, 0) 50%, rgba(${themePalette.accentDeepRgb}, 0.14) 50%), linear-gradient(90deg, rgba(${themePalette.accentRgb}, 0.012), rgba(${themePalette.accentBrightRgb}, 0.008))`,
         }}
       />
 
-      {/* 4. Top-left Active Theme & Mode Badge */}
-      <AnimatePresence initial={false}>
-        {phase === "booting" && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}
-            className="absolute top-5 left-5 sm:top-7 sm:left-7 z-20 pointer-events-none"
-          >
-            <div
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full border backdrop-blur-md text-[10px] tracking-[0.16em] uppercase"
-              style={{
-                backgroundColor: themePalette.glassBg,
-                borderColor: `rgba(${themePalette.accentRgb}, 0.32)`,
-                color: themePalette.accentBright,
-              }}
-            >
-              <span
-                className="size-1.5 rounded-full animate-pulse"
-                style={{ backgroundColor: themePalette.primary }}
-              />
-              <span>{themeTag}</span>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* 5. Center Gyroscope Spacer */}
+      {/* 4. Center Gyroscope Spacer */}
       <div className="w-64 h-64 sm:w-80 sm:h-80 pointer-events-none relative z-10 mx-auto my-auto" />
 
-      {/* 6. Kinetic Lume-Glass Telemetry HUD Deck (Theme-True Surface) */}
+      {/* 5. Minimal Floating Progress Line (Zero decorative text) */}
       <AnimatePresence initial={false}>
         {phase === "booting" && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } }}
             exit={{
               opacity: 0,
-              y: -16,
-              scale: 0.96,
-              transition: { duration: 0.26, ease: "easeOut" },
+              y: -8,
+              transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
             }}
-            className="absolute inset-x-0 bottom-10 sm:bottom-14 z-20 w-full max-w-md mx-auto px-4 pointer-events-none"
+            className="absolute inset-x-0 bottom-12 sm:bottom-16 z-20 w-full max-w-xs mx-auto px-6 pointer-events-none"
           >
-            {/* Subtle interactive hint above card */}
-            <div
-              className={cn(
-                "text-center mb-2.5 text-[10px] tracking-[0.2em] uppercase transition-opacity duration-500",
-                !hasInteracted && progress < 86 ? "opacity-65" : "opacity-0"
-              )}
-              style={{ color: themePalette.text }}
-            >
-              Tap anywhere to charge pulse
-            </div>
-
-            <div
-              className="relative p-5 sm:p-6 rounded-2xl backdrop-blur-md border transition-colors duration-500 overflow-hidden pointer-events-auto"
-              style={{
-                backgroundColor: themePalette.glassBg,
-                borderColor: `rgba(${themePalette.accentRgb}, 0.38)`,
-                boxShadow: `0 20px 50px rgba(${themePalette.voidBgRgb}, 0.65), 0 0 36px rgba(${themePalette.glowRgb}, 0.22)`,
-              }}
-            >
-              {/* Blueprint Grid Texture & Static Grain */}
-              <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none" />
-              <div className="absolute inset-0 bg-[url('/assets/noise.png')] bg-repeat opacity-[0.03] pointer-events-none" />
-
-              {/* Corner Crosshair Accents */}
-              <div
-                className="absolute top-2.5 left-2.5 size-2 border-t border-l pointer-events-none"
-                style={{ borderColor: `rgba(${themePalette.accentBrightRgb}, 0.55)` }}
-              />
-              <div
-                className="absolute top-2.5 right-2.5 size-2 border-t border-r pointer-events-none"
-                style={{ borderColor: `rgba(${themePalette.accentBrightRgb}, 0.55)` }}
-              />
-              <div
-                className="absolute bottom-2.5 left-2.5 size-2 border-b border-l pointer-events-none"
-                style={{ borderColor: `rgba(${themePalette.accentBrightRgb}, 0.55)` }}
-              />
-              <div
-                className="absolute bottom-2.5 right-2.5 size-2 border-b border-r pointer-events-none"
-                style={{ borderColor: `rgba(${themePalette.accentBrightRgb}, 0.55)` }}
-              />
-
-              {/* Top Specular Accent Beam */}
-              <div
-                className="absolute top-0 left-1/4 right-1/4 h-[1px] pointer-events-none transition-colors duration-500"
-                style={{
-                  background: `linear-gradient(90deg, transparent, ${themePalette.accentBright}, transparent)`,
-                }}
-              />
-
-              {/* Telemetry Header */}
-              <div className="flex items-center justify-between w-full mb-3 text-[11px] font-mono">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="relative flex h-2 w-2 shrink-0">
-                    <span
-                      className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                      style={{ backgroundColor: themePalette.accentBright }}
-                    />
-                    <span
-                      className="relative inline-flex rounded-full h-2 w-2"
-                      style={{ backgroundColor: themePalette.accentBright }}
-                    />
-                  </span>
-                  <span className="font-medium tracking-wider truncate" style={{ color: themePalette.text }}>
-                    {telemetryMessage}
-                  </span>
-                </div>
-                <span
-                  className="font-bold tracking-widest shrink-0 ml-2 tabular-nums"
-                  style={{ color: themePalette.accentBright }}
-                >
-                  {progress}%
-                </span>
-              </div>
-
-              {/* Liquid Progress Track with Specular Shimmer */}
-              <div className="h-2 w-full bg-white/[0.06] border border-white/10 rounded-full overflow-hidden relative shadow-inner mb-3">
+            <div className="pointer-events-auto">
+              {/* Hairline Progress Track */}
+              <div className="h-[3px] w-full bg-white/[0.08] rounded-full overflow-hidden relative mb-3">
                 <motion.div
                   className="h-full rounded-full relative overflow-hidden"
                   initial={{ width: "0%" }}
                   animate={{ width: `${progress}%` }}
-                  transition={{ ease: "easeOut", duration: 0.15 }}
+                  transition={{ ease: [0.22, 1, 0.36, 1], duration: 0.22 }}
                   style={{
                     background: `linear-gradient(90deg, ${themePalette.secondary}, ${themePalette.accent}, ${themePalette.accentBright})`,
-                    boxShadow: `0 0 16px rgba(${themePalette.glowRgb}, 0.7), inset 0 0 8px rgba(255, 255, 255, 0.35)`,
+                    boxShadow: `0 0 12px rgba(${themePalette.glowRgb}, 0.65)`,
                   }}
                 >
                   <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.45),transparent)] bg-[length:200%_100%] animate-shimmer-pulse" />
-                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#ffffff]" />
                 </motion.div>
               </div>
 
-              {/* 4 Synchronized Milestone Pips */}
-              <div className="grid grid-cols-4 gap-1.5 mb-3">
-                {MILESTONES.map((ms) => {
-                  const active = progress >= ms.threshold
+              {/* 4 Textless Milestone Pips */}
+              <div className="grid grid-cols-4 gap-1.5 mb-2.5">
+                {MILESTONE_THRESHOLDS.map((threshold) => {
+                  const active = progress >= threshold
                   return (
                     <div
-                      key={ms.id}
-                      className="flex items-center justify-center gap-1 py-1 rounded-md border text-[8.5px] tracking-widest transition-all duration-300"
+                      key={threshold}
+                      className="h-[2px] rounded-full transition-all duration-500 ease-out"
                       style={{
-                        borderColor: active
-                          ? `rgba(${themePalette.accentBrightRgb}, 0.55)`
-                          : "rgba(255, 255, 255, 0.08)",
                         backgroundColor: active
-                          ? `rgba(${themePalette.accentRgb}, 0.18)`
-                          : "rgba(255, 255, 255, 0.02)",
-                        color: active ? themePalette.accentBright : "rgba(255, 255, 255, 0.36)",
-                        boxShadow: active ? `0 0 10px rgba(${themePalette.glowRgb}, 0.25)` : "none",
+                          ? themePalette.accentBright
+                          : "rgba(255, 255, 255, 0.1)",
+                        boxShadow: active ? `0 0 8px rgba(${themePalette.glowRgb}, 0.5)` : "none",
                       }}
-                    >
-                      <span>{ms.id}</span>
-                      <span className="hidden xs:inline">{ms.label}</span>
-                    </div>
+                    />
                   )
                 })}
               </div>
 
-              {/* Secondary Sub-Telemetry Footnote & Interactive Skip Button */}
-              <div className="flex items-center justify-between w-full text-[9px] uppercase tracking-widest text-white/50 font-mono">
-                <span className="truncate">
-                  {isDeep ? "HEXTECH CORE // BLUEPRINT MATRIX" : "ARCANE ENGINE // SOLAR MATRIX"}
+              {/* Minimal Readout & Icon Skip Trigger */}
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span
+                  className="tracking-[0.14em] tabular-nums opacity-85"
+                  style={{ color: themePalette.accentBright }}
+                >
+                  {progress}%
                 </span>
                 <button
                   type="button"
@@ -522,12 +409,9 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
                     setProgress(100)
                   }}
                   aria-label="Skip boot sequence"
-                  className="shrink-0 ml-2 inline-flex items-center gap-1 px-2 py-1.5 -my-1 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50"
+                  className="inline-flex items-center gap-1 p-1.5 -m-1.5 rounded-full text-white/45 hover:text-white/90 hover:bg-white/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
                 >
-                  <span>SKIP</span>
-                  <kbd className="px-1 py-0.5 rounded bg-white/10 border border-white/15 text-[8px] leading-none">
-                    ESC
-                  </kbd>
+                  <ArrowRight className="size-3.5" aria-hidden />
                 </button>
               </div>
             </div>

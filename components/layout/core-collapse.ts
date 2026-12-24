@@ -13,7 +13,13 @@ import {
 
 export type CollapseDirection = "gold-to-blue" | "blue-to-gold"
 
-const DURATION = 1000 // ms
+export const COLLAPSE_DURATION_MS = 900 // ms
+const DURATION = COLLAPSE_DURATION_MS
+
+export interface CollapseOrigin {
+  x: number
+  y: number
+}
 
 export interface CollapsePalettePair {
   from: ThemeCanvasPalette
@@ -24,6 +30,7 @@ export interface CollapseState {
   startTime: number | null
   lastTime: number | null
   direction: CollapseDirection
+  origin: CollapseOrigin
   fromPalette: ThemeCanvasPalette
   toPalette: ThemeCanvasPalette
   particles: Particle[]
@@ -69,11 +76,7 @@ function strokeHex(
   alpha: number
 ) {
   ctx.save()
-  ctx.globalAlpha = alpha
   ctx.strokeStyle = color
-  ctx.lineWidth = width
-  ctx.shadowBlur = 16
-  ctx.shadowColor = color
   ctx.beginPath()
   for (let i = 0; i <= 6; i++) {
     const a = rotation + (i / 6) * Math.PI * 2
@@ -82,6 +85,13 @@ function strokeHex(
     if (i === 0) ctx.moveTo(x, y)
     else ctx.lineTo(x, y)
   }
+  // Soft additive halo pass (replaces expensive shadowBlur)
+  ctx.globalAlpha = clamp01(alpha * 0.28)
+  ctx.lineWidth = width * 4
+  ctx.stroke()
+  // Crisp core pass
+  ctx.globalAlpha = clamp01(alpha)
+  ctx.lineWidth = width
   ctx.stroke()
   ctx.restore()
 }
@@ -121,12 +131,14 @@ function drawBatchedParticles(
   ctx.fill()
 }
 
-/** Build the per-transition particle/shard set sized to viewport and theme pair. */
+/** Build the per-transition particle/shard set sized to viewport, origin, and theme pair. */
 export function initCollapse(
   direction: CollapseDirection,
   w: number,
   h: number,
-  palettes?: CollapsePalettePair
+  palettes?: CollapsePalettePair,
+  origin?: CollapseOrigin,
+  lowFx?: boolean
 ): CollapseState {
   const defaultFrom = resolveCanvasPalette(
     "legacy",
@@ -139,11 +151,13 @@ export function initCollapse(
   const fromPalette = palettes?.from ?? defaultFrom
   const toPalette = palettes?.to ?? defaultTo
 
+  const cx = origin ? origin.x : w / 2
+  const cy = origin ? origin.y : h / 2
+  const maxR = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy))
+
   const cores = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4
-  const particleCount = cores < 4 ? 56 : cores < 8 ? 96 : 140
-  const cx = w / 2
-  const cy = h / 2
-  const maxR = Math.hypot(w, h) / 2
+  const baseCount = cores < 4 ? 56 : cores < 8 ? 96 : 140
+  const particleCount = lowFx ? Math.max(32, Math.floor(baseCount * 0.5)) : baseCount
 
   const particles: Particle[] = []
   for (let i = 0; i < particleCount; i++) {
@@ -178,6 +192,7 @@ export function initCollapse(
     startTime: null,
     lastTime: null,
     direction,
+    origin: { x: cx, y: cy },
     fromPalette,
     toPalette,
     particles,
@@ -205,16 +220,23 @@ export function drawCollapse(
   const p = clamp01(elapsed / DURATION)
   if (p >= 1) return false
 
-  const cx = w / 2
-  const cy = h / 2
-  const maxR = Math.hypot(w, h) / 2
+  const cx = state.origin.x
+  const cy = state.origin.y
+  const maxR = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy))
   const { fromPalette, toPalette } = state
 
-  // Smoothly interpolate theme-tinted backdrop from outgoing -> incoming theme
+  // Smoothly interpolate theme-tinted backdrop with soft fade-in (0→0.20) & fade-out (0.74→1)
   const bgHex = lerpHex(fromPalette.voidBg, toPalette.voidBg, p)
+  const fadeIn = easeOutQuart(clamp01(p / 0.2))
+  const fadeOut = 1 - easeInOutCubic(clamp01((p - 0.74) / 0.26))
+  const veilAlpha = fadeIn * fadeOut
+
+  ctx.clearRect(0, 0, w, h)
   ctx.globalCompositeOperation = "source-over"
+  ctx.globalAlpha = veilAlpha
   ctx.fillStyle = bgHex
   ctx.fillRect(0, 0, w, h)
+  ctx.globalAlpha = 1
 
   ctx.globalCompositeOperation = "lighter"
 
@@ -235,7 +257,7 @@ export function drawCollapse(
       ctx.fillRect(0, 0, w, h)
     }
 
-    // Retracting shards
+    // Retracting shards (double-pass additive glow, zero shadowBlur)
     for (const s of state.shards) {
       const retract = 1 - easeInOutCubic(clamp01(p / 0.5))
       const r = s.radius * retract
@@ -243,15 +265,20 @@ export function drawCollapse(
       if (a < 0.02) continue
       const ang = s.angle + s.spin * p
       const strokeCol = s.isTarget ? toPalette.accentBright : fromPalette.accentBright
+      const x1 = cx + Math.cos(ang) * r
+      const y1 = cy + Math.sin(ang) * r
+      const x2 = cx + Math.cos(ang) * (r + s.len)
+      const y2 = cy + Math.sin(ang) * (r + s.len)
       ctx.save()
-      ctx.globalAlpha = a
       ctx.strokeStyle = strokeCol
-      ctx.lineWidth = 2
-      ctx.shadowBlur = 10
-      ctx.shadowColor = strokeCol
       ctx.beginPath()
-      ctx.moveTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r)
-      ctx.lineTo(cx + Math.cos(ang) * (r + s.len), cy + Math.sin(ang) * (r + s.len))
+      ctx.moveTo(x1, y1)
+      ctx.lineTo(x2, y2)
+      ctx.globalAlpha = a * 0.28
+      ctx.lineWidth = 7
+      ctx.stroke()
+      ctx.globalAlpha = a
+      ctx.lineWidth = 2
       ctx.stroke()
       ctx.restore()
     }
@@ -289,19 +316,19 @@ export function drawCollapse(
       ctx.restore()
     }
 
-    // Step particles with real dt
-    const inward = easeInOutCubic(clamp01(p / 0.5))
-    const outward = easeOutQuart(clamp01((p - 0.45) / 0.55))
-    const dir = p < 0.5 ? -1 : 1
-    const mag = p < 0.5 ? inward : outward
+    // Step particles with real dt using a continuous signed curve (zero snap at apex)
+    const velocityFactor =
+      p < 0.5
+        ? -Math.sin((p / 0.5) * Math.PI)
+        : Math.sin(((p - 0.5) / 0.5) * Math.PI)
     for (let i = 0; i < state.particles.length; i++) {
       const part = state.particles[i]
-      part.x += part.vx * dt * dir * mag
-      part.y += part.vy * dt * dir * mag
+      part.x += part.vx * dt * velocityFactor
+      part.y += part.vy * dt * velocityFactor
     }
 
     const color = p < 0.5 ? fromPalette.accentBright : toPalette.accentBright
-    const alphaScale = clamp01(1 - Math.abs(p - 0.5) * 1.35)
+    const alphaScale = clamp01(veilAlpha * (1 - Math.abs(p - 0.5) * 1.1))
     drawBatchedParticles(ctx, state.particles, color, alphaScale)
   } else {
     // Deep -> Quick ("dissolve & diffuse")
@@ -352,7 +379,7 @@ export function drawCollapse(
 
     const colorMix = clamp01((p - 0.2) / 0.6)
     const particleColor = lerpHex(fromPalette.accentBright, toPalette.accentBright, colorMix)
-    drawBatchedParticles(ctx, state.particles, particleColor, clamp01(1 - p + 0.12))
+    drawBatchedParticles(ctx, state.particles, particleColor, clamp01(veilAlpha * (1 - p * 0.65)))
 
     if (p > 0.6) {
       const settleP = clamp01((p - 0.6) / 0.4)

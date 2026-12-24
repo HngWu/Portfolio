@@ -3,6 +3,7 @@
 import * as React from "react"
 import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
+import { AnimatePresence, motion } from "framer-motion"
 import { useViewModeStore } from "@/store/useViewModeStore"
 import { useGsap } from "@/hooks/useGsap"
 
@@ -66,72 +67,81 @@ export function ModeScrollFx() {
   return <ModeScrollFxLayer mode={mode} />
 }
 
-/** Shared DOM layer that renders the mode's background plane. */
+/** Shared DOM layer that renders the mode's background plane with a smooth crossfade. */
 function ModeScrollFxLayer({ mode }: { mode: "quick" | "deep" }) {
-  if (mode === "quick") {
-    // Golden rings + faint painterly wash. Rotated on scroll by mountGoldFx.
-    return (
-      <div
-        aria-hidden
-        data-gold-rings
-        className="pointer-events-none fixed inset-0 -z-[1] overflow-hidden"
-        style={{ opacity: 0.5 }}
-      >
-        <svg
-          className="absolute left-1/2 top-1/2 h-[180vmax] w-[180vmax] -translate-x-1/2 -translate-y-1/2"
-          viewBox="-100 -100 200 200"
-          fill="none"
-        >
-          {[28, 44, 60, 76, 92].map((r, i) => (
-            <circle
-              key={r}
-              cx="0"
-              cy="0"
-              r={r}
-              stroke="var(--mode-accent)"
-              strokeWidth={i % 2 === 0 ? 0.15 : 0.08}
-              opacity={0.5 - i * 0.06}
-            />
-          ))}
-          {/* Mel's signature geometric line spokes */}
-          {[0, 60, 120].map((deg) => (
-            <line
-              key={deg}
-              x1="-92"
-              y1="0"
-              x2="92"
-              y2="0"
-              stroke="var(--mode-accent)"
-              strokeWidth="0.08"
-              opacity="0.12"
-              transform={`rotate(${deg})`}
-            />
-          ))}
-        </svg>
-      </div>
-    )
-  }
-
-  // Blue: dark-navy perspective grid plane (warped on scroll by mountBlueFx).
   return (
-    <div
-      aria-hidden
-      data-blue-grid
-      className="pointer-events-none fixed inset-0 -z-[1] overflow-hidden"
-      style={{ perspective: "800px", opacity: 0.6 }}
-    >
-      <div
-        data-blue-grid-inner
-        className="absolute inset-[-25%]"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(74,143,255,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(74,143,255,0.18) 1px, transparent 1px)",
-          backgroundSize: "48px 48px",
-          transformStyle: "preserve-3d",
-          transform: "rotateX(60deg)",
-        }}
-      />
-    </div>
+    <AnimatePresence mode="sync" initial={false}>
+      {mode === "quick" ? (
+        // Golden rings + faint painterly wash. Rotated on scroll by mountGoldFx.
+        <motion.div
+          key="gold-rings"
+          aria-hidden
+          data-gold-rings
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 0.5 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+          className="pointer-events-none fixed inset-0 -z-[1] overflow-hidden"
+        >
+          <svg
+            className="absolute left-1/2 top-1/2 h-[180vmax] w-[180vmax] -translate-x-1/2 -translate-y-1/2"
+            viewBox="-100 -100 200 200"
+            fill="none"
+          >
+            {[28, 44, 60, 76, 92].map((r, i) => (
+              <circle
+                key={r}
+                cx="0"
+                cy="0"
+                r={r}
+                stroke="var(--mode-accent)"
+                strokeWidth={i % 2 === 0 ? 0.15 : 0.08}
+                opacity={0.5 - i * 0.06}
+              />
+            ))}
+            {/* Mel's signature geometric line spokes */}
+            {[0, 60, 120].map((deg) => (
+              <line
+                key={deg}
+                x1="-92"
+                y1="0"
+                x2="92"
+                y2="0"
+                stroke="var(--mode-accent)"
+                strokeWidth="0.08"
+                opacity="0.12"
+                transform={`rotate(${deg})`}
+              />
+            ))}
+          </svg>
+        </motion.div>
+      ) : (
+        // Blue: dark-navy perspective grid plane (warped on scroll by mountBlueFx).
+        <motion.div
+          key="blue-grid"
+          aria-hidden
+          data-blue-grid
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 0.6 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+          className="pointer-events-none fixed inset-0 -z-[1] overflow-hidden"
+          style={{ perspective: "800px" }}
+        >
+          <div
+            data-blue-grid-inner
+            className="absolute inset-[-25%]"
+            style={{
+              backgroundImage:
+                "linear-gradient(rgba(74,143,255,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(74,143,255,0.18) 1px, transparent 1px)",
+              backgroundSize: "48px 48px",
+              transformStyle: "preserve-3d",
+              transform: "rotateX(60deg)",
+            }}
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }
 

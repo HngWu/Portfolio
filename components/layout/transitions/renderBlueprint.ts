@@ -1,6 +1,6 @@
 import { resolveCanvasPalette, type ThemeCanvasPalette } from "@/lib/theme-palette"
 import type { PresetRenderer, TransitionMode, TransitionOrigin } from "./types"
-import { rgba, clamp01, easeInOutCubic } from "./types"
+import { rgba, clamp01, easeInOutQuart, easeOutQuint } from "./types"
 
 export interface BlueprintPulse {
   x: number
@@ -59,7 +59,7 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
 
   drawCover: (ctx, state, p, w, h) => {
     ctx.save()
-    const eased = easeInOutCubic(p)
+    const eased = easeInOutQuart(p)
     const scanX = eased * w
     const pal = state.palette
 
@@ -272,21 +272,6 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     ctx.fillStyle = rgba(pal.text, 0.95)
     ctx.fillRect(ox - 1.5, oy - 1.5, 3, 3)
 
-    // Subtle backing chip for high-contrast telemetry readability
-    ctx.fillStyle = rgba(pal.voidBg, 0.72)
-    ctx.fillRect(28, h - 66, 300, 62)
-
-    const modeLabel = mode === "deep" ? "DEEP_DIVE // 60FPS" : "QUICK_PITCH // 60FPS"
-    ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace"
-    ctx.fillStyle = rgba(pal.text, 0.88)
-    ctx.fillText("SEC-04 // CAD_SCHEMATIC_LOAD", 36, h - 52)
-    ctx.fillStyle = rgba(pal.accentBright, 0.78)
-    ctx.fillText(`MODE: ${modeLabel}`, 36, h - 38)
-    ctx.fillStyle = rgba(pal.accent, 0.7)
-    ctx.fillText(`COORDS: [X: ${Math.round(w)}, Y: ${Math.round(h)}] // SCAN_Y: ${Math.round(scanY)} μm`, 36, h - 24)
-    ctx.fillStyle = rgba(pal.primary, 0.58)
-    ctx.fillText("TOLERANCE: ±0.002 // SYNC_LOCK_ENGAGED", 36, h - 10)
-
     ctx.restore()
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = 1
@@ -295,7 +280,7 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
 
   drawReveal: (ctx, state, p, w, h) => {
     ctx.save()
-    const eased = easeInOutCubic(p)
+    const eased = easeOutQuint(p)
     const clearX = eased * w
     const remainingAlpha = clamp01(1 - p)
     const pal = state.palette

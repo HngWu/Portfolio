@@ -110,6 +110,7 @@ export interface GyroscopeState {
   offsetY: number
   lastTime: number | null
   elapsed: number
+  displayProgress: number
 }
 
 export const QUICK_RUNES = [
@@ -240,6 +241,7 @@ export function initGyroscope(width: number, height: number): GyroscopeState {
     offsetY: 0,
     lastTime: null,
     elapsed: 0,
+    displayProgress: 0,
   }
 }
 
@@ -537,8 +539,13 @@ export function drawGyroscope(
   const isHoveringCore = state.pointer.active && distToCore < BASE_RADIUS * 1.45 * scale
   state.pointer.hoverCore += ((isHoveringCore ? 1 : 0) - state.pointer.hoverCore) * (1 - Math.exp(-dt * 8))
 
-  // Staged milestone lock-in flares at 25 / 50 / 75 / 100%
+  // Staged milestone lock-in flares at 25 / 50 / 75 / 100% with smoothed display progress
   const clampedProgress = Math.max(0, Math.min(100, progress))
+  const progressEase = 1 - Math.exp(-dt * 8)
+  state.displayProgress += (clampedProgress - state.displayProgress) * progressEase
+  if (Math.abs(clampedProgress - state.displayProgress) < 0.05) {
+    state.displayProgress = clampedProgress
+  }
   const milestone = clampedProgress >= 95 ? 4 : clampedProgress >= 75 ? 3 : clampedProgress >= 50 ? 2 : clampedProgress >= 25 ? 1 : 0
   if (milestone > state.lastMilestone) {
     state.lastMilestone = milestone
@@ -550,7 +557,7 @@ export function drawGyroscope(
   state.milestoneFlash = Math.max(0, state.milestoneFlash - dt * 2.4)
   state.burstEnergy = Math.max(0, state.burstEnergy - dt * 1.6)
 
-  const progressRatio = clampedProgress / 100
+  const progressRatio = state.displayProgress / 100
   let speedMultiplier =
     1 +
     progressRatio * 1.5 +
@@ -561,11 +568,12 @@ export function drawGyroscope(
   let implosionAlpha = 1.0
 
   if (state.implosionActive) {
-    state.implosionProgress += dt * 3.6
-    const p = Math.min(1, state.implosionProgress)
-    implosionScale = Math.max(0.01, 1 - Math.pow(p, 2.2))
-    implosionAlpha = Math.max(0, 1 - p * 1.05)
-    speedMultiplier *= 1 + p * 6.0
+    state.implosionProgress = Math.min(1, state.implosionProgress + dt * 2.8)
+    const p = state.implosionProgress
+    const easedImplode = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2
+    implosionScale = Math.max(0.01, 1 - easedImplode)
+    implosionAlpha = Math.max(0, 1 - easedImplode)
+    speedMultiplier *= 1 + easedImplode * 5.0
   }
 
   const effectiveScale = scale * implosionScale
@@ -587,8 +595,13 @@ export function drawGyroscope(
 
   ctx.clearRect(0, 0, width, height)
 
-  // 0. Live Animated Theme-Matched Background (aurora cores, armillary/grid, ambient motes)
-  drawAnimatedThemeBackground(ctx, state, width, height, dt, palette, reducedMotion)
+  // 0. Live Animated Theme-Matched Background (gently fades out during implosion)
+  if (implosionAlpha > 0.01) {
+    ctx.save()
+    ctx.globalAlpha = implosionAlpha
+    drawAnimatedThemeBackground(ctx, state, width, height, dt, palette, reducedMotion)
+    ctx.restore()
+  }
 
   // 1. Ambient Center Core Glow (fades to voidBg)
   if (implosionAlpha > 0.01) {
@@ -1013,8 +1026,8 @@ export function drawGyroscope(
       const targetY = state.targetAnchor.y
       const timeSec = now / 1000
 
-      const midX = (cx + targetX) / 2 + Math.sin(timeSec * 45) * 35 * scale
-      const midY = Math.min(cy, targetY) - 70 * scale + Math.cos(timeSec * 40) * 30 * scale
+      const midX = (cx + targetX) / 2 + Math.sin(timeSec * 12) * 14 * scale
+      const midY = Math.min(cy, targetY) - 54 * scale + Math.cos(timeSec * 10) * 12 * scale
 
       const headX = (1 - beamP) * (1 - beamP) * cx + 2 * (1 - beamP) * beamP * midX + beamP * beamP * targetX
       const headY = (1 - beamP) * (1 - beamP) * cy + 2 * (1 - beamP) * beamP * midY + beamP * beamP * targetY

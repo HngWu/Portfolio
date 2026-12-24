@@ -1,6 +1,6 @@
 import { resolveCanvasPalette, type ThemeCanvasPalette } from "@/lib/theme-palette"
 import type { PresetRenderer, TransitionMode, TransitionOrigin } from "./types"
-import { rgba, clamp01, easeInOutCubic, drawBatchedCircleParticles } from "./types"
+import { rgba, clamp01, easeInOutQuart, easeOutQuint, drawBatchedCircleParticles } from "./types"
 
 export interface ArcaneParticle {
   x: number
@@ -97,7 +97,7 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
 
   drawCover: (ctx, state, p, w, h) => {
     ctx.save()
-    const eased = easeInOutCubic(p)
+    const eased = easeInOutQuart(p)
     const currentR = eased * state.maxRadius * 1.15
     const ox = state.origin.x
     const oy = state.origin.y
@@ -281,13 +281,6 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
     }
     drawBatchedCircleParticles(ctx, state.vortexParticles, pal.accentBright, pal.primary, 0.78)
 
-    const textX = ox > w - 240 ? ox - 240 : ox + 70
-    ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace"
-    ctx.fillStyle = rgba(pal.accentBright, 0.7)
-    ctx.fillText("ARCANE_SPELLBOOK // RUNIC_BIND", textX, oy - 14)
-    ctx.fillStyle = rgba(pal.primary, 0.55)
-    ctx.fillText("MANA_STABILIZED // 1.2s HARMONIC", textX, oy + 4)
-
     ctx.restore()
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = 1
@@ -296,7 +289,7 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
 
   drawReveal: (ctx, state, p, w, h) => {
     ctx.save()
-    const eased = easeInOutCubic(p)
+    const eased = easeOutQuint(p)
     const apertureR = eased * state.maxRadius * 1.3
     const ox = state.origin.x
     const oy = state.origin.y
