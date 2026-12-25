@@ -75,6 +75,7 @@ import {
 import { usePerformanceStore } from '@/store/usePerformanceStore'
 import { useIgniteStore } from '@/store/useIgniteStore'
 import { useNavigationStore } from '@/store/useNavigationStore'
+import { useSiteLoaderStore } from '@/store/useSiteLoaderStore'
 
 /**
  * Calculates responsive star/dust count scaling down with smaller viewports.
@@ -377,6 +378,13 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     let scrollRafId: number | null = null
     let sparkCooldown = 0
     let isPaused = typeof document !== 'undefined' && document.hidden
+    const isLoaderOccluding = () => {
+      if (typeof window === 'undefined' || window.location.pathname !== '/') {
+        return false
+      }
+      const phase = useSiteLoaderStore.getState().phase
+      return phase === 'booting' || phase === 'collapsing'
+    }
     let lastTime = performance.now()
     let width = window.innerWidth
     let height = window.innerHeight
@@ -406,7 +414,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     }
 
     const resumeLoop = () => {
-      if (isPaused) return
+      if (isPaused || isLoaderOccluding()) return
       if (animationFrameId === null) {
         lastTime = performance.now()
         animationFrameId = requestAnimationFrame(render)
@@ -614,6 +622,17 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       }
     })
 
+    // Pause background passes while InitialLoaderOverlay fully occludes '/'
+    const unsubLoader = useSiteLoaderStore.subscribe((state, prevState) => {
+      if (state.phase === prevState?.phase) return
+      if (isLoaderOccluding()) {
+        stopLoop()
+      } else if (usePerformanceStore.getState().enableBackgroundFx && !isPaused) {
+        bumpActivity()
+        resumeLoop()
+      }
+    })
+
     // 5. Media query bindings
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const coarseQuery = window.matchMedia('(pointer: coarse)')
@@ -807,7 +826,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     // 9. Render loop
     const render = (now: number) => {
       animationFrameId = null
-      if (isPaused) return
+      if (isPaused || isLoaderOccluding()) return
 
       const enableFx = usePerformanceStore.getState().enableBackgroundFx
       if (!enableFx) {
@@ -1105,6 +1124,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       unsubPerformance()
       unsubEvents()
       unsubIgnite()
+      unsubLoader()
       observer.disconnect()
       motionQuery.removeEventListener('change', onMotionChange)
       coarseQuery.removeEventListener('change', onCoarseChange)
