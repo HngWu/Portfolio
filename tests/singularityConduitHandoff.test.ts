@@ -5,7 +5,25 @@ try {
 
 import fs from "node:fs"
 import path from "node:path"
-import { describe, it, expect, beforeEach } from "bun:test"
+import React from "react"
+import { render } from "@testing-library/react"
+import { describe, it, expect, beforeEach, mock } from "bun:test"
+
+mock.module("next/navigation", () => ({
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({
+    push: () => {},
+    replace: () => {},
+    prefetch: () => {},
+    back: () => {},
+    forward: () => {},
+  }),
+}))
+
+import { InitialLoaderOverlay } from "@/components/layout/InitialLoaderOverlay"
+import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
+import { usePerformanceStore } from "@/store/usePerformanceStore"
 import {
   initGyroscope,
   drawGyroscope,
@@ -236,5 +254,30 @@ describe("Hero3DTile anchor & PolyhedronCanvas 54-pyramid magnetic snap", () => 
       "utf8"
     )
     expect(src).not.toMatch(/useEffect\(\(\)\s*=>\s*\{\s*sharedSpellState\.assemblyProgress\s*=\s*1\.0\s*\},\s*\[isLoaded\]\)/)
+  })
+})
+
+describe("InitialLoaderOverlay Template Mode & ref-driven bar", () => {
+  it("renders scaleX transform progress bar (no animated width) and resolves model ready quickly when 3D is disabled", async () => {
+    useSiteLoaderStore.setState({
+      progress: 0,
+      isModelReady: false,
+      isBootFinished: false,
+      isLoaded: false,
+      phase: "booting",
+      heroAnchorRect: null,
+    })
+    usePerformanceStore.setState({ enable3DModel: false })
+
+    const { container, unmount } = render(React.createElement(InitialLoaderOverlay))
+    const bar = container.querySelector<HTMLElement>("[data-loader-progress-bar]")
+    expect(bar).not.toBeNull()
+    expect(bar?.style.transform).toBe("scaleX(0)")
+
+    await new Promise((r) => setTimeout(r, 240))
+    expect(useSiteLoaderStore.getState().isModelReady).toBe(true)
+
+    unmount()
+    usePerformanceStore.setState({ enable3DModel: true })
   })
 })
