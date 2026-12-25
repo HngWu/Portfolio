@@ -1,9 +1,25 @@
 import type { ParsedExperience } from "@/lib/content/portfolio"
 
+export type SpellIngredientIconKey =
+  | "server"
+  | "database"
+  | "workflow"
+  | "container"
+  | "chart"
+  | "flask"
+  | "search"
+  | "file"
+  | "bug"
+  | "globe"
+  | "code"
+  | "terminal"
+  | "layers"
+  | "cpu"
+
 export interface SpellIngredient {
   name: string
   category: string
-  symbol?: string
+  iconKey?: SpellIngredientIconKey
 }
 
 export interface SpellVerse {
@@ -27,6 +43,7 @@ export interface SpellData {
   sigilType: "conjuration" | "transmutation" | "alchemy" | "enchantment"
   logoType?: "dbs" | "ttp" | "default"
   logoUrl?: string
+  shortLabel: string
   ingredients: SpellIngredient[]
   incantation: SpellVerse[]
   effects: SpellEffect[]
@@ -42,11 +59,12 @@ export const HANDCRAFTED_SPELLS: Record<string, Partial<SpellData>> = {
     sigilType: "transmutation",
     logoType: "dbs",
     logoUrl: "/images/experience/dbs-bank.svg",
+    shortLabel: "DBS",
     ingredients: [
-      { name: "Java Spring Boot", category: "Backend Architecture", symbol: "⚡" },
-      { name: "MariaDB & Liquibase", category: "Database & Migration", symbol: "💎" },
-      { name: "Jenkins & OpenShift", category: "CI/CD & Cloud Deployments", symbol: "⚙️" },
-      { name: "Adobe Analytics & Target", category: "A/B Testing & Tracking", symbol: "📊" },
+      { name: "Java Spring Boot", category: "Backend", iconKey: "server" },
+      { name: "MariaDB & Liquibase", category: "Database", iconKey: "database" },
+      { name: "Jenkins & OpenShift", category: "CI/CD", iconKey: "workflow" },
+      { name: "Adobe Analytics & Target", category: "Analytics", iconKey: "chart" },
     ],
     incantation: [
       {
@@ -93,11 +111,12 @@ export const HANDCRAFTED_SPELLS: Record<string, Partial<SpellData>> = {
     sigilType: "transmutation",
     logoType: "ttp",
     logoUrl: "/images/experience/to-the-point.png",
+    shortLabel: "TTP",
     ingredients: [
-      { name: "UAT & SIT Testing", category: "Quality Assurance", symbol: "🧪" },
-      { name: "System Debugging", category: "Diagnostics & Analysis", symbol: "🔍" },
-      { name: "Technical Documentation", category: "SOPs & Test Runbooks", symbol: "📝" },
-      { name: "Defect Management", category: "Issue Resolution & SLA", symbol: "🐞" },
+      { name: "UAT & SIT Testing", category: "QA", iconKey: "flask" },
+      { name: "System Debugging", category: "Diagnostics", iconKey: "search" },
+      { name: "Technical Documentation", category: "Runbooks", iconKey: "file" },
+      { name: "Defect Management", category: "SLA & Triage", iconKey: "bug" },
     ],
     incantation: [
       {
@@ -158,32 +177,32 @@ export function toSpellData(exp: ParsedExperience, index: number, total: number)
   // Derive ingredients from highlights or text
   const derivedIngredients: SpellIngredient[] = []
   const textBlob = `${exp.role || ""} ${exp.company || ""} ${(exp.highlights || []).join(" ")} ${(exp.deepDiveHighlights || []).join(" ")}`
-  const keywords: { name: string; category: string; symbol: string }[] = [
-    { name: "Java", category: "Language", symbol: "☕" },
-    { name: "Spring Boot", category: "Backend Framework", symbol: "🌱" },
-    { name: "MariaDB", category: "Database", symbol: "💎" },
-    { name: "PostgreSQL", category: "Database", symbol: "🐘" },
-    { name: "Python", category: "Language", symbol: "🐍" },
-    { name: "Docker", category: "DevOps", symbol: "🐳" },
-    { name: "TypeScript", category: "Language", symbol: "🔷" },
-    { name: "React", category: "Frontend", symbol: "⚛️" },
-    { name: "Next.js", category: "Full-Stack", symbol: "▲" },
-    { name: "UAT", category: "Testing", symbol: "🧪" },
-    { name: "SIT", category: "Testing", symbol: "🧪" },
-    { name: "Debugging", category: "Analysis", symbol: "🔍" },
-    { name: "Documentation", category: "Documentation", symbol: "📝" },
+  const keywords: { name: string; category: string; iconKey: SpellIngredientIconKey }[] = [
+    { name: "Java", category: "Language", iconKey: "server" },
+    { name: "Spring Boot", category: "Backend", iconKey: "server" },
+    { name: "MariaDB", category: "Database", iconKey: "database" },
+    { name: "PostgreSQL", category: "Database", iconKey: "database" },
+    { name: "Python", category: "Language", iconKey: "code" },
+    { name: "Docker", category: "DevOps", iconKey: "container" },
+    { name: "TypeScript", category: "Language", iconKey: "code" },
+    { name: "React", category: "Frontend", iconKey: "globe" },
+    { name: "Next.js", category: "Full-Stack", iconKey: "globe" },
+    { name: "UAT", category: "Testing", iconKey: "flask" },
+    { name: "SIT", category: "Testing", iconKey: "flask" },
+    { name: "Debugging", category: "Analysis", iconKey: "search" },
+    { name: "Documentation", category: "Runbooks", iconKey: "file" },
   ]
 
   keywords.forEach((kw) => {
     if (textBlob.toLowerCase().includes(kw.name.toLowerCase())) {
-      derivedIngredients.push({ name: kw.name, category: kw.category, symbol: kw.symbol })
+      derivedIngredients.push({ name: kw.name, category: kw.category, iconKey: kw.iconKey })
     }
   })
 
   if (derivedIngredients.length === 0) {
     derivedIngredients.push(
-      { name: "Software Engineering", category: "Core Domain", symbol: "💻" },
-      { name: "System Support", category: "Operations", symbol: "⚙️" }
+      { name: "Software Engineering", category: "Core", iconKey: "code" },
+      { name: "System Support", category: "Operations", iconKey: "terminal" }
     )
   }
 
@@ -215,14 +234,24 @@ export function toSpellData(exp: ParsedExperience, index: number, total: number)
   ]
   const defaultSigil = sigils[index % sigils.length]
 
+  const realmName = exp.company || handcrafted?.realm || "Organization"
+  const deriveShortLabel = (name: string): string => {
+    const words = name.replace(/[^a-zA-Z0-9\s]/g, "").trim().split(/\s+/).filter(Boolean)
+    if (words.length >= 2) {
+      return words.slice(0, 3).map((w) => w[0]).join("").toUpperCase()
+    }
+    return name.slice(0, 3).toUpperCase() || "EXP"
+  }
+
   return {
     id: exp.id || `spell-${index}`,
     spellName: handcrafted?.spellName || fallbackTitle,
-    realm: exp.company || handcrafted?.realm || "Organization",
+    realm: realmName,
     era: exp.date || handcrafted?.era || "Present",
     school: handcrafted?.school || fallbackSchool,
     tier: handcrafted?.tier || fallbackTier,
     sigilType: handcrafted?.sigilType || defaultSigil,
+    shortLabel: handcrafted?.shortLabel || deriveShortLabel(realmName),
     logoType: handcrafted?.logoType || (
       (exp.id || "").toLowerCase().includes("dbs") || (exp.company || "").toLowerCase().includes("dbs")
         ? "dbs"

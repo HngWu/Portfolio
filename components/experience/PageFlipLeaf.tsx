@@ -18,6 +18,7 @@ export interface PageFlipLeafProps {
   currentPageNumber?: number
   targetPageNumber?: number
   totalSpells: number
+  spells?: SpellData[]
   onFlipComplete?: () => void
   isMobile?: boolean
   mobileActiveTab?: "left" | "right"
@@ -31,28 +32,19 @@ export function PageFlipLeaf({
   currentPageNumber = 1,
   targetPageNumber = 1,
   totalSpells,
+  spells = [],
   onFlipComplete,
   isMobile = false,
   mobileActiveTab = "left",
 }: PageFlipLeafProps) {
   const isOpeningPrologue = flipType === "opening-prologue"
   const isClosingEpilogue = flipType === "closing-epilogue"
-
-  // Right-half leaves hinge at the center spine (left center) and swing 0 -> -180deg to land on the left.
   const isRightHalfLeaf = isOpeningPrologue || isClosingEpilogue || direction === 1
 
-  let initialRotateY = 0
-  let targetRotateY = -180
-  // Slower, smooth tactile page turn (slightly snappier on mobile for responsiveness)
-  const animDuration = isMobile ? 0.95 : 1.2
-  // Physical S-curve easing: subtle initial resistance -> smooth 90deg crest -> cushioned air-damped settle
+  const initialRotateY = 0
+  const targetRotateY = !isOpeningPrologue && !isClosingEpilogue && direction === -1 ? 180 : -180
+  const animDuration = isMobile ? 0.9 : 1.1
   const animEase: readonly number[] = [0.32, 0.04, 0.22, 1]
-
-  if (!isOpeningPrologue && !isClosingEpilogue && direction === -1) {
-    // Prev: flips right (+180deg)
-    initialRotateY = 0
-    targetRotateY = 180
-  }
 
   const activeDestinationSpell = targetSpell ?? currentSpell
 
@@ -71,16 +63,16 @@ export function PageFlipLeaf({
     : "right center"
 
   const frontFaceBorders = isMobile
-    ? "rounded-3xl border border-white/20"
+    ? "rounded-3xl border border-white/15"
     : isRightHalfLeaf
-    ? "rounded-r-3xl border-r border-white/20"
-    : "rounded-l-3xl border-l border-white/20"
+    ? "rounded-r-3xl border-r border-white/15"
+    : "rounded-l-3xl border-l border-white/15"
 
   const backFaceBorders = isMobile
-    ? "rounded-3xl border border-white/20"
+    ? "rounded-3xl border border-white/15"
     : isRightHalfLeaf
-    ? "rounded-l-3xl border-l border-white/20"
-    : "rounded-r-3xl border-r border-white/20"
+    ? "rounded-l-3xl border-l border-white/15"
+    : "rounded-r-3xl border-r border-white/15"
 
   return (
     <div
@@ -105,10 +97,8 @@ export function PageFlipLeaf({
         }}
         animate={{
           rotateY: targetRotateY,
-          // Compound corner-lead curl: outer corner lifts first then settles flat
           rotateZ: isRightHalfLeaf ? [0, 2.2, -1.2, 0] : [0, -2.2, 1.2, 0],
           skewY: isRightHalfLeaf ? [0, -3.2, 1.8, 0] : [0, 3.2, -1.8, 0],
-          // Projected arch width narrowing at 90deg crest
           scaleX: [1, 0.86, 0.94, 1],
         }}
         transition={{
@@ -116,12 +106,10 @@ export function PageFlipLeaf({
           ease: animEase as unknown as [number, number, number, number],
         }}
         onAnimationComplete={() => {
-          if (onFlipComplete) {
-            onFlipComplete()
-          }
+          if (onFlipComplete) onFlipComplete()
         }}
       >
-        {/* FRONT FACE OF TURNING LEAF */}
+        {/* Front Face */}
         <div
           className={`absolute inset-0 w-full h-full overflow-hidden bg-[#070912] ${frontFaceBorders}`}
           style={{
@@ -170,7 +158,6 @@ export function PageFlipLeaf({
             />
           )}
 
-          {/* Dynamic Traveling Fold Shadow as page lifts and bends */}
           <motion.div
             className="absolute inset-0 pointer-events-none"
             style={{
@@ -183,12 +170,11 @@ export function PageFlipLeaf({
             transition={{ duration: animDuration, ease: "easeInOut" }}
           />
 
-          {/* Dynamic Specular Sheen sweeping across curvature crest */}
           <motion.div
             className="absolute inset-0 pointer-events-none"
             style={{
               background:
-                "linear-gradient(to right, transparent 0%, rgba(74,255,180,0.25) 50%, rgba(255,215,0,0.15) 65%, transparent 100%)",
+                "linear-gradient(to right, transparent 0%, rgba(var(--mode-glow-rgb), 0.25) 50%, transparent 100%)",
             }}
             initial={{ opacity: 0, x: isRightHalfLeaf ? "-60%" : "60%" }}
             animate={{
@@ -199,7 +185,7 @@ export function PageFlipLeaf({
           />
         </div>
 
-        {/* BACK FACE OF TURNING LEAF */}
+        {/* Back Face */}
         <div
           className={`absolute inset-0 w-full h-full overflow-hidden bg-[#070912] ${backFaceBorders}`}
           style={{
@@ -217,7 +203,7 @@ export function PageFlipLeaf({
               totalSpells={totalSpells}
             />
           ) : isClosingEpilogue ? (
-            <EpiloguePage />
+            <EpiloguePage spells={spells} />
           ) : isMobile ? (
             <SpellPageLeft
               spell={activeDestinationSpell}
@@ -239,7 +225,6 @@ export function PageFlipLeaf({
             />
           )}
 
-          {/* Dynamic back-face traveling fold shadow dispersing as it lands flat */}
           <motion.div
             className="absolute inset-0 pointer-events-none"
             style={{
@@ -252,9 +237,12 @@ export function PageFlipLeaf({
             transition={{ duration: animDuration, ease: "easeOut" }}
           />
 
-          {/* Dynamic luminous sheen as back face settles flat into position */}
           <motion.div
-            className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--lume-primary,#4affb4)]/25 to-transparent pointer-events-none"
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                "linear-gradient(to right, transparent 0%, rgba(var(--mode-glow-rgb), 0.22) 50%, transparent 100%)",
+            }}
             initial={{ opacity: 0.8, x: isRightHalfLeaf ? "100%" : "-100%" }}
             animate={{ opacity: 0, x: isRightHalfLeaf ? "-100%" : "100%" }}
             transition={{ duration: animDuration, ease: "easeOut" }}
