@@ -1,0 +1,220 @@
+import { GlobalRegistrator } from "@happy-dom/global-registrator"
+try {
+  GlobalRegistrator.register()
+} catch {}
+
+import { describe, it, expect, beforeEach } from "bun:test"
+import {
+  initGyroscope,
+  drawGyroscope,
+  triggerImplosion,
+  disposeGyroscope,
+  INHALE_DURATION,
+  ARC_DURATION,
+  IRIS_DURATION,
+  toGyroPalette,
+} from "@/components/layout/gyroscope-engine"
+import { resolveCanvasPalette } from "@/lib/theme-palette"
+
+interface RecordedOp {
+  type: "rect" | "arc" | "fill" | "stroke" | "moveTo" | "lineTo" | "clearRect" | "shadowBlur"
+  args: unknown[]
+}
+
+function createMockCanvasContext() {
+  const ops: RecordedOp[] = []
+  let shadowBlurValue = 0
+  let maxShadowBlur = 0
+  let composite = "source-over"
+
+  const grad = {
+    addColorStop: () => {},
+  }
+
+  const ctx = {
+    globalAlpha: 1,
+    fillStyle: "#000",
+    strokeStyle: "#000",
+    lineWidth: 1,
+    font: "",
+    textAlign: "left",
+    textBaseline: "alphabetic",
+    shadowColor: "",
+    get globalCompositeOperation() {
+      return composite
+    },
+    set globalCompositeOperation(v: string) {
+      composite = v
+    },
+    get shadowBlur() {
+      return shadowBlurValue
+    },
+    set shadowBlur(v: number) {
+      shadowBlurValue = v
+      if (v > maxShadowBlur) maxShadowBlur = v
+      ops.push({ type: "shadowBlur", args: [v] })
+    },
+    save: () => {},
+    restore: () => {},
+    translate: () => {},
+    rotate: () => {},
+    scale: () => {},
+    setLineDash: () => {},
+    beginPath: () => {},
+    closePath: () => {},
+    rect: (...args: unknown[]) => ops.push({ type: "rect", args }),
+    arc: (...args: unknown[]) => ops.push({ type: "arc", args }),
+    ellipse: () => {},
+    moveTo: (...args: unknown[]) => ops.push({ type: "moveTo", args }),
+    lineTo: (...args: unknown[]) => ops.push({ type: "lineTo", args }),
+    quadraticCurveTo: () => {},
+    fill: (...args: unknown[]) => ops.push({ type: "fill", args }),
+    stroke: (...args: unknown[]) => ops.push({ type: "stroke", args }),
+    fillRect: () => {},
+    fillText: () => {},
+    strokeText: () => {},
+    clearRect: (...args: unknown[]) => ops.push({ type: "clearRect", args }),
+    drawImage: () => {},
+    createRadialGradient: () => grad,
+    createLinearGradient: () => grad,
+  } as unknown as CanvasRenderingContext2D
+
+  return {
+    ctx,
+    ops,
+    getMaxShadowBlur: () => maxShadowBlur,
+    clearOps: () => {
+      ops.length = 0
+    },
+  }
+}
+
+describe("gyroscope-engine Single-Shot Singularity Conduit", () => {
+  const quickPalette = toGyroPalette(resolveCanvasPalette("legacy", "quick"))
+  const deepPalette = toGyroPalette(resolveCanvasPalette("legacy", "deep"))
+  const W = 1280
+  const H = 720
+
+  beforeEach(() => {
+    // No shared global state
+  })
+
+  it("advances deterministically through booting -> inhaling -> arcing -> iris -> done", () => {
+    const state = initGyroscope(W, H)
+    const mock = createMockCanvasContext()
+    const events: string[] = []
+
+    expect(state.handoffPhase).toBe("booting")
+
+    drawGyroscope(mock.ctx, state, 50, false, false, 0, W, H, quickPalette, false)
+    expect(state.handoffPhase).toBe("booting")
+
+    triggerImplosion(state, 360, 260, W, H)
+    expect(state.handoffPhase).toBe("inhaling")
+
+    const callbacks = {
+      onImpact: (tx: number, ty: number) => {
+        const sawEvenOdd = mock.ops.some((op) => op.type === "fill" && op.args[0] === "evenodd")
+        expect(sawEvenOdd).toBe(true)
+        events.push(`impact:${tx}:${ty}`)
+      },
+      onComplete: () => {
+        events.push("complete")
+      },
+    }
+
+    let now = 0
+    const inhaleSteps = Math.ceil((INHALE_DURATION + 0.001) / 0.04)
+    for (let i = 0; i < inhaleSteps; i++) {
+      now += 40
+      drawGyroscope(mock.ctx, state, 100, true, true, now, W, H, quickPalette, false, callbacks)
+    }
+    expect(state.handoffPhase).toBe("arcing")
+    expect(events).toEqual([])
+
+    mock.clearOps()
+    const arcSteps = Math.ceil((ARC_DURATION + 0.02) / 0.04)
+    for (let i = 0; i < arcSteps; i++) {
+      now += 40
+      drawGyroscope(mock.ctx, state, 100, true, true, now, W, H, quickPalette, false, callbacks)
+      if (state.handoffPhase === "iris") break
+    }
+    expect(state.handoffPhase).toBe("iris")
+    expect(events).toEqual(["impact:360:260"])
+
+    let alive = true
+    const irisSteps = Math.ceil((IRIS_DURATION + 0.1) / 0.04)
+    for (let i = 0; i < irisSteps; i++) {
+      now += 40
+      alive = drawGyroscope(mock.ctx, state, 100, true, true, now, W, H, quickPalette, false, callbacks)
+      if (!alive) break
+    }
+    expect(alive).toBe(false)
+    expect(state.handoffPhase).toBe("done")
+    expect(events).toEqual(["impact:360:260", "complete"])
+
+    disposeGyroscope(state)
+  })
+
+  it("never sets shadowBlur above 0 across booting, inhaling, arcing, and iris", () => {
+    const state = initGyroscope(W, H)
+    const mock = createMockCanvasContext()
+    let now = 0
+    drawGyroscope(mock.ctx, state, 60, false, false, now, W, H, quickPalette, false)
+    triggerImplosion(state, 360, 260, W, H)
+
+    for (let i = 0; i < 40; i++) {
+      now += 35
+      const alive = drawGyroscope(mock.ctx, state, 100, true, true, now, W, H, quickPalette, false)
+      if (!alive) break
+    }
+
+    expect(mock.getMaxShadowBlur()).toBe(0)
+    disposeGyroscope(state)
+  })
+
+  it("draws circular evenodd iris in quick mode and hexagonal evenodd iris in deep mode", () => {
+    const qState = initGyroscope(W, H)
+    const qMock = createMockCanvasContext()
+    qState.handoffPhase = "iris"
+    qState.handoffTime = IRIS_DURATION * 0.4
+    qState.targetAnchor = { x: 400, y: 300 }
+    qState.maxIrisRadius = 1100
+    qState.lastTime = 0
+    drawGyroscope(qMock.ctx, qState, 100, true, true, 16, W, H, quickPalette, false)
+
+    const qEvenOdd = qMock.ops.some((op) => op.type === "fill" && op.args[0] === "evenodd")
+    const qArcCutout = qMock.ops.some(
+      (op) => op.type === "arc" && op.args[0] === 400 && op.args[1] === 300 && op.args[5] === true
+    )
+    expect(qEvenOdd).toBe(true)
+    expect(qArcCutout).toBe(true)
+    disposeGyroscope(qState)
+
+    const dState = initGyroscope(W, H)
+    const dMock = createMockCanvasContext()
+    dState.handoffPhase = "iris"
+    dState.handoffTime = IRIS_DURATION * 0.4
+    dState.targetAnchor = { x: 400, y: 300 }
+    dState.maxIrisRadius = 1100
+    dState.lastTime = 0
+    drawGyroscope(dMock.ctx, dState, 100, true, true, 16, W, H, deepPalette, false)
+
+    const dEvenOdd = dMock.ops.some((op) => op.type === "fill" && op.args[0] === "evenodd")
+    const dArcCutout = dMock.ops.some(
+      (op) => op.type === "arc" && op.args[0] === 400 && op.args[1] === 300 && op.args[5] === true
+    )
+    const dLineCount = dMock.ops.filter((op) => op.type === "lineTo").length
+    expect(dEvenOdd).toBe(true)
+    expect(dArcCutout).toBe(false)
+    expect(dLineCount).toBeGreaterThanOrEqual(5)
+    disposeGyroscope(dState)
+  })
+
+  it("disposeGyroscope clears offscreen sprite caches idempotently", () => {
+    const state = initGyroscope(W, H)
+    disposeGyroscope(state)
+    expect(state.sprites).toBeNull()
+    expect(() => disposeGyroscope(state)).not.toThrow()
+  })
+})

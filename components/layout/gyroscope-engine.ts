@@ -1,15 +1,26 @@
 /**
  * Gyroscope Engine — Interactive, True-Theme 2D Canvas Physics & Render Pipeline
  *
- * Pure token-driven palette adaptation across all (theme, mode) combinations:
- * - Animated theme background (drifting aurora cores, mode-matched armillary / hex grid, ambient motes)
+ * Single-Shot Singularity Conduit architecture:
+ * - Zero ctx.shadowBlur in hot paths (double-pass additive halos + cached glow sprite)
+ * - Offscreen-cached nebula wash blitted once per frame with sinusoidal parallax
+ * - Deterministic handoff state machine: booting -> inhaling -> arcing -> iris -> done
+ * - Single-pass evenodd radial iris peel (circle in quick, chamfered hex in deep)
  * - Mode-aware orbit glyphs (Elder Futhark runes in quick, Hextech glyphs in deep)
- * - Pointer parallax, core hover resonance, interactive click/tap pulse ripples & spark bursts
- * - Staged milestone lock-in flares at 25% / 50% / 75% / 100%
- * - Zero obsidian darkening — blends directly into each theme's true --bg-void
  */
 
 import { resolveCanvasPalette, type ThemeCanvasPalette } from "@/lib/theme-palette"
+
+export type HandoffPhase = "booting" | "inhaling" | "arcing" | "iris" | "done"
+
+export interface HandoffCallbacks {
+  onImpact?: (targetX: number, targetY: number) => void
+  onComplete?: () => void
+}
+
+export const INHALE_DURATION = 0.2
+export const ARC_DURATION = 0.22
+export const IRIS_DURATION = 0.54
 
 export interface GyroPalette {
   mode: "quick" | "deep"
@@ -82,6 +93,13 @@ export interface GyroPointer {
   hoverCore: number
 }
 
+export interface GyroSpriteBank {
+  glowCanvas: HTMLCanvasElement | null
+  glowKey: string
+  nebulaCanvas: HTMLCanvasElement | null
+  nebulaKey: string
+}
+
 export interface GyroscopeState {
   outerAngle: number
   runicAngle: number
@@ -101,7 +119,14 @@ export interface GyroscopeState {
   implosionActive: boolean
   implosionStartTime: number | null
   implosionProgress: number
+  handoffPhase: HandoffPhase
+  handoffTime: number
+  irisRadius: number
+  maxIrisRadius: number
+  impactFired: boolean
+  completedFired: boolean
   targetAnchor: { x: number; y: number } | null
+  launchOrigin: { x: number; y: number } | null
   beamActive: boolean
   beamProgress: number
   impactCoronaProgress: number
@@ -111,6 +136,9 @@ export interface GyroscopeState {
   lastTime: number | null
   elapsed: number
   displayProgress: number
+  viewportW: number
+  viewportH: number
+  sprites: GyroSpriteBank | null
 }
 
 export const QUICK_RUNES = [
@@ -150,10 +178,162 @@ const AMBIENT_MOTE_COUNT = 38
 const MAX_RIPPLES = 6
 const MAX_BURST_SPARKS = 80
 const BASE_RADIUS = 130
+const HEX_MAX_ROTATION = (12 * Math.PI) / 180
 
 export const DEFAULT_GYRO_PALETTE: GyroPalette = toGyroPalette(
   resolveCanvasPalette("legacy", "quick")
 )
+
+function easeInCubic(t: number): number {
+  return t * t * t
+}
+
+function easeOutCubic(t: number): number {
+  const inv = 1 - t
+  return 1 - inv * inv * inv
+}
+
+function easeOutQuint(t: number): number {
+  const inv = 1 - t
+  return 1 - inv * inv * inv * inv * inv
+}
+
+function clamp01(t: number): number {
+  return t < 0 ? 0 : t > 1 ? 1 : t
+}
+
+function computeMaxIrisRadius(tx: number, ty: number, width: number, height: number): number {
+  const dx = Math.max(tx, width - tx)
+  const dy = Math.max(ty, height - ty)
+  return Math.hypot(dx, dy) + 32
+}
+
+/**
+ * Draws the current path twice with zero shadowBlur:
+ * 1) wide soft additive halo, 2) crisp core stroke.
+ */
+function strokeDoublePass(
+  ctx: CanvasRenderingContext2D,
+  haloColor: string,
+  coreColor: string,
+  lineWidth: number,
+  alpha: number,
+  haloScale = 3.6,
+  haloAlphaFactor = 0.28
+): void {
+  const safeAlpha = clamp01(alpha)
+  if (safeAlpha <= 0.005) return
+
+  ctx.save()
+  ctx.globalCompositeOperation = "lighter"
+  ctx.strokeStyle = haloColor
+  ctx.lineWidth = lineWidth * haloScale
+  ctx.globalAlpha = safeAlpha * haloAlphaFactor
+  ctx.stroke()
+  ctx.restore()
+
+  ctx.save()
+  ctx.strokeStyle = coreColor
+  ctx.lineWidth = lineWidth
+  ctx.globalAlpha = safeAlpha
+  ctx.stroke()
+  ctx.restore()
+}
+
+function createOffscreenCanvas(w: number, h: number): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null
+  try {
+    const c = document.createElement("canvas")
+    c.width = Math.max(1, Math.round(w))
+    c.height = Math.max(1, Math.round(h))
+    return c
+  } catch {
+    return null
+  }
+}
+
+function ensureGyroSprites(
+  state: GyroscopeState,
+  width: number,
+  height: number,
+  palette: GyroPalette
+): GyroSpriteBank {
+  if (!state.sprites) {
+    state.sprites = {
+      glowCanvas: null,
+      glowKey: "",
+      nebulaCanvas: null,
+      nebulaKey: "",
+    }
+  }
+
+  const bank = state.sprites
+  const accentBrightRgb = palette.accentBrightRgb ?? palette.primaryRgb
+  const secondaryRgb = palette.secondaryRgb ?? palette.accentRgb
+  const accentSoftRgb = palette.accentSoftRgb ?? palette.accentRgb
+  const voidBgRgb = palette.voidBgRgb ?? "8, 8, 8"
+
+  const glowKey = `${palette.accentRgb}|${accentBrightRgb}|${secondaryRgb}`
+  if (bank.glowKey !== glowKey) {
+    const size = 128
+    const c = createOffscreenCanvas(size, size)
+    const gctx = c?.getContext("2d")
+    if (c && gctx) {
+      const half = size / 2
+      const g = gctx.createRadialGradient(half, half, 0, half, half, half)
+      g.addColorStop(0, "rgba(255, 255, 255, 0.95)")
+      g.addColorStop(0.22, `rgba(${accentBrightRgb}, 0.72)`)
+      g.addColorStop(0.52, `rgba(${palette.accentRgb}, 0.28)`)
+      g.addColorStop(0.8, `rgba(${secondaryRgb}, 0.08)`)
+      g.addColorStop(1, `rgba(${voidBgRgb}, 0)`)
+      gctx.fillStyle = g
+      gctx.fillRect(0, 0, size, size)
+      bank.glowCanvas = c
+    } else {
+      bank.glowCanvas = null
+    }
+    bank.glowKey = glowKey
+  }
+
+  const wBucket = Math.max(120, Math.round((width * 0.35) / 16) * 16)
+  const hBucket = Math.max(80, Math.round((height * 0.35) / 16) * 16)
+  const nebulaKey = `${glowKey}|${accentSoftRgb}|${wBucket}x${hBucket}`
+  if (bank.nebulaKey !== nebulaKey) {
+    const c = createOffscreenCanvas(wBucket, hBucket)
+    const nctx = c?.getContext("2d")
+    if (c && nctx) {
+      const rMain = Math.max(wBucket, hBucket) * 0.46
+      const drawWash = (cx: number, cy: number, r: number, c0: string, c1: string, a0: number, a1: number) => {
+        const g = nctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+        g.addColorStop(0, `rgba(${c0}, ${a0})`)
+        g.addColorStop(0.5, `rgba(${c1}, ${a1})`)
+        g.addColorStop(1, `rgba(${voidBgRgb}, 0)`)
+        nctx.fillStyle = g
+        nctx.fillRect(0, 0, wBucket, hBucket)
+      }
+      drawWash(wBucket * 0.24, hBucket * 0.3, rMain, palette.accentRgb, accentSoftRgb, 0.075, 0.024)
+      drawWash(wBucket * 0.78, hBucket * 0.68, rMain * 0.92, secondaryRgb, palette.primaryRgb, 0.068, 0.02)
+      drawWash(wBucket * 0.52, hBucket * 0.85, rMain * 0.75, accentBrightRgb, palette.accentRgb, 0.042, 0.01)
+      bank.nebulaCanvas = c
+    } else {
+      bank.nebulaCanvas = null
+    }
+    bank.nebulaKey = nebulaKey
+  }
+
+  return bank
+}
+
+/** Releases offscreen sprite canvases cleanly on unmount or HMR. */
+export function disposeGyroscope(state: GyroscopeState): void {
+  if (state.sprites) {
+    state.sprites.glowCanvas = null
+    state.sprites.nebulaCanvas = null
+    state.sprites.glowKey = ""
+    state.sprites.nebulaKey = ""
+    state.sprites = null
+  }
+}
 
 /** Adapts a ThemeCanvasPalette into the GyroPalette shape. */
 export function toGyroPalette(p: ThemeCanvasPalette): GyroPalette {
@@ -232,7 +412,14 @@ export function initGyroscope(width: number, height: number): GyroscopeState {
     implosionActive: false,
     implosionStartTime: null,
     implosionProgress: 0,
+    handoffPhase: "booting",
+    handoffTime: 0,
+    irisRadius: 0,
+    maxIrisRadius: computeMaxIrisRadius(safeW / 2, safeH / 2, safeW, safeH),
+    impactFired: false,
+    completedFired: false,
     targetAnchor: null,
+    launchOrigin: null,
     beamActive: false,
     beamProgress: 0,
     impactCoronaProgress: 0,
@@ -242,7 +429,25 @@ export function initGyroscope(width: number, height: number): GyroscopeState {
     lastTime: null,
     elapsed: 0,
     displayProgress: 0,
+    viewportW: safeW,
+    viewportH: safeH,
+    sprites: null,
   }
+}
+
+/** Updates target & max iris radius when the viewport resizes mid-handoff. */
+export function resizeGyroscope(
+  state: GyroscopeState,
+  width: number,
+  height: number,
+  targetX?: number,
+  targetY?: number
+): void {
+  state.viewportW = Math.max(1, width)
+  state.viewportH = Math.max(1, height)
+  const tx = targetX ?? state.targetAnchor?.x ?? width / 2
+  const ty = targetY ?? state.targetAnchor?.y ?? height / 2
+  state.maxIrisRadius = computeMaxIrisRadius(tx, ty, width, height)
 }
 
 /**
@@ -296,11 +501,31 @@ export function triggerPulse(
   }
 }
 
-export function triggerImplosion(state: GyroscopeState, targetX: number, targetY: number): void {
+export function triggerImplosion(
+  state: GyroscopeState,
+  targetX: number,
+  targetY: number,
+  width?: number,
+  height?: number
+): void {
+  const w = width ?? state.viewportW
+  const h = height ?? state.viewportH
+  state.viewportW = w
+  state.viewportH = h
   state.implosionActive = true
   state.implosionStartTime = null
   state.implosionProgress = 0
+  state.handoffPhase = "inhaling"
+  state.handoffTime = 0
+  state.irisRadius = 0
+  state.maxIrisRadius = computeMaxIrisRadius(targetX, targetY, w, h)
+  state.impactFired = false
+  state.completedFired = false
   state.targetAnchor = { x: targetX, y: targetY }
+  state.launchOrigin = {
+    x: w / 2 + state.offsetX,
+    y: h / 2 - 35 + state.offsetY,
+  }
   state.beamActive = false
   state.beamProgress = 0
   state.impactCoronaProgress = 0
@@ -333,60 +558,49 @@ export function triggerShockwave(
   }
 }
 
-/**
- * Draws the live animated, theme-matched background behind the gyroscope:
- * drifting nebula/aurora cores, mode-matched structural rings/grid, and ambient motes.
- */
+function drawGlowSprite(
+  ctx: CanvasRenderingContext2D,
+  sprites: GyroSpriteBank,
+  x: number,
+  y: number,
+  radius: number,
+  alpha: number
+): void {
+  if (!sprites.glowCanvas || alpha <= 0.005 || radius <= 0.5) return
+  ctx.save()
+  ctx.globalCompositeOperation = "lighter"
+  ctx.globalAlpha = clamp01(alpha)
+  ctx.drawImage(sprites.glowCanvas, x - radius, y - radius, radius * 2, radius * 2)
+  ctx.restore()
+}
+
 function drawAnimatedThemeBackground(
   ctx: CanvasRenderingContext2D,
   state: GyroscopeState,
+  sprites: GyroSpriteBank,
   width: number,
   height: number,
   dt: number,
   palette: GyroPalette,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  pullCenter?: { x: number; y: number; strength: number }
 ): void {
   const t = reducedMotion ? 0 : state.elapsed
   const accentBrightRgb = palette.accentBrightRgb ?? palette.primaryRgb
-  const accentSoftRgb = palette.accentSoftRgb ?? palette.accentRgb
   const secondaryRgb = palette.secondaryRgb ?? palette.accentRgb
-  const voidBgRgb = palette.voidBgRgb ?? "8, 8, 8"
-
   const parallaxX = state.offsetX * 1.4
   const parallaxY = state.offsetY * 1.4
 
-  // 1. Drifting Aurora / Nebula Cores (subtle ambient wash fading into voidBg)
-  const rMain = Math.max(width, height) * 0.46
-  const x1 = width * 0.24 + Math.sin(t * 0.28) * 65 + parallaxX * 0.5
-  const y1 = height * 0.30 + Math.cos(t * 0.22) * 45 + parallaxY * 0.5
-  const g1 = ctx.createRadialGradient(x1, y1, 0, x1, y1, rMain)
-  g1.addColorStop(0, `rgba(${palette.accentRgb}, 0.06)`)
-  g1.addColorStop(0.5, `rgba(${accentSoftRgb}, 0.02)`)
-  g1.addColorStop(1, `rgba(${voidBgRgb}, 0)`)
-  ctx.fillStyle = g1
-  ctx.fillRect(0, 0, width, height)
-
-  const x2 = width * 0.78 + Math.cos(t * 0.24) * 58 - parallaxX * 0.4
-  const y2 = height * 0.68 + Math.sin(t * 0.20) * 50 - parallaxY * 0.4
-  const g2 = ctx.createRadialGradient(x2, y2, 0, x2, y2, rMain * 0.92)
-  g2.addColorStop(0, `rgba(${secondaryRgb}, 0.055)`)
-  g2.addColorStop(0.5, `rgba(${palette.primaryRgb}, 0.018)`)
-  g2.addColorStop(1, `rgba(${voidBgRgb}, 0)`)
-  ctx.fillStyle = g2
-  ctx.fillRect(0, 0, width, height)
-
-  const x3 = width * 0.52 + Math.sin(t * 0.18 + 1.8) * 80 + parallaxX * 0.25
-  const y3 = height * 0.85 + Math.cos(t * 0.16 + 0.7) * 35 + parallaxY * 0.25
-  const g3 = ctx.createRadialGradient(x3, y3, 0, x3, y3, rMain * 0.75)
-  g3.addColorStop(0, `rgba(${accentBrightRgb}, 0.035)`)
-  g3.addColorStop(1, `rgba(${voidBgRgb}, 0)`)
-  ctx.fillStyle = g3
-  ctx.fillRect(0, 0, width, height)
+  // 1. Single blitted offscreen nebula wash with gentle sinusoidal drift
+  if (sprites.nebulaCanvas) {
+    const driftX = Math.sin(t * 0.24) * 26 + parallaxX * 0.45
+    const driftY = Math.cos(t * 0.2) * 18 + parallaxY * 0.45
+    ctx.drawImage(sprites.nebulaCanvas, driftX - 32, driftY - 24, width + 64, height + 48)
+  }
 
   // 2. Mode-matched animated structural layer
   ctx.save()
   if (palette.mode === "quick") {
-    // Slow-rotating celestial armillary coordinate arcs
     const ox = width * 0.5 + parallaxX * 0.6
     const oy = height * 0.46 + parallaxY * 0.6
     const baseR = Math.min(width, height) * 0.42
@@ -413,7 +627,6 @@ function drawAnimatedThemeBackground(
     ctx.arc(ox, oy, baseR * 1.48, t * 0.08 + Math.PI, t * 0.08 + Math.PI * 1.55)
     ctx.stroke()
   } else {
-    // Slowly scrolling blueprint grid with subtle traveling pulse scanline
     const step = 48
     const scrollX = (t * 10 + parallaxX * 0.4) % step
     const scrollY = (t * 6 + parallaxY * 0.4) % step
@@ -430,7 +643,6 @@ function drawAnimatedThemeBackground(
     }
     ctx.stroke()
 
-    // Soft traveling scan band
     const scanY = ((t * 52) % (height + 160)) - 80
     const scanGrad = ctx.createLinearGradient(0, scanY - 60, 0, scanY + 60)
     scanGrad.addColorStop(0, `rgba(${accentBrightRgb}, 0)`)
@@ -445,10 +657,17 @@ function drawAnimatedThemeBackground(
   if (!reducedMotion) {
     for (let i = 0; i < state.ambientMotes.length; i++) {
       const m = state.ambientMotes[i]
-      m.x += (m.vx + Math.sin(t * 0.9 + m.phase) * 8) * dt
-      m.y += m.vy * dt
+      if (pullCenter && pullCenter.strength > 0) {
+        const dx = pullCenter.x - m.x
+        const dy = pullCenter.y - m.y
+        const pull = 4.2 * pullCenter.strength * dt
+        m.x += dx * pull
+        m.y += dy * pull
+      } else {
+        m.x += (m.vx + Math.sin(t * 0.9 + m.phase) * 8) * dt
+        m.y += m.vy * dt
+      }
 
-      // Gentle push outward from active click/tap ripples
       for (let r = 0; r < state.ripples.length; r++) {
         const rip = state.ripples[r]
         const dx = m.x - rip.x
@@ -460,18 +679,20 @@ function drawAnimatedThemeBackground(
         }
       }
 
-      if (m.y < -12) {
-        m.y = height + 12
-        m.x = Math.random() * width
+      if (!pullCenter) {
+        if (m.y < -12) {
+          m.y = height + 12
+          m.x = Math.random() * width
+        }
+        if (m.x < -12) m.x = width + 12
+        else if (m.x > width + 12) m.x = -12
       }
-      if (m.x < -12) m.x = width + 12
-      else if (m.x > width + 12) m.x = -12
     }
   }
 
   ctx.save()
   ctx.fillStyle = palette.accentBright
-  ctx.globalAlpha = 0.18
+  ctx.globalAlpha = 0.2
   ctx.beginPath()
   for (let i = 0; i < state.ambientMotes.length; i++) {
     const m = state.ambientMotes[i]
@@ -482,7 +703,7 @@ function drawAnimatedThemeBackground(
   ctx.fill()
 
   ctx.fillStyle = palette.accent
-  ctx.globalAlpha = 0.12
+  ctx.globalAlpha = 0.13
   ctx.beginPath()
   for (let i = 0; i < state.ambientMotes.length; i++) {
     const m = state.ambientMotes[i]
@@ -492,6 +713,194 @@ function drawAnimatedThemeBackground(
   }
   ctx.fill()
   ctx.restore()
+}
+
+function drawConduitBolt(
+  ctx: CanvasRenderingContext2D,
+  state: GyroscopeState,
+  sprites: GyroSpriteBank,
+  p: number,
+  scale: number,
+  palette: GyroPalette
+): void {
+  const origin = state.launchOrigin ?? { x: state.viewportW / 2, y: state.viewportH / 2 - 35 }
+  const target = state.targetAnchor ?? origin
+  const eased = easeOutCubic(clamp01(p))
+  const ox = origin.x
+  const oy = origin.y
+  const tx = target.x
+  const ty = target.y
+  const midX = (ox + tx) * 0.5 + Math.sin(state.elapsed * 9) * 18 * scale
+  const midY = Math.min(oy, ty) - 62 * scale + Math.cos(state.elapsed * 8) * 10 * scale
+
+  const pointAt = (u: number) => {
+    const inv = 1 - u
+    return {
+      x: inv * inv * ox + 2 * inv * u * midX + u * u * tx,
+      y: inv * inv * oy + 2 * inv * u * midY + u * u * ty,
+    }
+  }
+
+  const head = pointAt(eased)
+  const tailStart = Math.max(0, eased - 0.52)
+  const alpha = p < 0.12 ? p / 0.12 : 1
+
+  ctx.save()
+  ctx.beginPath()
+  const steps = 16
+  for (let i = 0; i <= steps; i++) {
+    const u = tailStart + (eased - tailStart) * (i / steps)
+    const pt = pointAt(u)
+    if (i === 0) ctx.moveTo(pt.x, pt.y)
+    else ctx.lineTo(pt.x, pt.y)
+  }
+  ctx.lineCap = "round"
+  strokeDoublePass(ctx, palette.accent, palette.accentBright, 3.2 * scale, alpha * 0.95, 3.4, 0.3)
+
+  ctx.strokeStyle = "#FFFFFF"
+  ctx.lineWidth = 1.6 * scale
+  ctx.globalAlpha = clamp01(alpha)
+  ctx.stroke()
+  ctx.restore()
+
+  // Sprite-baked luminous bolt head
+  drawGlowSprite(ctx, sprites, head.x, head.y, 44 * scale, 0.95 * alpha)
+  ctx.save()
+  ctx.fillStyle = "#FFFFFF"
+  ctx.globalAlpha = clamp01(alpha)
+  ctx.beginPath()
+  ctx.arc(head.x, head.y, 4.5 * scale, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  // Spawn lightweight wake sparks along the bolt path
+  if (state.shockwaveParticles.length < MAX_BURST_SPARKS) {
+    const jitterAngle = state.elapsed * 23 + p * 17
+    const speed = 35 + Math.abs(Math.sin(jitterAngle)) * 85
+    state.shockwaveParticles.push({
+      x: head.x,
+      y: head.y,
+      vx: Math.cos(jitterAngle) * speed,
+      vy: Math.sin(jitterAngle) * speed,
+      size: 1.4 + Math.abs(Math.cos(jitterAngle)) * 1.4,
+      alpha: 0.85,
+      color: state.shockwaveParticles.length % 2 === 0 ? palette.accentBright : palette.secondary,
+    })
+  }
+}
+
+function drawHexSubpathCounterClockwise(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  rotation: number
+): void {
+  // Flat-top hexagon wound counter-clockwise for single-pass evenodd cutout
+  for (let i = 5; i >= 0; i--) {
+    const a = rotation + (i / 6) * Math.PI * 2
+    const hx = cx + Math.cos(a) * radius
+    const hy = cy + Math.sin(a) * radius
+    if (i === 5) ctx.moveTo(hx, hy)
+    else ctx.lineTo(hx, hy)
+  }
+  ctx.closePath()
+}
+
+function drawIrisVeil(
+  ctx: CanvasRenderingContext2D,
+  state: GyroscopeState,
+  sprites: GyroSpriteBank,
+  width: number,
+  height: number,
+  p: number,
+  scale: number,
+  palette: GyroPalette
+): void {
+  const eased = easeOutQuint(clamp01(p))
+  const tx = state.targetAnchor?.x ?? width / 2
+  const ty = state.targetAnchor?.y ?? height / 2
+  const r = eased * state.maxIrisRadius
+  state.irisRadius = r
+  const voidColor = palette.voidBg ?? "#080808"
+  const remaining = clamp01(1 - p)
+  const hexRot = HEX_MAX_ROTATION * eased
+
+  // 1. Single-pass evenodd opaque voidBg veil with circular or hexagonal hole
+  ctx.save()
+  ctx.fillStyle = voidColor
+  ctx.beginPath()
+  ctx.rect(0, 0, width, height)
+  if (r > 0.5) {
+    if (palette.mode === "deep") {
+      drawHexSubpathCounterClockwise(ctx, tx, ty, r, hexRot)
+    } else {
+      ctx.moveTo(tx + r, ty)
+      ctx.arc(tx, ty, r, 0, Math.PI * 2, true)
+    }
+  }
+  ctx.fill("evenodd")
+  ctx.restore()
+
+  // 2. Mode-themed glowing rim around the opening aperture (zero shadowBlur)
+  if (r > 1 && remaining > 0.01) {
+    ctx.save()
+    ctx.beginPath()
+    if (palette.mode === "deep") {
+      drawHexSubpathCounterClockwise(ctx, tx, ty, r, hexRot)
+    } else {
+      ctx.arc(tx, ty, r, 0, Math.PI * 2)
+    }
+    strokeDoublePass(ctx, palette.accent, palette.accentBright, 2.8 * scale, remaining * 0.95, 4.2, 0.3)
+
+    if (r > 18) {
+      ctx.beginPath()
+      if (palette.mode === "deep") {
+        drawHexSubpathCounterClockwise(ctx, tx, ty, r - 12 * scale, hexRot)
+      } else {
+        ctx.arc(tx, ty, r - 12 * scale, 0, Math.PI * 2)
+      }
+      strokeDoublePass(ctx, palette.secondary, palette.secondary, 1.2 * scale, remaining * 0.45, 2.8, 0.2)
+    }
+
+    if (palette.mode === "deep") {
+      ctx.strokeStyle = palette.accentBright
+      ctx.globalAlpha = remaining * 0.72
+      ctx.lineWidth = 1.4 * scale
+      ctx.beginPath()
+      for (let i = 0; i < 6; i++) {
+        const a = hexRot + (i / 6) * Math.PI * 2
+        const x1 = tx + Math.cos(a) * (r + 2 * scale)
+        const y1 = ty + Math.sin(a) * (r + 2 * scale)
+        const x2 = tx + Math.cos(a) * (r + 16 * scale)
+        const y2 = ty + Math.sin(a) * (r + 16 * scale)
+        ctx.moveTo(x1, y1)
+        ctx.lineTo(x2, y2)
+      }
+      ctx.stroke()
+    } else {
+      ctx.fillStyle = palette.accentBright
+      ctx.globalAlpha = remaining * 0.85
+      ctx.beginPath()
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2 + eased * 0.45
+        const offset = (i % 2 === 0 ? 7 : -5) * scale
+        const fx = tx + Math.cos(a) * (r + offset)
+        const fy = ty + Math.sin(a) * (r + offset)
+        const dot = (i % 3 === 0 ? 2.4 : 1.5) * scale
+        ctx.moveTo(fx + dot, fy)
+        ctx.arc(fx, fy, dot, 0, Math.PI * 2)
+      }
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+
+  // 3. Initial impact flash sprite centered on the Hero anchor
+  if (p < 0.45) {
+    const flash = 1 - p / 0.45
+    drawGlowSprite(ctx, sprites, tx, ty, (95 + eased * 180) * scale, flash * 0.85)
+  }
 }
 
 export function drawGyroscope(
@@ -504,9 +913,13 @@ export function drawGyroscope(
   width: number,
   height: number,
   palette: GyroPalette = DEFAULT_GYRO_PALETTE,
-  reducedMotion = false
+  reducedMotion = false,
+  callbacks?: HandoffCallbacks
 ): boolean {
   void isReady
+  state.viewportW = width
+  state.viewportH = height
+
   if (state.lastTime === null) {
     state.lastTime = now
   }
@@ -514,68 +927,138 @@ export function drawGyroscope(
   state.lastTime = now
   state.elapsed += dt
 
+  const sprites = ensureGyroSprites(state, width, height, palette)
   const baseCx = width / 2
   const baseCy = height / 2 - 35
   const minDim = Math.min(width, height)
   const scale = Math.max(0.75, Math.min(1.15, minDim / 650))
 
-  // Smooth pointer parallax and core hover resonance
   const targetOffsetX =
-    state.pointer.active && !reducedMotion
+    state.pointer.active && !reducedMotion && state.handoffPhase === "booting"
       ? ((state.pointer.x - baseCx) / Math.max(1, width * 0.5)) * 14
       : 0
   const targetOffsetY =
-    state.pointer.active && !reducedMotion
+    state.pointer.active && !reducedMotion && state.handoffPhase === "booting"
       ? ((state.pointer.y - baseCy) / Math.max(1, height * 0.5)) * 12
       : 0
   const parallaxEase = 1 - Math.exp(-dt * 6)
   state.offsetX += (targetOffsetX - state.offsetX) * parallaxEase
   state.offsetY += (targetOffsetY - state.offsetY) * parallaxEase
 
-  const cx = baseCx + state.offsetX
-  const cy = baseCy + state.offsetY
+  const cx = state.handoffPhase === "booting" ? baseCx + state.offsetX : (state.launchOrigin?.x ?? baseCx + state.offsetX)
+  const cy = state.handoffPhase === "booting" ? baseCy + state.offsetY : (state.launchOrigin?.y ?? baseCy + state.offsetY)
 
   const distToCore = Math.hypot(state.pointer.x - cx, state.pointer.y - cy)
-  const isHoveringCore = state.pointer.active && distToCore < BASE_RADIUS * 1.45 * scale
+  const isHoveringCore = state.pointer.active && state.handoffPhase === "booting" && distToCore < BASE_RADIUS * 1.45 * scale
   state.pointer.hoverCore += ((isHoveringCore ? 1 : 0) - state.pointer.hoverCore) * (1 - Math.exp(-dt * 8))
 
-  // Staged milestone lock-in flares at 25 / 50 / 75 / 100% with smoothed display progress
   const clampedProgress = Math.max(0, Math.min(100, progress))
   const progressEase = 1 - Math.exp(-dt * 8)
   state.displayProgress += (clampedProgress - state.displayProgress) * progressEase
   if (Math.abs(clampedProgress - state.displayProgress) < 0.05) {
     state.displayProgress = clampedProgress
   }
-  const milestone = clampedProgress >= 95 ? 4 : clampedProgress >= 75 ? 3 : clampedProgress >= 50 ? 2 : clampedProgress >= 25 ? 1 : 0
+  const milestone =
+    clampedProgress >= 95 ? 4 : clampedProgress >= 75 ? 3 : clampedProgress >= 50 ? 2 : clampedProgress >= 25 ? 1 : 0
   if (milestone > state.lastMilestone) {
     state.lastMilestone = milestone
     state.milestoneFlash = 1.0
-    if (!reducedMotion && !state.implosionActive) {
+    if (!reducedMotion && state.handoffPhase === "booting") {
       triggerPulse(state, cx, cy, palette, false)
     }
   }
   state.milestoneFlash = Math.max(0, state.milestoneFlash - dt * 2.4)
   state.burstEnergy = Math.max(0, state.burstEnergy - dt * 1.6)
 
-  const progressRatio = state.displayProgress / 100
-  let speedMultiplier =
-    1 +
-    progressRatio * 1.5 +
-    state.pointer.hoverCore * 0.22 +
-    state.burstEnergy * 1.8
+  // Advance deterministic handoff state machine
+  let inhaleP = 0
+  let arcP = 0
+  let irisP = 0
+  let fireImpactNow = false
 
-  let implosionScale = 1.0
-  let implosionAlpha = 1.0
-
-  if (state.implosionActive) {
-    state.implosionProgress = Math.min(1, state.implosionProgress + dt * 2.8)
-    const p = state.implosionProgress
-    const easedImplode = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2
-    implosionScale = Math.max(0.01, 1 - easedImplode)
-    implosionAlpha = Math.max(0, 1 - easedImplode)
-    speedMultiplier *= 1 + easedImplode * 5.0
+  if (state.handoffPhase === "inhaling") {
+    state.handoffTime += dt
+    inhaleP = clamp01(state.handoffTime / INHALE_DURATION)
+    state.implosionProgress = inhaleP
+    if (state.handoffTime >= INHALE_DURATION) {
+      state.handoffPhase = "arcing"
+      state.handoffTime = 0
+      state.beamActive = true
+      state.beamProgress = 0
+    }
+  } else if (state.handoffPhase === "arcing") {
+    state.handoffTime += dt
+    arcP = clamp01(state.handoffTime / ARC_DURATION)
+    state.beamProgress = arcP
+    if (state.handoffTime >= ARC_DURATION) {
+      state.handoffPhase = "iris"
+      state.handoffTime = 0
+      state.irisRadius = 0
+      fireImpactNow = true
+    }
+  } else if (state.handoffPhase === "iris") {
+    state.handoffTime += dt
+    irisP = clamp01(state.handoffTime / IRIS_DURATION)
+    if (state.handoffTime >= IRIS_DURATION) {
+      state.handoffPhase = "done"
+      ctx.clearRect(0, 0, width, height)
+      if (!state.completedFired) {
+        state.completedFired = true
+        callbacks?.onComplete?.()
+      }
+      return false
+    }
+  } else if (state.handoffPhase === "done") {
+    ctx.clearRect(0, 0, width, height)
+    return false
   }
 
+  ctx.clearRect(0, 0, width, height)
+
+  // IRIS phase: paint single-pass evenodd veil + rim + fading sparks
+  if (state.handoffPhase === "iris") {
+    drawIrisVeil(ctx, state, sprites, width, height, irisP, scale, palette)
+
+    if (state.shockwaveParticles.length > 0) {
+      ctx.save()
+      for (let i = state.shockwaveParticles.length - 1; i >= 0; i--) {
+        const sp = state.shockwaveParticles[i]
+        sp.x += sp.vx * dt
+        sp.y += sp.vy * dt
+        sp.vx *= 1 - dt * 2.2
+        sp.vy *= 1 - dt * 2.2
+        sp.alpha = Math.max(0, sp.alpha - dt * 2.1)
+        if (sp.alpha <= 0.01) {
+          state.shockwaveParticles.splice(i, 1)
+          continue
+        }
+        ctx.fillStyle = sp.color
+        ctx.globalAlpha = sp.alpha
+        ctx.beginPath()
+        ctx.arc(sp.x, sp.y, sp.size * scale, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.globalAlpha = 1
+      ctx.restore()
+    }
+
+    if (fireImpactNow && !state.impactFired) {
+      state.impactFired = true
+      const tx = state.targetAnchor?.x ?? width / 2
+      const ty = state.targetAnchor?.y ?? height / 2
+      callbacks?.onImpact?.(tx, ty)
+    }
+
+    return true
+  }
+
+  const progressRatio = state.displayProgress / 100
+  const easedInhale = state.handoffPhase === "inhaling" ? easeInCubic(inhaleP) : state.handoffPhase === "arcing" ? 1 : 0
+  const speedMultiplier =
+    (1 + progressRatio * 1.5 + state.pointer.hoverCore * 0.22 + state.burstEnergy * 1.8) *
+    (1 + easedInhale * 5.0)
+  const implosionScale = state.handoffPhase === "arcing" ? 0.01 : Math.max(0.01, 1 - easedInhale * 0.94)
+  const implosionAlpha = state.handoffPhase === "arcing" ? 0 : Math.max(0, 1 - easedInhale)
   const effectiveScale = scale * implosionScale
   const motionFactor = reducedMotion ? 0 : 1
 
@@ -585,38 +1068,41 @@ export function drawGyroscope(
   state.gimbalYaw += dt * 0.6 * speedMultiplier * motionFactor
   state.pulsePhase += dt * 3.5 * motionFactor
 
-  if (isOvercharging || state.implosionActive) {
-    state.overchargeIntensity = Math.min(1, state.overchargeIntensity + dt * 3.5)
+  if (isOvercharging || state.handoffPhase !== "booting") {
+    state.overchargeIntensity = Math.min(1, state.overchargeIntensity + dt * 4.5)
   }
 
   const accentBrightRgb = palette.accentBrightRgb ?? palette.primaryRgb
   const secondaryRgb = palette.secondaryRgb ?? palette.accentRgb
-  const voidBgRgb = palette.voidBgRgb ?? "8, 8, 8"
 
-  ctx.clearRect(0, 0, width, height)
+  // 0. Live Animated Theme-Matched Background (motes pull inward during inhale)
+  const bgAlpha = state.handoffPhase === "arcing" ? Math.max(0.18, 1 - arcP * 0.82) : 1
+  ctx.save()
+  ctx.globalAlpha = bgAlpha
+  drawAnimatedThemeBackground(
+    ctx,
+    state,
+    sprites,
+    width,
+    height,
+    dt,
+    palette,
+    reducedMotion,
+    state.handoffPhase === "inhaling" ? { x: cx, y: cy, strength: 0.4 + inhaleP } : undefined
+  )
+  ctx.restore()
 
-  // 0. Live Animated Theme-Matched Background (gently fades out during implosion)
+  // 1. Sprite-baked Center Core Ambient Bloom
   if (implosionAlpha > 0.01) {
-    ctx.save()
-    ctx.globalAlpha = implosionAlpha
-    drawAnimatedThemeBackground(ctx, state, width, height, dt, palette, reducedMotion)
-    ctx.restore()
-  }
-
-  // 1. Ambient Center Core Glow (fades to voidBg)
-  if (implosionAlpha > 0.01) {
-    const hoverGlow = state.pointer.hoverCore * 0.06 + state.milestoneFlash * 0.1 + state.burstEnergy * 0.08
-    const ambientGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, BASE_RADIUS * 1.95 * effectiveScale)
-    const primaryAlpha = (0.06 + progressRatio * 0.05 + state.overchargeIntensity * 0.18 + hoverGlow) * implosionAlpha
-    const accentAlpha = (0.035 + progressRatio * 0.04 + state.overchargeIntensity * 0.16 + hoverGlow) * implosionAlpha
-
-    ambientGlow.addColorStop(0, `rgba(${accentBrightRgb}, ${Math.min(0.48, accentAlpha * 1.4)})`)
-    ambientGlow.addColorStop(0.35, `rgba(${palette.accentRgb}, ${Math.min(0.36, primaryAlpha)})`)
-    ambientGlow.addColorStop(0.7, `rgba(${secondaryRgb}, ${Math.min(0.2, primaryAlpha * 0.35)})`)
-    ambientGlow.addColorStop(1, `rgba(${voidBgRgb}, 0)`)
-
-    ctx.fillStyle = ambientGlow
-    ctx.fillRect(0, 0, width, height)
+    const hoverGlow = state.pointer.hoverCore * 0.08 + state.milestoneFlash * 0.14 + state.burstEnergy * 0.1
+    drawGlowSprite(
+      ctx,
+      sprites,
+      cx,
+      cy,
+      BASE_RADIUS * 1.9 * effectiveScale,
+      (0.24 + progressRatio * 0.18 + state.overchargeIntensity * 0.25 + hoverGlow) * implosionAlpha
+    )
   }
 
   // 2. Inward Particle Vortex
@@ -677,11 +1163,10 @@ export function drawGyroscope(
 
     ctx.beginPath()
     ctx.arc(0, 0, outerR, 0, Math.PI * 2)
-    ctx.strokeStyle = `rgba(${palette.accentBrightRgb ?? palette.primaryRgb}, ${(0.12 + state.pointer.hoverCore * 0.14) * implosionAlpha})`
+    ctx.strokeStyle = `rgba(${accentBrightRgb}, ${(0.12 + state.pointer.hoverCore * 0.14) * implosionAlpha})`
     ctx.lineWidth = 1
     ctx.stroke()
 
-    // Progress-linked outer calibration arc
     ctx.save()
     ctx.rotate(-state.outerAngle * 0.25)
     ctx.setLineDash([4 * effectiveScale, 8 * effectiveScale])
@@ -693,7 +1178,6 @@ export function drawGyroscope(
     ctx.setLineDash([])
     ctx.restore()
 
-    // Subtle hover caliper brackets around the core
     if (state.pointer.hoverCore > 0.02) {
       const brR = outerR + 22 * effectiveScale
       const span = 0.22
@@ -707,7 +1191,6 @@ export function drawGyroscope(
       }
     }
 
-    // Batched rotating tick marks by tier
     ctx.rotate(state.outerAngle)
 
     ctx.beginPath()
@@ -743,24 +1226,17 @@ export function drawGyroscope(
     ctx.lineWidth = 1
     ctx.stroke()
 
-    ctx.shadowColor = palette.accent
-    ctx.shadowBlur = (10 + state.milestoneFlash * 10) * implosionScale
-    ctx.strokeStyle = `rgba(${palette.accentRgb}, ${0.88 * implosionAlpha})`
-    ctx.lineWidth = 2 * implosionScale
     ctx.beginPath()
     ctx.arc(0, 0, outerR, 0, Math.PI * 0.4)
-    ctx.stroke()
+    strokeDoublePass(ctx, palette.accent, palette.accent, 2 * implosionScale, 0.9 * implosionAlpha, 3.2, 0.25)
 
-    ctx.shadowColor = palette.accentBright
-    ctx.strokeStyle = `rgba(${accentBrightRgb}, ${0.92 * implosionAlpha})`
     ctx.beginPath()
     ctx.arc(0, 0, outerR, Math.PI, Math.PI * 1.35)
-    ctx.stroke()
-    ctx.shadowBlur = 0
+    strokeDoublePass(ctx, palette.accentBright, palette.accentBright, 2 * implosionScale, 0.92 * implosionAlpha, 3.2, 0.28)
     ctx.restore()
   }
 
-  // 4. Counter-Spinning Mode-Matched Glyph Orbit Track (Elder Futhark vs Hextech)
+  // 4. Counter-Spinning Mode-Matched Glyph Orbit Track (strokeText halo, zero shadowBlur)
   if (implosionAlpha > 0.01) {
     const glyphs = palette.mode === "deep" ? DEEP_HEXTECH_GLYPHS : QUICK_RUNES
     ctx.save()
@@ -788,7 +1264,6 @@ export function drawGyroscope(
 
     if (!allActive) {
       ctx.fillStyle = `rgba(255, 255, 255, ${0.24 * implosionAlpha})`
-      ctx.shadowBlur = 0
       for (let i = activeRunesCount + 1; i < GLYPH_COUNT; i++) {
         const rx = RUNE_COS[i] * runicR
         const ry = RUNE_SIN[i] * runicR
@@ -801,38 +1276,43 @@ export function drawGyroscope(
     }
 
     const activeLimit = allActive ? GLYPH_COUNT - 1 : Math.min(GLYPH_COUNT - 1, activeRunesCount)
-    ctx.globalAlpha = implosionAlpha
-    ctx.shadowBlur = (7 + state.overchargeIntensity * 10 + state.milestoneFlash * 8) * implosionAlpha
-    ctx.shadowColor = palette.accentBright
-    ctx.fillStyle = palette.accentBright
-    for (let i = 0; i <= activeLimit; i += 2) {
-      const rx = RUNE_COS[i] * runicR
-      const ry = RUNE_SIN[i] * runicR
-      ctx.translate(rx, ry)
-      ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
-      ctx.fillText(glyphs[i], 0, 0)
-      ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
-      ctx.translate(-rx, -ry)
+    const drawGlyphGroup = (start: number, color: string) => {
+      ctx.save()
+      ctx.globalCompositeOperation = "lighter"
+      ctx.strokeStyle = color
+      ctx.lineWidth = 2.4
+      ctx.globalAlpha = clamp01(implosionAlpha * 0.25)
+      for (let i = start; i <= activeLimit; i += 2) {
+        const rx = RUNE_COS[i] * runicR
+        const ry = RUNE_SIN[i] * runicR
+        ctx.translate(rx, ry)
+        ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
+        ctx.strokeText(glyphs[i], 0, 0)
+        ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
+        ctx.translate(-rx, -ry)
+      }
+      ctx.restore()
+
+      ctx.globalAlpha = implosionAlpha
+      ctx.fillStyle = color
+      for (let i = start; i <= activeLimit; i += 2) {
+        const rx = RUNE_COS[i] * runicR
+        const ry = RUNE_SIN[i] * runicR
+        ctx.translate(rx, ry)
+        ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
+        ctx.fillText(glyphs[i], 0, 0)
+        ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
+        ctx.translate(-rx, -ry)
+      }
     }
 
-    ctx.shadowColor = palette.accent
-    ctx.fillStyle = palette.primary
-    for (let i = 1; i <= activeLimit; i += 2) {
-      const rx = RUNE_COS[i] * runicR
-      const ry = RUNE_SIN[i] * runicR
-      ctx.translate(rx, ry)
-      ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
-      ctx.fillText(glyphs[i], 0, 0)
-      ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
-      ctx.translate(-rx, -ry)
-    }
-
-    ctx.shadowBlur = 0
+    drawGlyphGroup(0, palette.accentBright)
+    drawGlyphGroup(1, palette.primary)
     ctx.globalAlpha = 1
     ctx.restore()
   }
 
-  // 5. 3D-Oscillating Gyroscope Gimbal Rings (pointer-biased pitch/yaw)
+  // 5. 3D-Oscillating Gyroscope Gimbal Rings (double-pass additive halo)
   if (implosionAlpha > 0.01) {
     ctx.save()
     ctx.translate(cx, cy)
@@ -847,11 +1327,15 @@ export function drawGyroscope(
     ctx.scale(1, Math.max(0.15, Math.abs(pitchFactor1)))
     ctx.beginPath()
     ctx.arc(0, 0, gimbalR1, 0, Math.PI * 2)
-    ctx.strokeStyle = `rgba(${palette.accentRgb}, ${(0.8 + state.milestoneFlash * 0.2) * implosionAlpha})`
-    ctx.lineWidth = (1.5 + state.pointer.hoverCore * 0.5) * implosionScale
-    ctx.shadowColor = palette.accent
-    ctx.shadowBlur = 8 * implosionScale
-    ctx.stroke()
+    strokeDoublePass(
+      ctx,
+      palette.accent,
+      palette.accent,
+      (1.5 + state.pointer.hoverCore * 0.5) * implosionScale,
+      (0.8 + state.milestoneFlash * 0.2) * implosionAlpha,
+      3.0,
+      0.24
+    )
     ctx.restore()
 
     const gimbalR2 = BASE_RADIUS * 0.52 * effectiveScale
@@ -861,102 +1345,104 @@ export function drawGyroscope(
     ctx.scale(Math.max(0.15, Math.abs(yawFactor2)), 1)
     ctx.beginPath()
     ctx.arc(0, 0, gimbalR2, 0, Math.PI * 2)
-    ctx.strokeStyle = `rgba(${accentBrightRgb}, ${(0.82 + state.pointer.hoverCore * 0.18) * implosionAlpha})`
-    ctx.lineWidth = (1.5 + state.pointer.hoverCore * 0.5) * implosionScale
-    ctx.shadowColor = palette.accentBright
-    ctx.shadowBlur = 8 * implosionScale
-    ctx.stroke()
+    strokeDoublePass(
+      ctx,
+      palette.accentBright,
+      palette.accentBright,
+      (1.5 + state.pointer.hoverCore * 0.5) * implosionScale,
+      (0.82 + state.pointer.hoverCore * 0.18) * implosionAlpha,
+      3.0,
+      0.26
+    )
     ctx.restore()
 
     ctx.restore()
   }
 
-  // 6. Central HexCore Singularity & Rubik Pyramid Wireframe Projection
-  ctx.save()
-  ctx.translate(cx, cy)
-
-  let coreScale =
-    (1 +
-      Math.sin(state.pulsePhase) * 0.08 +
-      state.pointer.hoverCore * 0.14 +
-      state.burstEnergy * 0.22 +
-      state.milestoneFlash * 0.2) *
-    scale
-  if (state.overchargeIntensity > 0) {
-    coreScale = (1 + state.overchargeIntensity * (state.implosionActive ? 1.8 : 1.5)) * scale
-  }
-
-  const beamCount = 8
-  const beamLen =
-    (35 + state.overchargeIntensity * 80 + state.burstEnergy * 28 + state.pointer.hoverCore * 14) *
-    (state.implosionActive ? effectiveScale : scale)
-  ctx.strokeStyle = `rgba(${palette.accentRgb}, ${0.18 + state.overchargeIntensity * 0.55 + state.burstEnergy * 0.25})`
-  ctx.beginPath()
-  for (let i = 0; i < beamCount; i += 2) {
-    const angle = (i / beamCount) * Math.PI * 2 + state.outerAngle * 0.2
-    ctx.moveTo(0, 0)
-    ctx.lineTo(Math.cos(angle) * beamLen, Math.sin(angle) * beamLen)
-  }
-  ctx.lineWidth = 2 * scale
-  ctx.stroke()
-
-  ctx.beginPath()
-  for (let i = 1; i < beamCount; i += 2) {
-    const angle = (i / beamCount) * Math.PI * 2 + state.outerAngle * 0.2
-    ctx.moveTo(0, 0)
-    ctx.lineTo(Math.cos(angle) * beamLen, Math.sin(angle) * beamLen)
-  }
-  ctx.lineWidth = 1 * scale
-  ctx.stroke()
-
-  if (progressRatio > 0.45 && implosionAlpha > 0.05) {
-    const pyramidAlpha = Math.min(1, (progressRatio - 0.45) / 0.35) * implosionAlpha
-    const pySize = 24 * coreScale
-
+  // 6. Central HexCore Singularity (compresses into launch point during inhale)
+  if (state.handoffPhase !== "arcing") {
     ctx.save()
-    ctx.rotate(state.outerAngle * 0.25)
-    ctx.strokeStyle = `rgba(${palette.accentRgb}, ${pyramidAlpha * 0.7})`
-    ctx.lineWidth = 1 * scale
+    ctx.translate(cx, cy)
+
+    let coreScale =
+      (1 +
+        Math.sin(state.pulsePhase) * 0.08 +
+        state.pointer.hoverCore * 0.14 +
+        state.burstEnergy * 0.22 +
+        state.milestoneFlash * 0.2) *
+      scale
+    if (state.handoffPhase === "inhaling") {
+      coreScale = (1 + easedInhale * 0.85) * scale * Math.max(0.35, 1 - easedInhale * 0.55)
+    }
+
+    const beamCount = 8
+    const beamLen =
+      (35 + state.overchargeIntensity * 60 + state.burstEnergy * 28 + state.pointer.hoverCore * 14) *
+      effectiveScale
+    ctx.strokeStyle = `rgba(${palette.accentRgb}, ${0.18 + state.overchargeIntensity * 0.45 + state.burstEnergy * 0.25})`
     ctx.beginPath()
-    ctx.moveTo(0, -pySize)
-    ctx.lineTo(pySize * 0.85, 0)
-    ctx.lineTo(0, pySize)
-    ctx.lineTo(-pySize * 0.85, 0)
-    ctx.closePath()
-    ctx.moveTo(0, -pySize)
-    ctx.lineTo(0, pySize)
-    ctx.moveTo(-pySize * 0.85, 0)
-    ctx.lineTo(pySize * 0.85, 0)
+    for (let i = 0; i < beamCount; i += 2) {
+      const angle = (i / beamCount) * Math.PI * 2 + state.outerAngle * 0.2
+      ctx.moveTo(0, 0)
+      ctx.lineTo(Math.cos(angle) * beamLen, Math.sin(angle) * beamLen)
+    }
+    ctx.lineWidth = 2 * scale
     ctx.stroke()
+
+    ctx.beginPath()
+    for (let i = 1; i < beamCount; i += 2) {
+      const angle = (i / beamCount) * Math.PI * 2 + state.outerAngle * 0.2
+      ctx.moveTo(0, 0)
+      ctx.lineTo(Math.cos(angle) * beamLen, Math.sin(angle) * beamLen)
+    }
+    ctx.lineWidth = 1 * scale
+    ctx.stroke()
+
+    if (progressRatio > 0.45 && implosionAlpha > 0.05) {
+      const pyramidAlpha = Math.min(1, (progressRatio - 0.45) / 0.35) * implosionAlpha
+      const pySize = 24 * coreScale
+
+      ctx.save()
+      ctx.rotate(state.outerAngle * 0.25)
+      ctx.strokeStyle = `rgba(${palette.accentRgb}, ${pyramidAlpha * 0.7})`
+      ctx.lineWidth = 1 * scale
+      ctx.beginPath()
+      ctx.moveTo(0, -pySize)
+      ctx.lineTo(pySize * 0.85, 0)
+      ctx.lineTo(0, pySize)
+      ctx.lineTo(-pySize * 0.85, 0)
+      ctx.closePath()
+      ctx.moveTo(0, -pySize)
+      ctx.lineTo(0, pySize)
+      ctx.moveTo(-pySize * 0.85, 0)
+      ctx.lineTo(pySize * 0.85, 0)
+      ctx.stroke()
+      ctx.restore()
+    }
+
+    drawGlowSprite(ctx, sprites, 0, 0, (42 + state.overchargeIntensity * 34) * coreScale, 0.72)
+
+    const coreSize = 16 * coreScale
+    ctx.save()
+    ctx.rotate(Math.PI / 4 + state.outerAngle * 0.5)
+    ctx.beginPath()
+    ctx.rect(-coreSize / 2, -coreSize / 2, coreSize, coreSize)
+    ctx.fillStyle = `rgba(${palette.accentRgb}, 0.42)`
+    ctx.fill()
+    strokeDoublePass(ctx, palette.accent, palette.accentBright, 2, 0.95, 3.0, 0.28)
+    ctx.restore()
+
+    const innerSize = 9 * coreScale
+    ctx.save()
+    ctx.rotate(Math.PI / 4 - state.runicAngle * 0.5)
+    ctx.beginPath()
+    ctx.rect(-innerSize / 2, -innerSize / 2, innerSize, innerSize)
+    ctx.fillStyle = state.overchargeIntensity > 0.5 ? "#FFFFFF" : palette.accentBright
+    ctx.fill()
+    ctx.restore()
+
     ctx.restore()
   }
-
-  const coreSize = 16 * coreScale
-  ctx.save()
-  ctx.rotate(Math.PI / 4 + state.outerAngle * 0.5)
-  ctx.beginPath()
-  ctx.rect(-coreSize / 2, -coreSize / 2, coreSize, coreSize)
-  ctx.fillStyle = `rgba(${palette.accentRgb}, 0.38)`
-  ctx.strokeStyle = palette.accentBright
-  ctx.lineWidth = 2
-  ctx.shadowColor = palette.accent
-  ctx.shadowBlur = 18 + state.overchargeIntensity * 24 + state.burstEnergy * 14
-  ctx.fill()
-  ctx.stroke()
-  ctx.restore()
-
-  const innerSize = 9 * coreScale
-  ctx.save()
-  ctx.rotate(Math.PI / 4 - state.runicAngle * 0.5)
-  ctx.beginPath()
-  ctx.rect(-innerSize / 2, -innerSize / 2, innerSize, innerSize)
-  ctx.fillStyle = state.overchargeIntensity > 0.5 ? "#FFFFFF" : palette.accentBright
-  ctx.shadowColor = palette.accentBright
-  ctx.shadowBlur = 14 + state.overchargeIntensity * 20
-  ctx.fill()
-  ctx.restore()
-
-  ctx.restore()
 
   // 7. Interactive Click/Tap & Milestone Ripples
   if (state.ripples.length > 0) {
@@ -987,7 +1473,7 @@ export function drawGyroscope(
     ctx.restore()
   }
 
-  // 8. Burst Sparks (shared pool for interactive pulses & shockwaves)
+  // 8. Burst Sparks (shared pool for interactive pulses & conduit wake)
   if (state.shockwaveParticles.length > 0 && !state.shockwaveActive) {
     ctx.save()
     for (let i = state.shockwaveParticles.length - 1; i >= 0; i--) {
@@ -1011,99 +1497,31 @@ export function drawGyroscope(
     ctx.restore()
   }
 
-  // 9. High-Velocity Directed Energy Beam (Handoff to 3D Hero Tile)
-  if (state.implosionActive && state.targetAnchor) {
-    if (state.implosionProgress >= 0.35) {
-      state.beamActive = true
-      state.beamProgress += dt * 3.4
-    }
-
-    if (state.beamActive && state.beamProgress <= 1.25) {
-      const beamP = Math.min(1, state.beamProgress)
-      const beamAlpha = beamP < 0.25 ? beamP / 0.25 : Math.max(0, 1 - (beamP - 0.25) / 0.75)
-
-      const targetX = state.targetAnchor.x
-      const targetY = state.targetAnchor.y
-      const timeSec = now / 1000
-
-      const midX = (cx + targetX) / 2 + Math.sin(timeSec * 12) * 14 * scale
-      const midY = Math.min(cy, targetY) - 54 * scale + Math.cos(timeSec * 10) * 12 * scale
-
-      const headX = (1 - beamP) * (1 - beamP) * cx + 2 * (1 - beamP) * beamP * midX + beamP * beamP * targetX
-      const headY = (1 - beamP) * (1 - beamP) * cy + 2 * (1 - beamP) * beamP * midY + beamP * beamP * targetY
-
-      ctx.save()
-      ctx.beginPath()
-      ctx.moveTo(cx, cy)
-      ctx.quadraticCurveTo(midX, midY, headX, headY)
-      ctx.strokeStyle = `rgba(${palette.accentRgb}, ${beamAlpha * 0.95})`
-      ctx.lineWidth = 6 * scale
-      ctx.shadowColor = palette.accent
-      ctx.shadowBlur = 22
-      ctx.stroke()
-
-      ctx.strokeStyle = `rgba(${accentBrightRgb}, ${beamAlpha * 0.9})`
-      ctx.lineWidth = 3 * scale
-      ctx.shadowColor = palette.accentBright
-      ctx.shadowBlur = 14
-      ctx.stroke()
-
-      ctx.strokeStyle = `rgba(255, 255, 255, ${beamAlpha})`
-      ctx.lineWidth = 1.8 * scale
-      ctx.shadowBlur = 0
-      ctx.stroke()
-
-      ctx.beginPath()
-      ctx.arc(headX, headY, (12 + Math.sin(timeSec * 60) * 6) * scale, 0, Math.PI * 2)
-      ctx.fillStyle = palette.accentBright
-      ctx.shadowColor = palette.accentBright
-      ctx.shadowBlur = 24
-      ctx.fill()
-      ctx.restore()
-
-      if (beamP >= 0.8) {
-        state.impactCoronaProgress += dt * 2.2
-        const coronaP = Math.min(1, state.impactCoronaProgress)
-        const coronaR = coronaP * 260 * scale
-        const coronaAlpha = Math.max(0, 1 - coronaP)
-
-        ctx.save()
-        ctx.beginPath()
-        ctx.arc(targetX, targetY, coronaR, 0, Math.PI * 2)
-        ctx.strokeStyle = `rgba(${accentBrightRgb}, ${coronaAlpha * 0.85})`
-        ctx.lineWidth = Math.max(1.5, (1 - coronaP) * 9 * scale)
-        ctx.shadowColor = palette.accentBright
-        ctx.shadowBlur = 20
-        ctx.stroke()
-
-        ctx.beginPath()
-        ctx.arc(targetX, targetY, coronaR * 0.72, 0, Math.PI * 2)
-        ctx.strokeStyle = `rgba(${secondaryRgb}, ${coronaAlpha * 0.65})`
-        ctx.lineWidth = Math.max(1, (1 - coronaP) * 4 * scale)
-        ctx.shadowBlur = 0
-        ctx.stroke()
-        ctx.restore()
-      }
-    }
+  // 9. Directed Singularity Conduit Bolt (arcing phase)
+  if (state.handoffPhase === "arcing") {
+    drawConduitBolt(ctx, state, sprites, arcP, scale, palette)
   }
 
-  // 10. Supernova Shockwave Simulation (Fallback & Legacy)
+  // 10. Supernova Shockwave Simulation (Legacy helper, zero shadowBlur)
   if (state.shockwaveActive) {
     state.shockwaveProgress += dt * 1.25
     const maxR = Math.sqrt(width * width + height * height) * 0.65
     const currentR = state.shockwaveProgress * maxR
     const alpha = Math.max(0, 1 - state.shockwaveProgress)
 
-    ctx.save()
     ctx.beginPath()
     ctx.arc(cx, cy, currentR, 0, Math.PI * 2)
-    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.9})`
-    ctx.lineWidth = Math.max(2, (1 - state.shockwaveProgress) * 12 * scale)
-    ctx.shadowColor = palette.accent
-    ctx.shadowBlur = 22
-    ctx.stroke()
+    strokeDoublePass(
+      ctx,
+      palette.accent,
+      "#FFFFFF",
+      Math.max(2, (1 - state.shockwaveProgress) * 12 * scale),
+      alpha * 0.9,
+      2.4,
+      0.28
+    )
 
-    ctx.shadowBlur = 0
+    ctx.save()
     ctx.beginPath()
     ctx.arc(cx, cy, Math.max(0, currentR - 15 * scale), 0, Math.PI * 2)
     ctx.strokeStyle = `rgba(${palette.accentRgb}, ${alpha * 0.6})`
