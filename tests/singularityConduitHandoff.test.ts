@@ -3,6 +3,8 @@ try {
   GlobalRegistrator.register()
 } catch {}
 
+import fs from "node:fs"
+import path from "node:path"
 import { describe, it, expect, beforeEach } from "bun:test"
 import {
   initGyroscope,
@@ -216,5 +218,23 @@ describe("gyroscope-engine Single-Shot Singularity Conduit", () => {
     disposeGyroscope(state)
     expect(state.sprites).toBeNull()
     expect(() => disposeGyroscope(state)).not.toThrow()
+  })
+})
+
+describe("Hero3DTile anchor & PolyhedronCanvas 54-pyramid magnetic snap", () => {
+  it("tags Hero3DTile container with data-hero-anchor", () => {
+    const src = fs.readFileSync(
+      path.join(process.cwd(), "components/bento/tiles/Hero3DTile.tsx"),
+      "utf8"
+    )
+    expect(src).toContain("data-hero-anchor")
+  })
+
+  it("removes the parent useEffect in PolyhedronCanvas that clobbers assemblyProgress on isLoaded", () => {
+    const src = fs.readFileSync(
+      path.join(process.cwd(), "components/bento/tiles/PolyhedronCanvas.tsx"),
+      "utf8"
+    )
+    expect(src).not.toMatch(/useEffect\(\(\)\s*=>\s*\{\s*sharedSpellState\.assemblyProgress\s*=\s*1\.0\s*\},\s*\[isLoaded\]\)/)
   })
 })

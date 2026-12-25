@@ -2224,7 +2224,6 @@ export default function PolyhedronCanvas({
   const [isCanvasActive, setIsCanvasActive] = useState(true)
   const [canvasGeneration, setCanvasGeneration] = useState(0)
   const [ready, setReady] = useState(true)
-  const isLoaded = useSiteLoaderStore((s) => s.isLoaded)
   const forceMobile = useContext(ForceMobileContext)
   
 
@@ -2417,11 +2416,6 @@ export default function PolyhedronCanvas({
       }
     }
   }, [])
-
-  // Ensure assembly is full and ready immediately upon load
-  useEffect(() => {
-    sharedSpellState.assemblyProgress = 1.0
-  }, [isLoaded])
 
   // Window command executor sequence (called by our consolidated static TerminalTile)
   const executeCommand = (cmd: string): string => {

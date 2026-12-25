@@ -82,6 +82,7 @@ export function Hero3DTile({
     >
       <div 
         ref={containerRef}
+        data-hero-anchor
         className="w-full h-full min-h-[170px] xs:min-h-[200px] sm:min-h-[280px] md:min-h-0 relative pointer-events-auto overflow-hidden"
         onMouseEnter={() => !isDraggingActive && setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
