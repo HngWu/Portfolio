@@ -95,24 +95,27 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
     }
   },
 
-  drawCover: (ctx, state, p, w, h) => {
+  drawCover: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeInOutQuart(p)
-    const currentR = eased * state.maxRadius * 1.15
+    const isReverse = direction === "reverse"
+    const currentR = isReverse
+      ? (1 - eased * 0.85) * state.maxRadius * 1.15
+      : eased * state.maxRadius * 1.15
     const ox = state.origin.x
     const oy = state.origin.y
     const pal = state.palette
 
     ctx.clearRect(0, 0, w, h)
 
-    ctx.fillStyle = rgba(pal.voidBg, clamp01(p * 1.15))
+    ctx.fillStyle = rgba(pal.voidBg, clamp01(0.14 + p * 1.02))
     ctx.fillRect(0, 0, w, h)
 
     if (currentR > 2) {
       const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, currentR)
-      grad.addColorStop(0, rgba(pal.voidBg, 1))
-      grad.addColorStop(0.65, rgba(pal.accentDeep, clamp01(0.8 * (1 - p * 0.3))))
-      grad.addColorStop(0.9, rgba(pal.accentBright, clamp01(0.85 * p)))
+      grad.addColorStop(0, rgba(pal.voidBg, isReverse ? clamp01(p * 1.2) : 1))
+      grad.addColorStop(0.65, rgba(pal.accentDeep, clamp01(0.76 * (1 - p * 0.3))))
+      grad.addColorStop(0.9, rgba(pal.accentBright, clamp01(0.72 * (1 - Math.max(0, p - 0.7) / 0.3))))
       grad.addColorStop(1, rgba(pal.primary, 0))
 
       ctx.fillStyle = grad
@@ -120,18 +123,15 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
       ctx.arc(ox, oy, currentR, 0, Math.PI * 2)
       ctx.fill()
 
-      ctx.strokeStyle = rgba(pal.accentBright, clamp01(1 - p * 0.3))
-      ctx.lineWidth = 2.5
-      ctx.shadowColor = pal.primary
-      ctx.shadowBlur = 16
+      ctx.strokeStyle = rgba(pal.accentBright, clamp01(0.85 * (1 - p * 0.55)))
+      ctx.lineWidth = 2.2
       ctx.beginPath()
       ctx.arc(ox, oy, currentR, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.shadowBlur = 0
 
       for (let s = 1; s <= 3; s++) {
         const subR = currentR * (s / 4)
-        ctx.strokeStyle = rgba(s % 2 === 0 ? pal.primary : pal.accent, 0.4 * p)
+        ctx.strokeStyle = rgba(s % 2 === 0 ? pal.primary : pal.accent, 0.35 * p * (1 - Math.max(0, p - 0.8) / 0.2))
         ctx.lineWidth = 1.2
         ctx.beginPath()
         ctx.arc(ox, oy, subR, 0, Math.PI * 2)
@@ -139,10 +139,11 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
       }
     }
 
+    const dirSign = isReverse ? -1 : 1
     for (let i = 0; i < state.vortexParticles.length; i++) {
       const pt = state.vortexParticles[i]
       const r = pt.baseRadius * (1 - eased * 0.6)
-      const ang = pt.angle + eased * pt.angularSpeed * 2.5
+      const ang = pt.angle + dirSign * eased * pt.angularSpeed * 2.5
       pt.x = ox + Math.cos(ang) * r
       pt.y = oy + Math.sin(ang) * r
     }
@@ -287,9 +288,10 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
     ctx.shadowBlur = 0
   },
 
-  drawReveal: (ctx, state, p, w, h) => {
+  drawReveal: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeOutQuint(p)
+    const dirSign = direction === "reverse" ? -1 : 1
     const apertureR = eased * state.maxRadius * 1.3
     const ox = state.origin.x
     const oy = state.origin.y
@@ -312,9 +314,9 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
     if (apertureR > 0 && remainingAlpha > 0.01) {
       for (let i = 0; i < state.burstRays.length; i++) {
         const ray = state.burstRays[i]
-        const rayAngle = ray.angle + eased * 0.4
+        const rayAngle = ray.angle + dirSign * eased * 0.4
         const rayLength = apertureR + state.maxRadius * ray.lengthRatio * (1 - p)
-        ctx.strokeStyle = rgba(ray.isAlt ? pal.primary : pal.accentBright, remainingAlpha * 0.78)
+        ctx.strokeStyle = rgba(ray.isAlt ? pal.primary : pal.accentBright, remainingAlpha * 0.72)
         ctx.lineWidth = ray.width * (1 - p * 0.4)
         ctx.beginPath()
         ctx.moveTo(ox + Math.cos(rayAngle) * apertureR, oy + Math.sin(rayAngle) * apertureR)
@@ -322,17 +324,14 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
         ctx.stroke()
       }
 
-      ctx.strokeStyle = rgba(pal.accentBright, remainingAlpha * 0.95)
-      ctx.lineWidth = 3.5
-      ctx.shadowColor = pal.primary
-      ctx.shadowBlur = 20 * remainingAlpha
+      ctx.strokeStyle = rgba(pal.accentBright, remainingAlpha * 0.9)
+      ctx.lineWidth = 3
       ctx.beginPath()
       ctx.arc(ox, oy, apertureR, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.shadowBlur = 0
 
-      ctx.strokeStyle = rgba(pal.accentBright, remainingAlpha * 0.7)
-      ctx.lineWidth = 2
+      ctx.strokeStyle = rgba(pal.accentBright, remainingAlpha * 0.6)
+      ctx.lineWidth = 1.6
       ctx.beginPath()
       ctx.moveTo(ox, 0)
       ctx.lineTo(ox, Math.max(0, oy - apertureR))
@@ -345,5 +344,12 @@ export const arcaneRenderer: PresetRenderer<ArcaneState> = {
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = 1
     ctx.shadowBlur = 0
+  },
+
+  updateOrigin: (state, origin, w, h) => {
+    state.origin = origin
+    const dx = Math.max(origin.x, w - origin.x)
+    const dy = Math.max(origin.y, h - origin.y)
+    state.maxRadius = Math.sqrt(dx * dx + dy * dy) + 100
   },
 }

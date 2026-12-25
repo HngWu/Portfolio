@@ -4,7 +4,11 @@ import * as React from "react"
 import { useRouter } from "next/navigation"
 import { useViewModeStore } from "@/store/useViewModeStore"
 import { usePageTransitionsStore } from "@/store/usePageTransitionsStore"
-import { useNavigationStore, type OriginRect } from "@/store/useNavigationStore"
+import {
+  normalizePath,
+  useNavigationStore,
+  type OriginRect,
+} from "@/store/useNavigationStore"
 import { emitBackgroundEvent } from "@/lib/background/events"
 
 const EXTERNAL_LINK_REGEX = /^(https?:|\/\/|mailto:|tel:)/i
@@ -22,6 +26,10 @@ export function usePageTransition(): UsePageTransitionReturn {
   const setTargetPath = useNavigationStore((s) => s.setTargetPath)
   const setOriginRect = useNavigationStore((s) => s.setOriginRect)
   const setOriginTileId = useNavigationStore((s) => s.setOriginTileId)
+  const setTransitionDirection = useNavigationStore((s) => s.setTransitionDirection)
+  const setReturnSourcePath = useNavigationStore((s) => s.setReturnSourcePath)
+  const setLastHomeTileId = useNavigationStore((s) => s.setLastHomeTileId)
+  const setHomeEntryMode = useNavigationStore((s) => s.setHomeEntryMode)
 
   const navigateWithTransition = React.useCallback(
     (path: string, originEl?: Element | null) => {
@@ -61,17 +69,28 @@ export function usePageTransition(): UsePageTransitionReturn {
         // Ignored if prefetching is unavailable
       }
 
+      const currentBasePath =
+        typeof window !== "undefined" ? normalizePath(window.location.pathname) : "/"
+      const targetBasePath = normalizePath(path)
+      const isReturnHome = targetBasePath === "/" && currentBasePath !== "/"
+      const isLeavingHome = currentBasePath === "/" && targetBasePath !== "/"
+      const direction = isReturnHome ? "reverse" : "forward"
+
       // Feature detection and accessibility checks
       const prefersReduced =
         typeof window !== "undefined" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
       if (prefersReduced) {
+        setTransitionDirection("forward")
+        setReturnSourcePath(null)
+        setHomeEntryMode("initial")
         router.push(targetUrl)
         return
       }
 
-      const { preset } = resolveTransition(path, mode)
+      // Reverse-match the subpage being left when returning home
+      const { preset } = resolveTransition(isReturnHome ? currentBasePath : path, mode)
 
       // 4. Validate origin element bounds with defensive error handling
       let originRect: OriginRect | null = null
@@ -107,8 +126,22 @@ export function usePageTransition(): UsePageTransitionReturn {
         }
       }
 
+      // Persist home tile lineage so returning home can unwind directly into it
+      if (isLeavingHome) {
+        setLastHomeTileId(originTileId)
+        setReturnSourcePath(null)
+        setHomeEntryMode("initial")
+      } else if (isReturnHome) {
+        setReturnSourcePath(currentBasePath)
+        setHomeEntryMode("return")
+      } else {
+        setLastHomeTileId(null)
+        setReturnSourcePath(null)
+        setHomeEntryMode("initial")
+      }
+
       // Orchestrate page transition via UnifiedTransitionOverlay
-      if (originRect) {
+      if (originRect && !isReturnHome) {
         emitBackgroundEvent({
           type: "shockwave",
           x: originRect.left + originRect.width / 2,
@@ -116,6 +149,7 @@ export function usePageTransition(): UsePageTransitionReturn {
           kind: "nav",
         })
       }
+      setTransitionDirection(direction)
       setOriginRect(originRect)
       setOriginTileId(originTileId)
       setActivePreset(preset)
@@ -123,8 +157,7 @@ export function usePageTransition(): UsePageTransitionReturn {
       setPageLoaded(false)
       setCurtainState("covering")
 
-      // Trigger route swap
-      router.push(targetUrl)
+      // Route swap is deferred to UnifiedTransitionOverlay at full occlusion.
     },
     [
       router,
@@ -135,6 +168,10 @@ export function usePageTransition(): UsePageTransitionReturn {
       setTargetPath,
       setOriginRect,
       setOriginTileId,
+      setTransitionDirection,
+      setReturnSourcePath,
+      setLastHomeTileId,
+      setHomeEntryMode,
     ]
   )
 

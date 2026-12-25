@@ -116,25 +116,29 @@ export const singularityRenderer: PresetRenderer<SingularityState> = {
     }
   },
 
-  drawCover: (ctx, state, p, w, h) => {
+  drawCover: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeInOutQuart(p)
-    const currentR = eased * state.maxRadius * 1.15
+    const isReverse = direction === "reverse"
+    const currentR = isReverse
+      ? (1 - eased * 0.88) * state.maxRadius * 1.15
+      : eased * state.maxRadius * 1.15
     const ox = state.origin.x
     const oy = state.origin.y
     const pal = state.palette
 
     ctx.clearRect(0, 0, w, h)
 
-    // Theme-tinted backdrop expanding with progress
-    ctx.fillStyle = rgba(pal.voidBg, clamp01(p * 1.12))
+    // Smooth theme-tinted backdrop reaching opaque cleanly before holding phase
+    ctx.fillStyle = rgba(pal.voidBg, clamp01(0.14 + p * 1.02))
     ctx.fillRect(0, 0, w, h)
 
     if (currentR > 1) {
+      const edgeFade = clamp01(1 - Math.max(0, p - 0.78) / 0.22)
       const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, currentR)
-      grad.addColorStop(0, rgba(pal.voidBg, 1))
-      grad.addColorStop(0.65, rgba(pal.accentDeep, clamp01(0.75 * (1 - p * 0.3))))
-      grad.addColorStop(0.92, rgba(pal.accentBright, clamp01(0.85 * p)))
+      grad.addColorStop(0, rgba(pal.voidBg, isReverse ? clamp01(p * 1.2) : 1))
+      grad.addColorStop(0.65, rgba(pal.accentDeep, clamp01(0.7 * (1 - p * 0.35))))
+      grad.addColorStop(0.92, rgba(pal.accentBright, clamp01(0.75 * edgeFade)))
       grad.addColorStop(1, rgba(pal.accent, 0))
 
       ctx.fillStyle = grad
@@ -142,24 +146,22 @@ export const singularityRenderer: PresetRenderer<SingularityState> = {
       ctx.arc(ox, oy, currentR, 0, Math.PI * 2)
       ctx.fill()
 
-      ctx.strokeStyle = rgba(pal.accentBright, clamp01(1 - p * 0.35))
-      ctx.lineWidth = 2.5
-      ctx.shadowColor = pal.accent
-      ctx.shadowBlur = 16
+      ctx.strokeStyle = rgba(pal.accentBright, clamp01(0.85 * edgeFade))
+      ctx.lineWidth = 2.2
       ctx.beginPath()
       ctx.arc(ox, oy, currentR, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.shadowBlur = 0
     }
 
+    const dirSign = isReverse ? -1 : 1
     for (let i = 0; i < state.particles.length; i++) {
       const pt = state.particles[i]
       const dist = pt.distance * (1 - eased * 0.6)
-      const curAngle = pt.angle + eased * pt.angularSpeed * 2
+      const curAngle = pt.angle + dirSign * eased * pt.angularSpeed * 2
       pt.x = ox + Math.cos(curAngle) * dist
       pt.y = oy + Math.sin(curAngle) * dist
     }
-    drawBatchedCircleParticles(ctx, state.particles, pal.accentBright, pal.accentSoft, clamp01(p * 1.2))
+    drawBatchedCircleParticles(ctx, state.particles, pal.accentBright, pal.accentSoft, clamp01(p * 1.15))
 
     ctx.restore()
     ctx.globalCompositeOperation = "source-over"
@@ -293,9 +295,10 @@ export const singularityRenderer: PresetRenderer<SingularityState> = {
     ctx.shadowBlur = 0
   },
 
-  drawReveal: (ctx, state, p, w, h) => {
+  drawReveal: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeOutQuint(p)
+    const dirSign = direction === "reverse" ? -1 : 1
     const apertureR = eased * state.maxRadius * 1.25
     const ox = state.origin.x
     const oy = state.origin.y
@@ -316,19 +319,16 @@ export const singularityRenderer: PresetRenderer<SingularityState> = {
 
     ctx.globalCompositeOperation = "source-over"
     if (apertureR > 0 && remainingAlpha > 0.01) {
-      ctx.strokeStyle = rgba(pal.accentBright, remainingAlpha * 0.95)
-      ctx.lineWidth = 3
-      ctx.shadowColor = pal.accent
-      ctx.shadowBlur = 18 * remainingAlpha
+      ctx.strokeStyle = rgba(pal.accentBright, remainingAlpha * 0.9)
+      ctx.lineWidth = 2.6
       ctx.beginPath()
       ctx.arc(ox, oy, apertureR, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.shadowBlur = 0
 
       // Soft trailing secondary halo ring
       if (apertureR > 16) {
-        ctx.strokeStyle = rgba(pal.secondary, remainingAlpha * 0.45)
-        ctx.lineWidth = 1.5
+        ctx.strokeStyle = rgba(pal.secondary, remainingAlpha * 0.42)
+        ctx.lineWidth = 1.4
         ctx.beginPath()
         ctx.arc(ox, oy, apertureR - 12, 0, Math.PI * 2)
         ctx.stroke()
@@ -337,7 +337,7 @@ export const singularityRenderer: PresetRenderer<SingularityState> = {
       const sparkCount = Math.min(state.particles.length, 36)
       for (let i = 0; i < sparkCount; i++) {
         const pt = state.particles[i]
-        const sparkAngle = pt.angle + eased * 2.5
+        const sparkAngle = pt.angle + dirSign * eased * 2.5
         const sparkR = apertureR + (i % 2 === 0 ? 8 : -8) * (1 - p)
         pt.x = ox + Math.cos(sparkAngle) * sparkR
         pt.y = oy + Math.sin(sparkAngle) * sparkR
@@ -355,5 +355,12 @@ export const singularityRenderer: PresetRenderer<SingularityState> = {
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = 1
     ctx.shadowBlur = 0
+  },
+
+  updateOrigin: (state, origin, w, h) => {
+    state.origin = origin
+    const dx = Math.max(origin.x, w - origin.x)
+    const dy = Math.max(origin.y, h - origin.y)
+    state.maxRadius = Math.sqrt(dx * dx + dy * dy) + 80
   },
 }

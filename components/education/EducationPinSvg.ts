@@ -70,7 +70,8 @@ export function createMarkerHtml(
   index: number,
   isActive: boolean = false,
   thumbnail?: string,
-  theme: "light" | "dark" | "auto" = "dark"
+  theme: "light" | "dark" | "auto" = "dark",
+  enterDelayMs: number = 0
 ): string {
   const config = TYPE_CONFIGS[type] || TYPE_CONFIGS.degree;
   const pinColor = config.pinColor;
@@ -106,7 +107,7 @@ export function createMarkerHtml(
   const themeClass = theme === "light" ? "marker-theme-light" : "marker-theme-dark";
 
   return `
-    <div class="education-custom-marker ${isActive ? "is-active" : ""} ${themeClass}" data-type="${type}" style="--pin-color: ${pinColor}; --glow-color: ${glowColor};">
+    <div class="education-custom-marker ${isActive ? "is-active" : ""} ${themeClass}" data-type="${type}" style="--pin-color: ${pinColor}; --glow-color: ${glowColor}; --enter-delay: ${Math.max(0, enterDelayMs)}ms;">
       <div class="marker-pulse-ring"></div>
       <div class="marker-pin-body">
         <div class="marker-index-badge">${index + 1}</div>

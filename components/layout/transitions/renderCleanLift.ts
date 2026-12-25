@@ -66,33 +66,47 @@ export const cleanLiftRenderer: PresetRenderer<CleanLiftState> = {
     }
   },
 
-  drawCover: (ctx, state, p, w, h) => {
+  drawCover: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeInOutQuart(p)
-    const leadY = h * (1 - eased)
     const pal = state.palette
+    const isReverse = direction === "reverse"
+    const veilAlpha = clamp01(0.18 + p * 0.94)
 
     ctx.clearRect(0, 0, w, h)
 
-    if (leadY < h) {
-      const coverHeight = h - leadY
-      ctx.fillStyle = rgba(pal.voidBg, clamp01(p * 1.2))
-      ctx.fillRect(0, leadY, w, coverHeight)
+    if (isReverse) {
+      // Top-down descending veil for smooth return home
+      const coverBottom = h * eased
+      if (coverBottom > 0) {
+        ctx.fillStyle = rgba(pal.voidBg, veilAlpha)
+        ctx.fillRect(0, 0, w, coverBottom)
 
-      const edgeGrad = ctx.createLinearGradient(0, leadY - 14, 0, leadY + 20)
-      edgeGrad.addColorStop(0, rgba(pal.accentBright, 0))
-      edgeGrad.addColorStop(0.45, rgba(pal.accentBright, 0.22))
-      edgeGrad.addColorStop(1, rgba(pal.accent, 0))
+        const edgeFade = clamp01(1 - Math.max(0, p - 0.8) / 0.2)
+        const edgeGrad = ctx.createLinearGradient(0, coverBottom - 26, 0, coverBottom + 24)
+        edgeGrad.addColorStop(0, rgba(pal.accent, 0))
+        edgeGrad.addColorStop(0.5, rgba(pal.accentBright, 0.2 * edgeFade))
+        edgeGrad.addColorStop(1, rgba(pal.accentBright, 0))
 
-      ctx.fillStyle = edgeGrad
-      ctx.fillRect(0, leadY - 14, w, 34)
+        ctx.fillStyle = edgeGrad
+        ctx.fillRect(0, coverBottom - 26, w, 50)
+      }
+    } else {
+      const leadY = h * (1 - eased)
+      if (leadY < h) {
+        const coverHeight = h - leadY
+        ctx.fillStyle = rgba(pal.voidBg, veilAlpha)
+        ctx.fillRect(0, leadY, w, coverHeight)
 
-      ctx.strokeStyle = rgba(pal.accentBright, 0.32 * p)
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(0, leadY)
-      ctx.lineTo(w, leadY)
-      ctx.stroke()
+        const edgeFade = clamp01(1 - Math.max(0, p - 0.8) / 0.2)
+        const edgeGrad = ctx.createLinearGradient(0, leadY - 22, 0, leadY + 26)
+        edgeGrad.addColorStop(0, rgba(pal.accentBright, 0))
+        edgeGrad.addColorStop(0.45, rgba(pal.accentBright, 0.22 * edgeFade))
+        edgeGrad.addColorStop(1, rgba(pal.accent, 0))
+
+        ctx.fillStyle = edgeGrad
+        ctx.fillRect(0, leadY - 22, w, 48)
+      }
     }
 
     ctx.restore()
@@ -147,46 +161,71 @@ export const cleanLiftRenderer: PresetRenderer<CleanLiftState> = {
     ctx.shadowBlur = 0
   },
 
-  drawReveal: (ctx, state, p, w, h) => {
+  drawReveal: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeCubicBezier016(p)
-    const bottomY = h * (1 - eased)
     const remainingAlpha = clamp01(1 - p)
     const pal = state.palette
+    const isReverse = direction === "reverse"
 
     ctx.clearRect(0, 0, w, h)
 
-    if (bottomY > 0) {
-      ctx.fillStyle = pal.voidBg
-      ctx.fillRect(0, 0, w, bottomY)
+    if (isReverse) {
+      // Descend downward to uncover home from the top smoothly
+      const topY = h * eased
+      if (topY < h) {
+        ctx.fillStyle = pal.voidBg
+        ctx.fillRect(0, topY, w, h - topY)
 
-      const currentDotY = h - 45 - (h - bottomY)
-      if (currentDotY > 0 && currentDotY < bottomY - 10) {
-        ctx.fillStyle = pal.accent
-        for (let i = 0; i < state.microGridDots.length; i++) {
-          const dot = state.microGridDots[i]
-          if (dot.x >= w - 32) break
-          ctx.globalAlpha = clamp01(dot.baseAlpha * remainingAlpha * 0.45)
-          ctx.fillRect(dot.x - 0.75, currentDotY - 0.75, 1.5, 1.5)
+        const currentDotY = topY + 38
+        if (currentDotY > topY + 8 && currentDotY < h - 10) {
+          ctx.fillStyle = pal.accent
+          for (let i = 0; i < state.microGridDots.length; i++) {
+            const dot = state.microGridDots[i]
+            if (dot.x >= w - 32) break
+            ctx.globalAlpha = clamp01(dot.baseAlpha * remainingAlpha * 0.42)
+            ctx.fillRect(dot.x - 0.75, currentDotY - 0.75, 1.5, 1.5)
+          }
+          ctx.globalAlpha = 1
         }
-        ctx.globalAlpha = 1
+
+        if (remainingAlpha > 0.01) {
+          const edgeGrad = ctx.createLinearGradient(0, topY - 14, 0, topY + 26)
+          edgeGrad.addColorStop(0, rgba(pal.accent, 0))
+          edgeGrad.addColorStop(0.4, rgba(pal.accentBright, 0.22 * remainingAlpha))
+          edgeGrad.addColorStop(1, rgba(pal.accentBright, 0))
+
+          ctx.fillStyle = edgeGrad
+          ctx.fillRect(0, topY - 14, w, 40)
+        }
       }
+    } else {
+      const bottomY = h * (1 - eased)
+      if (bottomY > 0) {
+        ctx.fillStyle = pal.voidBg
+        ctx.fillRect(0, 0, w, bottomY)
 
-      if (remainingAlpha > 0.01) {
-        const edgeGrad = ctx.createLinearGradient(0, bottomY - 18, 0, bottomY + 10)
-        edgeGrad.addColorStop(0, rgba(pal.accentBright, 0))
-        edgeGrad.addColorStop(0.7, rgba(pal.accentBright, 0.22 * remainingAlpha))
-        edgeGrad.addColorStop(1, rgba(pal.accent, 0))
+        const currentDotY = h - 45 - (h - bottomY)
+        if (currentDotY > 0 && currentDotY < bottomY - 10) {
+          ctx.fillStyle = pal.accent
+          for (let i = 0; i < state.microGridDots.length; i++) {
+            const dot = state.microGridDots[i]
+            if (dot.x >= w - 32) break
+            ctx.globalAlpha = clamp01(dot.baseAlpha * remainingAlpha * 0.45)
+            ctx.fillRect(dot.x - 0.75, currentDotY - 0.75, 1.5, 1.5)
+          }
+          ctx.globalAlpha = 1
+        }
 
-        ctx.fillStyle = edgeGrad
-        ctx.fillRect(0, bottomY - 18, w, 28)
+        if (remainingAlpha > 0.01) {
+          const edgeGrad = ctx.createLinearGradient(0, bottomY - 24, 0, bottomY + 14)
+          edgeGrad.addColorStop(0, rgba(pal.accentBright, 0))
+          edgeGrad.addColorStop(0.65, rgba(pal.accentBright, 0.22 * remainingAlpha))
+          edgeGrad.addColorStop(1, rgba(pal.accent, 0))
 
-        ctx.strokeStyle = rgba(pal.accentBright, 0.34 * remainingAlpha)
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.moveTo(0, bottomY)
-        ctx.lineTo(w, bottomY)
-        ctx.stroke()
+          ctx.fillStyle = edgeGrad
+          ctx.fillRect(0, bottomY - 24, w, 38)
+        }
       }
     }
 
@@ -194,5 +233,9 @@ export const cleanLiftRenderer: PresetRenderer<CleanLiftState> = {
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = 1
     ctx.shadowBlur = 0
+  },
+
+  updateOrigin: (state, origin) => {
+    state.origin = origin
   },
 }

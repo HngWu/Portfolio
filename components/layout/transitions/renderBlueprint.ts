@@ -57,41 +57,47 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     }
   },
 
-  drawCover: (ctx, state, p, w, h) => {
+  drawCover: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeInOutQuart(p)
-    const scanX = eased * w
+    const isReverse = direction === "reverse"
+    const scanX = isReverse ? w * (1 - eased) : eased * w
+    const coverStartX = isReverse ? scanX : 0
+    const coverWidth = isReverse ? w - scanX : scanX
     const pal = state.palette
 
     ctx.clearRect(0, 0, w, h)
 
-    ctx.fillStyle = rgba(pal.voidBg, clamp01(p * 1.2))
+    ctx.fillStyle = rgba(pal.voidBg, clamp01(0.16 + p * 0.96))
     ctx.fillRect(0, 0, w, h)
 
-    if (scanX > 2) {
+    if (coverWidth > 2) {
+      const startGridX = isReverse ? Math.ceil(scanX / state.gridSpacing) * state.gridSpacing : 0
+      const endGridX = isReverse ? w : scanX
       ctx.strokeStyle = rgba(pal.accentBright, 0.08 * p)
       ctx.lineWidth = 1
       ctx.beginPath()
-      for (let x = 0; x <= scanX; x += state.gridSpacing) {
+      for (let x = startGridX; x <= endGridX; x += state.gridSpacing) {
         ctx.moveTo(x, 0)
         ctx.lineTo(x, h)
       }
       for (let y = 0; y <= h; y += state.gridSpacing) {
-        ctx.moveTo(0, y)
-        ctx.lineTo(scanX, y)
+        ctx.moveTo(coverStartX, y)
+        ctx.lineTo(coverStartX + coverWidth, y)
       }
       ctx.stroke()
 
+      const startMajorX = isReverse ? Math.ceil(scanX / state.majorGridSpacing) * state.majorGridSpacing : 0
       ctx.strokeStyle = rgba(pal.accent, 0.2 * p)
       ctx.lineWidth = 1.2
       ctx.beginPath()
-      for (let x = 0; x <= scanX; x += state.majorGridSpacing) {
+      for (let x = startMajorX; x <= endGridX; x += state.majorGridSpacing) {
         ctx.moveTo(x, 0)
         ctx.lineTo(x, h)
       }
       for (let y = 0; y <= h; y += state.majorGridSpacing) {
-        ctx.moveTo(0, y)
-        ctx.lineTo(scanX, y)
+        ctx.moveTo(coverStartX, y)
+        ctx.lineTo(coverStartX + coverWidth, y)
       }
       ctx.stroke()
     }
@@ -99,46 +105,45 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     const rulerAlpha = clamp01(p * 1.5)
     if (rulerAlpha > 0.01) {
       ctx.fillStyle = rgba(pal.voidBg, 0.88 * rulerAlpha)
-      ctx.fillRect(0, 0, scanX, 22)
+      ctx.fillRect(coverStartX, 0, coverWidth, 22)
       ctx.fillRect(0, 0, 22, h)
 
       ctx.strokeStyle = rgba(pal.accent, 0.34 * rulerAlpha)
       ctx.lineWidth = 1
       ctx.beginPath()
-      ctx.moveTo(0, 22)
-      ctx.lineTo(scanX, 22)
+      ctx.moveTo(coverStartX, 22)
+      ctx.lineTo(coverStartX + coverWidth, 22)
       ctx.moveTo(22, 0)
       ctx.lineTo(22, h)
       ctx.stroke()
 
       ctx.strokeStyle = rgba(pal.accentBright, 0.45 * rulerAlpha)
       ctx.beginPath()
-      for (let x = 30; x <= scanX; x += 10) {
+      const startTickX = isReverse ? Math.max(30, Math.ceil(scanX / 10) * 10) : 30
+      const endTickX = isReverse ? w : scanX
+      for (let x = startTickX; x <= endTickX; x += 10) {
         ctx.moveTo(x, 22)
         ctx.lineTo(x, 22 - (x % 50 === 0 ? 8 : 4))
       }
       ctx.stroke()
     }
 
-    if (scanX > 0 && scanX < w + 20) {
-      const beamGrad = ctx.createLinearGradient(scanX - 25, 0, scanX + 15, 0)
+    if (scanX > -20 && scanX < w + 20) {
+      const edgeFade = clamp01(1 - Math.max(0, p - 0.82) / 0.18)
+      const beamGrad = ctx.createLinearGradient(scanX - 25, 0, scanX + 25, 0)
       beamGrad.addColorStop(0, rgba(pal.accentBright, 0))
-      beamGrad.addColorStop(0.65, rgba(pal.accent, 0.28))
-      beamGrad.addColorStop(0.95, rgba(pal.text, 0.95))
+      beamGrad.addColorStop(0.5, rgba(pal.accent, 0.28 * edgeFade))
       beamGrad.addColorStop(1, rgba(pal.accentBright, 0))
 
       ctx.fillStyle = beamGrad
-      ctx.fillRect(scanX - 25, 0, 40, h)
+      ctx.fillRect(scanX - 25, 0, 50, h)
 
-      ctx.strokeStyle = rgba(pal.text, 0.95)
-      ctx.lineWidth = 2
-      ctx.shadowColor = pal.accentBright
-      ctx.shadowBlur = 14
+      ctx.strokeStyle = rgba(pal.text, 0.9 * edgeFade)
+      ctx.lineWidth = 1.8
       ctx.beginPath()
       ctx.moveTo(scanX, 0)
       ctx.lineTo(scanX, h)
       ctx.stroke()
-      ctx.shadowBlur = 0
     }
 
     ctx.restore()
@@ -278,10 +283,12 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     ctx.shadowBlur = 0
   },
 
-  drawReveal: (ctx, state, p, w, h) => {
+  drawReveal: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeOutQuint(p)
-    const clearX = eased * w
+    const isReverse = direction === "reverse"
+    const clearW = eased * w
+    const edgeX = isReverse ? w - clearW : clearW
     const remainingAlpha = clamp01(1 - p)
     const pal = state.palette
 
@@ -290,38 +297,54 @@ export const blueprintRenderer: PresetRenderer<BlueprintState> = {
     ctx.fillStyle = pal.voidBg
     ctx.fillRect(0, 0, w, h)
 
-    if (clearX > 0) {
+    if (clearW > 0) {
       ctx.globalCompositeOperation = "destination-out"
       ctx.beginPath()
-      ctx.rect(0, 0, clearX, h)
+      if (isReverse) {
+        ctx.rect(edgeX, 0, clearW, h)
+      } else {
+        ctx.rect(0, 0, clearW, h)
+      }
       ctx.fill()
     }
 
     ctx.globalCompositeOperation = "source-over"
-    if (clearX > 0 && clearX < w + 20 && remainingAlpha > 0.01) {
-      const edgeGrad = ctx.createLinearGradient(clearX - 20, 0, clearX + 10, 0)
+    if (clearW > 0 && edgeX > -20 && edgeX < w + 20 && remainingAlpha > 0.01) {
+      const edgeGrad = ctx.createLinearGradient(edgeX - 24, 0, edgeX + 24, 0)
       edgeGrad.addColorStop(0, rgba(pal.accentBright, 0))
-      edgeGrad.addColorStop(0.7, rgba(pal.accent, 0.3 * remainingAlpha))
-      edgeGrad.addColorStop(0.95, rgba(pal.text, 0.9 * remainingAlpha))
+      edgeGrad.addColorStop(0.5, rgba(pal.accent, 0.28 * remainingAlpha))
       edgeGrad.addColorStop(1, rgba(pal.accentBright, 0))
 
       ctx.fillStyle = edgeGrad
-      ctx.fillRect(clearX - 20, 0, 30, h)
+      ctx.fillRect(edgeX - 24, 0, 48, h)
 
-      ctx.strokeStyle = rgba(pal.text, 0.95 * remainingAlpha)
-      ctx.lineWidth = 2.5
-      ctx.shadowColor = pal.accentBright
-      ctx.shadowBlur = 16 * remainingAlpha
+      ctx.strokeStyle = rgba(pal.text, 0.9 * remainingAlpha)
+      ctx.lineWidth = 2
       ctx.beginPath()
-      ctx.moveTo(clearX, 0)
-      ctx.lineTo(clearX, h)
+      ctx.moveTo(edgeX, 0)
+      ctx.lineTo(edgeX, h)
       ctx.stroke()
-      ctx.shadowBlur = 0
+
+      // Brief origin reticle lock on return to Projects tile
+      if (isReverse) {
+        const ox = state.origin.x
+        const oy = state.origin.y
+        const reticleR = 26 + eased * 40
+        ctx.strokeStyle = rgba(pal.accentBright, 0.55 * remainingAlpha)
+        ctx.lineWidth = 1.4
+        ctx.beginPath()
+        ctx.arc(ox, oy, reticleR, 0, Math.PI * 2)
+        ctx.stroke()
+      }
     }
 
     ctx.restore()
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = 1
     ctx.shadowBlur = 0
+  },
+
+  updateOrigin: (state, origin) => {
+    state.origin = origin
   },
 }

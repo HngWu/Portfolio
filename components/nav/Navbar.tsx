@@ -12,12 +12,18 @@ import { Logo } from "@/components/ui/Logo"
 import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
 import { usePageTransition } from "@/hooks/usePageTransition"
 import { useViewModeStore } from "@/store/useViewModeStore"
+import { useNavigationStore } from "@/store/useNavigationStore"
 
 export function Navbar() {
   const pathname = usePathname()
   const isLoaded = useSiteLoaderStore((s) => s.isLoaded)
   const { navigateWithTransition } = usePageTransition()
   const mode = useViewModeStore((s) => s.mode)
+  const homeEntryMode = useNavigationStore((s) => s.homeEntryMode)
+  const curtainState = useNavigationStore((s) => s.curtainState)
+  const isReturningHome = homeEntryMode === "return"
+  const revealReady =
+    !isReturningHome || curtainState === "revealing" || curtainState === "idle"
 
   // Performance: use ref-based tilt to avoid React re-renders on every mouse move.
   // Only isHovered triggers a re-render (for Logo prop), and only on enter/leave (not move).
@@ -83,9 +89,16 @@ export function Navbar() {
 
   return (
     <motion.header
-      initial={{ opacity: 0, y: -24 }}
-      animate={{ opacity: isLoaded ? 1 : 0, y: isLoaded ? 0 : -24 }}
-      transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1], delay: 0.18 }}
+      initial={isReturningHome ? { opacity: 0, y: -8 } : { opacity: 0, y: -24 }}
+      animate={{
+        opacity: isLoaded && revealReady ? 1 : 0,
+        y: isLoaded && revealReady ? 0 : isReturningHome ? -8 : -24,
+      }}
+      transition={
+        isReturningHome
+          ? { duration: 0.3, ease: [0.22, 1, 0.36, 1], delay: 0 }
+          : { duration: 0.55, ease: [0.16, 1, 0.3, 1], delay: 0.18 }
+      }
       className="fixed top-3 left-3 right-3 sm:top-6 sm:left-6 sm:right-6 z-50 flex justify-between items-center pointer-events-none select-none"
     >
       {/* Brand Logo / Back Button */}

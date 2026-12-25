@@ -111,23 +111,27 @@ export const matrixRenderer: PresetRenderer<MatrixState> = {
     }
   },
 
-  drawCover: (ctx, state, p, w, h) => {
+  drawCover: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeInOutQuart(p)
-    const currentR = eased * state.maxRadius * 1.15
+    const isReverse = direction === "reverse"
+    const currentR = isReverse
+      ? (1 - eased * 0.92) * state.maxRadius * 1.15
+      : eased * state.maxRadius * 1.15
     const ox = state.origin.x
     const oy = state.origin.y
     const pal = state.palette
 
     ctx.clearRect(0, 0, w, h)
 
-    ctx.fillStyle = rgba(pal.voidBg, clamp01(p * 1.2))
+    ctx.fillStyle = rgba(pal.voidBg, clamp01(0.14 + p * 1.02))
     ctx.fillRect(0, 0, w, h)
 
     if (currentR > 2) {
+      const rot = (isReverse ? -1 : 1) * eased * 0.25
       ctx.beginPath()
       for (let s = 0; s < 6; s++) {
-        const ang = (s / 6) * Math.PI * 2
+        const ang = (s / 6) * Math.PI * 2 + rot
         const hx = ox + Math.cos(ang) * currentR
         const hy = oy + Math.sin(ang) * currentR
         if (s === 0) ctx.moveTo(hx, hy)
@@ -136,33 +140,30 @@ export const matrixRenderer: PresetRenderer<MatrixState> = {
       ctx.closePath()
 
       const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, currentR)
-      grad.addColorStop(0, rgba(pal.voidBg, 1))
-      grad.addColorStop(0.7, rgba(pal.accentDeep, clamp01(0.65 * (1 - p * 0.3))))
-      grad.addColorStop(0.92, rgba(pal.primary, clamp01(0.75 * p)))
+      grad.addColorStop(0, rgba(pal.voidBg, isReverse ? clamp01(p * 1.2) : 1))
+      grad.addColorStop(0.7, rgba(pal.accentDeep, clamp01(0.62 * (1 - p * 0.3))))
+      grad.addColorStop(0.92, rgba(pal.primary, clamp01(0.7 * (1 - Math.max(0, p - 0.72) / 0.28))))
       grad.addColorStop(1, rgba(pal.accentBright, 0))
 
       ctx.fillStyle = grad
       ctx.fill()
 
-      ctx.strokeStyle = rgba(pal.primary, clamp01(1 - p * 0.3))
-      ctx.lineWidth = 2.5
-      ctx.shadowColor = pal.primary
-      ctx.shadowBlur = 16
+      ctx.strokeStyle = rgba(pal.primary, clamp01(0.85 * (1 - p * 0.55)))
+      ctx.lineWidth = 2.2
       ctx.stroke()
-      ctx.shadowBlur = 0
 
       const innerR = currentR * 0.65
       ctx.beginPath()
       for (let s = 0; s < 6; s++) {
-        const ang = (s / 6) * Math.PI * 2 + Math.PI / 6
+        const ang = (s / 6) * Math.PI * 2 + Math.PI / 6 - rot
         const hx = ox + Math.cos(ang) * innerR
         const hy = oy + Math.sin(ang) * innerR
         if (s === 0) ctx.moveTo(hx, hy)
         else ctx.lineTo(hx, hy)
       }
       ctx.closePath()
-      ctx.strokeStyle = rgba(pal.accentBright, 0.45 * p)
-      ctx.lineWidth = 1.5
+      ctx.strokeStyle = rgba(pal.accentBright, 0.38 * p * (1 - Math.max(0, p - 0.78) / 0.22))
+      ctx.lineWidth = 1.4
       ctx.stroke()
     }
 
@@ -282,9 +283,10 @@ export const matrixRenderer: PresetRenderer<MatrixState> = {
     ctx.shadowBlur = 0
   },
 
-  drawReveal: (ctx, state, p, w, h) => {
+  drawReveal: (ctx, state, p, w, h, _mode, _dt, direction = "forward") => {
     ctx.save()
     const eased = easeOutQuint(p)
+    const dirSign = direction === "reverse" ? -1 : 1
     const apertureR = eased * state.maxRadius * 1.25
     const ox = state.origin.x
     const oy = state.origin.y
@@ -307,24 +309,21 @@ export const matrixRenderer: PresetRenderer<MatrixState> = {
     if (apertureR > 0 && remainingAlpha > 0.01) {
       ctx.beginPath()
       for (let s = 0; s < 6; s++) {
-        const ang = (s / 6) * Math.PI * 2 + eased * 0.5
+        const ang = (s / 6) * Math.PI * 2 + dirSign * eased * 0.5
         const hx = ox + Math.cos(ang) * apertureR
         const hy = oy + Math.sin(ang) * apertureR
         if (s === 0) ctx.moveTo(hx, hy)
         else ctx.lineTo(hx, hy)
       }
       ctx.closePath()
-      ctx.strokeStyle = rgba(pal.primary, remainingAlpha * 0.9)
-      ctx.lineWidth = 2.5
-      ctx.shadowColor = pal.accentBright
-      ctx.shadowBlur = 18 * remainingAlpha
+      ctx.strokeStyle = rgba(pal.primary, remainingAlpha * 0.85)
+      ctx.lineWidth = 2.2
       ctx.stroke()
-      ctx.shadowBlur = 0
 
       for (let i = 0; i < state.dissolveParticles.length; i++) {
         const pt = state.dissolveParticles[i]
         const burstDist = apertureR + eased * (pt.speed * 45)
-        const curAng = pt.angle + eased * 1.5
+        const curAng = pt.angle + dirSign * eased * 1.5
         const px = ox + Math.cos(curAng) * burstDist
         const py = oy + Math.sin(curAng) * burstDist
 
@@ -339,5 +338,12 @@ export const matrixRenderer: PresetRenderer<MatrixState> = {
     ctx.globalCompositeOperation = "source-over"
     ctx.globalAlpha = 1
     ctx.shadowBlur = 0
+  },
+
+  updateOrigin: (state, origin, w, h) => {
+    state.origin = origin
+    const dx = Math.max(origin.x, w - origin.x)
+    const dy = Math.max(origin.y, h - origin.y)
+    state.maxRadius = Math.sqrt(dx * dx + dy * dy) + 80
   },
 }

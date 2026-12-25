@@ -89,8 +89,15 @@ export function BentoTile({
 
   const curtainState = useNavigationStore((state) => state.curtainState)
   const originTileId = useNavigationStore((state) => state.originTileId)
+  const transitionDirection = useNavigationStore((state) => state.transitionDirection)
+  const homeEntryMode = useNavigationStore((state) => state.homeEntryMode)
 
-  const isDissolving = curtainState !== "idle" && originTileId !== null && originTileId !== id
+  const isDissolving =
+    curtainState !== "idle" &&
+    transitionDirection === "forward" &&
+    originTileId !== null &&
+    originTileId !== id
+  const disableLayoutForTransition = curtainState !== "idle" || homeEntryMode === "return"
 
   const [dynamicRows, setDynamicRows] = React.useState<number | null>(null)
   const backRef = React.useRef<HTMLDivElement>(null)
@@ -201,7 +208,7 @@ export function BentoTile({
     <motion.div
       data-id={id}
       data-bento-tile={id}
-      layout={isMobileOverride || prefersReducedMotion ? false : layout}
+      layout={isMobileOverride || prefersReducedMotion || disableLayoutForTransition ? false : layout}
       onPointerEnter={(e) => {
         const rect = e.currentTarget.getBoundingClientRect()
         setHoveredTile(id, rect)
@@ -220,11 +227,12 @@ export function BentoTile({
         spanClass,
         "h-full",
         isDragging ? "touch-none opacity-30" : "touch-pan-y",
-        isDissolving && "transition-all duration-500 ease-out opacity-0 scale-95 pointer-events-none",
+        isDissolving && "transition-all duration-300 ease-out opacity-25 scale-[0.985] pointer-events-none",
         wrapperClassName
       )}
       {...sortableProps}
     >
+      <div data-tile-settle className="w-full h-full">
       <motion.div
         animate={{
           rotateY: isDeepDive ? 180 : 0,
@@ -316,6 +324,7 @@ export function BentoTile({
         </div>
         )}
       </motion.div>
+      </div>
     </motion.div>
   )
 }

@@ -1,8 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { usePathname } from "next/navigation"
-import { isPathMatch, useNavigationStore } from "@/store/useNavigationStore"
+import { usePathname, useRouter } from "next/navigation"
+import { isPathMatch, normalizePath, useNavigationStore } from "@/store/useNavigationStore"
 import { useViewModeStore } from "@/store/useViewModeStore"
 import { useThemeStore } from "@/store/useThemeStore"
 import { usePageTransitionsStore } from "@/store/usePageTransitionsStore"
@@ -15,7 +15,60 @@ import { arcaneRenderer } from "./transitions/renderArcane"
 import { blueprintRenderer } from "./transitions/renderBlueprint"
 import { matrixRenderer } from "./transitions/renderMatrix"
 import { cleanLiftRenderer } from "./transitions/renderCleanLift"
-import { resolveOrigin, clamp01, type PresetRenderer } from "./transitions/types"
+import { resolveOrigin, clamp01, type PresetRenderer, type TransitionDirection, type TransitionOrigin } from "./transitions/types"
+
+/**
+ * Resolves the live screen-space center of the home bento tile associated with a
+ * completed return-to-home navigation so the reveal aperture opens out of it.
+ */
+function resolveReturnHomeOrigin(
+  lastHomeTileId: string | null,
+  returnSourcePath: string | null,
+  w: number,
+  h: number
+): TransitionOrigin {
+  if (typeof document !== "undefined") {
+    const pickCenter = (el: Element | null): TransitionOrigin | null => {
+      if (!el) return null
+      const rect = el.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0 && Number.isFinite(rect.left)) {
+        return {
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        }
+      }
+      return null
+    }
+
+    if (lastHomeTileId) {
+      const escaped =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(lastHomeTileId)
+          : lastHomeTileId.replace(/"/g, '\\"')
+      const tileCenter = pickCenter(document.querySelector(`[data-id="${escaped}"]`))
+      if (tileCenter) return tileCenter
+    }
+
+    if (returnSourcePath) {
+      const target = normalizePath(returnSourcePath)
+      const tiles = Array.from(document.querySelectorAll("[data-id]"))
+      for (const tile of tiles) {
+        const link = tile.querySelector("a[href]")
+        const href = link?.getAttribute("href")
+        if (href && normalizePath(href) === target) {
+          const center = pickCenter(tile)
+          if (center) return center
+        }
+      }
+      if (target === "/cv") {
+        const heroCenter = pickCenter(document.querySelector("[data-hero-anchor]"))
+        if (heroCenter) return heroCenter
+      }
+    }
+  }
+
+  return { x: w / 2, y: h / 2 }
+}
 
 /**
  * Maps the active transition preset to its dedicated high-performance canvas renderer.
@@ -66,9 +119,11 @@ function getReducedMotionServerSnapshot() {
  *   idle       → Zero render and zero rAF cost; store parameters reset
  */
 export function UnifiedTransitionOverlay() {
+  const router = useRouter()
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
   const rafRef = React.useRef<number | null>(null)
   const initialPathRef = React.useRef<string | null>(null)
+  const hasPushedRef = React.useRef(false)
 
   // 1. Navigation Store connections
   const curtainState = useNavigationStore((s) => s.curtainState)
@@ -82,6 +137,11 @@ export function UnifiedTransitionOverlay() {
   const originRect = useNavigationStore((s) => s.originRect)
   const setOriginRect = useNavigationStore((s) => s.setOriginRect)
   const setOriginTileId = useNavigationStore((s) => s.setOriginTileId)
+  const transitionDirection = useNavigationStore((s) => s.transitionDirection)
+  const setTransitionDirection = useNavigationStore((s) => s.setTransitionDirection)
+  const returnSourcePath = useNavigationStore((s) => s.returnSourcePath)
+  const setReturnSourcePath = useNavigationStore((s) => s.setReturnSourcePath)
+  const lastHomeTileId = useNavigationStore((s) => s.lastHomeTileId)
 
   // Mirror isPageLoaded to a ref for synchronous zero-latency consumption in the 60FPS renderLoop
   const isPageLoadedRef = React.useRef(isPageLoaded)
@@ -101,6 +161,10 @@ export function UnifiedTransitionOverlay() {
   const targetPathRef = React.useRef(targetPath)
   const originRectRef = React.useRef(originRect)
   const activePresetRef = React.useRef(activePreset)
+  const transitionDirectionRef = React.useRef<TransitionDirection>(transitionDirection)
+  const returnSourcePathRef = React.useRef<string | null>(returnSourcePath)
+  const lastHomeTileIdRef = React.useRef<string | null>(lastHomeTileId)
+  const routerRef = React.useRef(router)
 
   React.useEffect(() => {
     modeRef.current = mode
@@ -120,6 +184,26 @@ export function UnifiedTransitionOverlay() {
   React.useEffect(() => {
     activePresetRef.current = activePreset
   }, [activePreset])
+  React.useEffect(() => {
+    transitionDirectionRef.current = transitionDirection
+  }, [transitionDirection])
+  React.useEffect(() => {
+    returnSourcePathRef.current = returnSourcePath
+  }, [returnSourcePath])
+  React.useEffect(() => {
+    lastHomeTileIdRef.current = lastHomeTileId
+  }, [lastHomeTileId])
+  React.useEffect(() => {
+    routerRef.current = router
+  }, [router])
+
+  const triggerPendingPush = React.useCallback(() => {
+    if (hasPushedRef.current) return
+    const dest = targetPathRef.current || useNavigationStore.getState().targetPath
+    if (!dest) return
+    hasPushedRef.current = true
+    routerRef.current.push(dest)
+  }, [])
 
   // Track initial path to reliably detect route changes when targetPath is not explicitly set
   React.useEffect(() => {
@@ -142,6 +226,12 @@ export function UnifiedTransitionOverlay() {
       : initialPathRef.current !== null && pathname !== initialPathRef.current
 
     if (isMatch) {
+      // Let /education self-report once Leaflet mounts (with its own 600ms failsafe)
+      // so the curtain reveals the ready map instead of flashing the loading skeleton.
+      if (normalizePath(pathname) === "/education") {
+        return
+      }
+
       let handle1: number | null = null
       let handle2: number | null = null
 
@@ -168,6 +258,7 @@ export function UnifiedTransitionOverlay() {
 
     if (isCoveringOrHolding) {
       timeoutId = window.setTimeout(() => {
+        triggerPendingPush()
         setPageLoaded(true)
         setCurtainState("revealing")
       }, 4000)
@@ -178,7 +269,7 @@ export function UnifiedTransitionOverlay() {
         window.clearTimeout(timeoutId)
       }
     }
-  }, [isCoveringOrHolding, setPageLoaded, setCurtainState])
+  }, [isCoveringOrHolding, triggerPendingPush, setPageLoaded, setCurtainState])
 
   // 5. Reduced motion accessibility check using useSyncExternalStore
   const prefersReduced = React.useSyncExternalStore(
@@ -187,25 +278,31 @@ export function UnifiedTransitionOverlay() {
     getReducedMotionServerSnapshot
   )
 
-  // If reduced motion is active while curtain is not idle, immediately clean up store
+  // If reduced motion is active while curtain is not idle, immediately push & clean up store
   React.useEffect(() => {
     if (prefersReduced && curtainState !== "idle") {
+      triggerPendingPush()
       setCurtainState("idle")
       setActivePreset(null)
       setPageLoaded(false)
       setTargetPath(null)
       setOriginRect(null)
       setOriginTileId(null)
+      setTransitionDirection("forward")
+      setReturnSourcePath(null)
     }
   }, [
     prefersReduced,
     curtainState,
+    triggerPendingPush,
     setCurtainState,
     setActivePreset,
     setPageLoaded,
     setTargetPath,
     setOriginRect,
     setOriginTileId,
+    setTransitionDirection,
+    setReturnSourcePath,
   ])
 
   // Transition is active only when not idle and reduced motion is disabled
@@ -215,6 +312,7 @@ export function UnifiedTransitionOverlay() {
   React.useEffect(() => {
     if (!isTransitionActive) return
     const handlePopState = () => {
+      hasPushedRef.current = true
       setPageLoaded(true)
       setCurtainState("revealing")
     }
@@ -256,10 +354,13 @@ export function UnifiedTransitionOverlay() {
     }
     window.addEventListener("resize", handleResize)
 
-    const renderer = getPresetRenderer(activePresetRef.current)
+    hasPushedRef.current = false
+
+    let renderer = getPresetRenderer(activePresetRef.current)
+    let activeDirection: TransitionDirection = transitionDirectionRef.current
     const origin = resolveOrigin(originRectRef.current, w, h)
-    const palette = resolveCanvasPalette(themeRef.current, modeRef.current)
-    const state = renderer.initState(modeRef.current, w, h, origin, palette)
+    let palette = resolveCanvasPalette(themeRef.current, modeRef.current)
+    let state = renderer.initState(modeRef.current, w, h, origin, palette, activeDirection)
 
     let isDisposed = false
     const safeDispose = () => {
@@ -286,6 +387,15 @@ export function UnifiedTransitionOverlay() {
 
       // External sync: if store jumped to revealing (e.g. from watchdog or external call)
       if (storeState === "revealing" && currentPhase !== "revealing") {
+        if (activeDirection === "reverse" && normalizePath(targetPathRef.current || "/") === "/") {
+          const liveOrigin = resolveReturnHomeOrigin(
+            lastHomeTileIdRef.current,
+            returnSourcePathRef.current,
+            w,
+            h
+          )
+          renderer.updateOrigin?.(state, liveOrigin, w, h)
+        }
         currentPhase = "revealing"
         phaseStartTime = now
       }
@@ -293,6 +403,14 @@ export function UnifiedTransitionOverlay() {
       // Rapid Click / Interrupted Transition Resynchronization:
       // if store re-entered covering from another phase, resynchronize clocks and state
       if (storeState === "covering" && currentPhase !== "covering") {
+        safeDispose()
+        isDisposed = false
+        hasPushedRef.current = false
+        renderer = getPresetRenderer(activePresetRef.current)
+        activeDirection = transitionDirectionRef.current
+        palette = resolveCanvasPalette(themeRef.current, modeRef.current)
+        const nextOrigin = resolveOrigin(originRectRef.current, w, h)
+        state = renderer.initState(modeRef.current, w, h, nextOrigin, palette, activeDirection)
         currentPhase = "covering"
         phaseStartTime = now
         holdingStartTime = null
@@ -308,25 +426,34 @@ export function UnifiedTransitionOverlay() {
       const currentModeValue = isDeep ? "deep" : "quick"
       const defaultDuration = isDeep ? 260 : 300
 
-      // Preset Configured Duration Integration:
-      // Query usePageTransitionsStore so custom durations configured in admin are respected
-      const currentRoute = targetPathRef.current || pathnameRef.current
+      // Resolve duration from leaving subpage on reverse return, or destination on forward nav
+      const ruleRoute =
+        activeDirection === "reverse"
+          ? returnSourcePathRef.current || pathnameRef.current
+          : targetPathRef.current || pathnameRef.current
       const configuredDuration = usePageTransitionsStore
         .getState()
-        .resolveTransition(currentRoute, activeMode)?.durationMs
-      const coverDuration =
+        .resolveTransition(ruleRoute, activeMode)?.durationMs
+      const rawDuration =
         typeof configuredDuration === "number" && configuredDuration > 0
           ? configuredDuration
           : defaultDuration
+      const coverDuration =
+        activeDirection === "reverse"
+          ? Math.min(420, Math.max(280, rawDuration))
+          : rawDuration
       const revealDuration = coverDuration
 
       if (currentPhase === "covering") {
         canvas.style.opacity = "1"
         const elapsed = now - phaseStartTime
         const p = clamp01(elapsed / coverDuration)
-        renderer.drawCover(ctx, state, p, w, h, currentModeValue, dt)
+        renderer.drawCover(ctx, state, p, w, h, currentModeValue, dt, activeDirection)
 
         if (elapsed >= coverDuration) {
+          // Swap route only after the curtain fully occludes the leaving view
+          triggerPendingPush()
+
           if (isPageLoadedRef.current || useNavigationStore.getState().isPageLoaded) {
             currentPhase = "peak"
             phaseStartTime = now
@@ -345,7 +472,7 @@ export function UnifiedTransitionOverlay() {
           holdingStartTime = now
         }
         const elapsed = now - holdingStartTime
-        renderer.drawHolding(ctx, state, elapsed, w, h, currentModeValue, dt)
+        renderer.drawHolding(ctx, state, elapsed, w, h, currentModeValue, dt, activeDirection)
 
         if (isPageLoadedRef.current || useNavigationStore.getState().isPageLoaded) {
           currentPhase = "peak"
@@ -359,9 +486,18 @@ export function UnifiedTransitionOverlay() {
           peakHoldStarted = now
         }
         const elapsed = holdingStartTime !== null ? now - holdingStartTime : now - phaseStartTime
-        renderer.drawHolding(ctx, state, elapsed, w, h, currentModeValue, dt)
+        renderer.drawHolding(ctx, state, elapsed, w, h, currentModeValue, dt, activeDirection)
 
-        if (now - peakHoldStarted >= 40) {
+        if (now - peakHoldStarted >= 50) {
+          if (activeDirection === "reverse" && normalizePath(targetPathRef.current || "/") === "/") {
+            const liveOrigin = resolveReturnHomeOrigin(
+              lastHomeTileIdRef.current,
+              returnSourcePathRef.current,
+              w,
+              h
+            )
+            renderer.updateOrigin?.(state, liveOrigin, w, h)
+          }
           currentPhase = "revealing"
           phaseStartTime = now
           setCurtainState("revealing")
@@ -369,9 +505,9 @@ export function UnifiedTransitionOverlay() {
       } else if (currentPhase === "revealing") {
         const elapsed = now - phaseStartTime
         const p = clamp01(elapsed / revealDuration)
-        renderer.drawReveal(ctx, state, p, w, h, currentModeValue, dt)
+        renderer.drawReveal(ctx, state, p, w, h, currentModeValue, dt, activeDirection)
         // Soft tail fade prevents any single-frame unmount flash on residual glows
-        canvas.style.opacity = p > 0.82 ? String(clamp01((1 - p) / 0.18)) : "1"
+        canvas.style.opacity = p > 0.86 ? String(clamp01((1 - p) / 0.14)) : "1"
 
         if (elapsed >= revealDuration) {
           canvas.style.opacity = "0"
@@ -382,6 +518,8 @@ export function UnifiedTransitionOverlay() {
           setTargetPath(null)
           setOriginRect(null)
           setOriginTileId(null)
+          setTransitionDirection("forward")
+          setReturnSourcePath(null)
           safeDispose()
           return
         }
@@ -402,12 +540,15 @@ export function UnifiedTransitionOverlay() {
     }
   }, [
     isTransitionActive,
+    triggerPendingPush,
     setCurtainState,
     setActivePreset,
     setPageLoaded,
     setTargetPath,
     setOriginRect,
     setOriginTileId,
+    setTransitionDirection,
+    setReturnSourcePath,
   ])
 
   // Accessibility check: if prefers-reduced-motion matches, returns null.

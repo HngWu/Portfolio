@@ -28,9 +28,53 @@
   will-change: transform;
 }
 
-/* Smooth tile transitions for layer toggles & theme switches */
+/* Smooth tile transitions for layer toggles & crossfade theme switches */
 .education-map-container .leaflet-tile-pane {
-  transition: opacity 0.35s ease;
+  transition: opacity 0.35s ease, filter 0.38s ease;
+}
+
+/* Smooth crossfade class applied to incoming tile layers */
+.education-map-container .leaflet-layer.edu-tile-layer {
+  transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Chronological Journey Arc Paths */
+.education-map-container .edu-journey-ghost {
+  transition: stroke 0.35s ease, opacity 0.35s ease;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.education-map-container .edu-journey-progress {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.35s ease, opacity 0.35s ease;
+  filter: drop-shadow(0 0 6px rgba(74, 143, 255, 0.55));
+}
+
+.edu-chip-rail {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+.edu-chip-rail::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.education-map-container.education-map-theme-light .edu-journey-progress {
+  filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.38));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .education-map-container .edu-journey-progress {
+    transition: none !important;
+  }
+  .education-custom-marker {
+    animation: none !important;
+    opacity: 1 !important;
+    transition: none !important;
+  }
 }
 
 /* Minimalist Canvas: Sleek dark minimalist palette with high-contrast subtle geometry */
@@ -69,8 +113,20 @@
   cursor: pointer;
   transform-origin: 50% 100%;
   transform: scale(1);
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: markerEnter 0.42s cubic-bezier(0.34, 1.45, 0.64, 1) var(--enter-delay, 0ms) backwards;
   outline: none;
+}
+
+@keyframes markerEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.55);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .education-custom-marker:hover,

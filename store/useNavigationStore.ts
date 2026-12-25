@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import type { CurtainState, TransitionPreset } from '@/types/transitions'
 
 export type { CurtainState }
+export type TransitionDirection = 'forward' | 'reverse'
+export type HomeEntryMode = 'initial' | 'return'
 
 /**
  * Normalizes route path by removing query parameters, hash fragments, and trailing slashes.
@@ -63,6 +65,14 @@ export interface NavigationStore {
   setTargetPath: (path: string | null) => void
   activePreset: TransitionPreset | null
   setActivePreset: (preset: TransitionPreset | null) => void
+  transitionDirection: TransitionDirection
+  setTransitionDirection: (direction: TransitionDirection) => void
+  returnSourcePath: string | null
+  setReturnSourcePath: (path: string | null) => void
+  lastHomeTileId: string | null
+  setLastHomeTileId: (id: string | null) => void
+  homeEntryMode: HomeEntryMode
+  setHomeEntryMode: (mode: HomeEntryMode) => void
   reportPageLoaded: (path?: string) => void
 }
 
@@ -82,6 +92,14 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
   setTargetPath: (path) => set({ targetPath: path }),
   activePreset: null,
   setActivePreset: (preset) => set({ activePreset: preset }),
+  transitionDirection: 'forward',
+  setTransitionDirection: (direction) => set({ transitionDirection: direction }),
+  returnSourcePath: null,
+  setReturnSourcePath: (path) => set({ returnSourcePath: path }),
+  lastHomeTileId: null,
+  setLastHomeTileId: (id) => set({ lastHomeTileId: id }),
+  homeEntryMode: 'initial',
+  setHomeEntryMode: (mode) => set({ homeEntryMode: mode }),
   reportPageLoaded: (path) => {
     const { targetPath, curtainState, isPageLoaded } = get()
     if (curtainState === 'idle' || isPageLoaded) return

@@ -2,6 +2,7 @@ import type { OriginRect } from "@/store/useNavigationStore"
 import type { ThemeCanvasPalette } from "@/lib/theme-palette"
 
 export type TransitionMode = "quick" | "deep"
+export type TransitionDirection = "forward" | "reverse"
 
 export interface TransitionOrigin {
   x: number
@@ -17,7 +18,8 @@ export interface PresetRenderer<TState = unknown> {
     w: number,
     h: number,
     origin: TransitionOrigin,
-    palette?: ThemeCanvasPalette
+    palette?: ThemeCanvasPalette,
+    direction?: TransitionDirection
   ) => TState
   drawCover: (
     ctx: CanvasRenderingContext2D,
@@ -26,7 +28,8 @@ export interface PresetRenderer<TState = unknown> {
     w: number,
     h: number,
     mode: TransitionMode,
-    dt: number
+    dt: number,
+    direction?: TransitionDirection
   ) => void
   drawHolding: (
     ctx: CanvasRenderingContext2D,
@@ -35,7 +38,8 @@ export interface PresetRenderer<TState = unknown> {
     w: number,
     h: number,
     mode: TransitionMode,
-    dt: number
+    dt: number,
+    direction?: TransitionDirection
   ) => void
   drawReveal: (
     ctx: CanvasRenderingContext2D,
@@ -44,7 +48,14 @@ export interface PresetRenderer<TState = unknown> {
     w: number,
     h: number,
     mode: TransitionMode,
-    dt: number
+    dt: number,
+    direction?: TransitionDirection
+  ) => void
+  updateOrigin?: (
+    state: TState,
+    origin: TransitionOrigin,
+    w: number,
+    h: number
   ) => void
   dispose?: (state: TState) => void
 }

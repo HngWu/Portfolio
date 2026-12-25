@@ -6,7 +6,7 @@ import { useIgniteStore } from "@/store/useIgniteStore"
 import gsap from "gsap"
 import { ForceMobileContext } from "./ForceMobileContext"
 import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
-import { useNavigationStore } from "@/store/useNavigationStore"
+import { normalizePath, useNavigationStore } from "@/store/useNavigationStore"
 
 export function BentoGrid({
   className,
@@ -21,13 +21,158 @@ export function BentoGrid({
   const flashRef = React.useRef<HTMLDivElement>(null)
   const prevIgnited = React.useRef(isIgnited)
   const isLoaded = useSiteLoaderStore((s) => s.isLoaded)
+  const curtainState = useNavigationStore((s) => s.curtainState)
+  const homeEntryMode = useNavigationStore((s) => s.homeEntryMode)
+  const hasPlayedInitialRef = React.useRef(false)
+  const hasPlayedReturnRef = React.useRef(false)
+  const returnCtxRef = React.useRef<gsap.Context | null>(null)
+  const returnGlintCleanupsRef = React.useRef<Array<() => void>>([])
+  const mountedAsReturnRef = React.useRef(
+    useNavigationStore.getState().homeEntryMode === "return"
+  )
 
   React.useEffect(() => {
     useNavigationStore.getState().reportPageLoaded("/")
   }, [])
 
-  // Handle initial bento radial shockwave entrance from Hero Tile epicenter
+  // Cleanup return-settle GSAP context ONLY on unmount so curtainState "revealing" -> "idle"
+  // never reverts the in-progress settle tween back to its initial staged values.
   React.useEffect(() => {
+    return () => {
+      returnGlintCleanupsRef.current.forEach((fn) => fn())
+      returnGlintCleanupsRef.current = []
+      returnCtxRef.current?.revert()
+      returnCtxRef.current = null
+    }
+  }, [])
+
+  // Return-from-subpage staging & crisp radial settle (never collides with loader shockwave or Framer layout)
+  React.useEffect(() => {
+    if (!mountedAsReturnRef.current || hasPlayedReturnRef.current) return
+    if (!gridRef.current) return
+
+    const gridEl = gridRef.current
+    const tileEls = Array.from(gridEl.querySelectorAll("[data-id]")) as HTMLElement[]
+    if (tileEls.length === 0) return
+
+    const settleTargets = tileEls.map(
+      (t) => (t.querySelector<HTMLElement>("[data-tile-settle]") ?? t)
+    )
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+    if (prefersReduced) {
+      hasPlayedReturnRef.current = true
+      useNavigationStore.getState().setHomeEntryMode("initial")
+      useNavigationStore.getState().setLastHomeTileId(null)
+      return
+    }
+
+    // Hold tiles subtly poised while curtain is covering/holding/peaking
+    if (curtainState === "covering" || curtainState === "holding" || curtainState === "peak") {
+      gsap.set(settleTargets, { y: 10, scale: 0.985, opacity: 0.92 })
+      return
+    }
+
+    // Play gentle radial settle synchronized with reveal (or immediately if idle)
+    hasPlayedReturnRef.current = true
+    const navState = useNavigationStore.getState()
+    const targetTileId = navState.lastHomeTileId
+    const sourcePath = navState.returnSourcePath ? normalizePath(navState.returnSourcePath) : null
+
+    const findOriginTile = (): HTMLElement | null => {
+      if (targetTileId) {
+        const match = tileEls.find((t) => t.getAttribute("data-id") === targetTileId)
+        if (match) return match
+      }
+      if (sourcePath) {
+        const linkMatch = tileEls.find((t) => {
+          const href = t.querySelector("a[href]")?.getAttribute("href")
+          return href ? normalizePath(href) === sourcePath : false
+        })
+        if (linkMatch) return linkMatch
+        if (sourcePath === "/cv") {
+          const heroMatch = tileEls.find((t) => Boolean(t.querySelector("[data-hero-anchor]")))
+          if (heroMatch) return heroMatch
+        }
+      }
+      return null
+    }
+
+    const originTile = findOriginTile()
+    let ex = window.innerWidth / 2
+    let ey = window.innerHeight / 2
+    if (originTile) {
+      const hr = originTile.getBoundingClientRect()
+      if (hr.width > 0 && hr.height > 0) {
+        ex = hr.left + hr.width / 2
+        ey = hr.top + hr.height / 2
+      }
+    }
+
+    const ctx = gsap.context(() => {
+      const WAVE_SPEED_PX_PER_SEC = 3400
+      const MAX_DELAY_SEC = 0.16
+      let completed = 0
+      const total = tileEls.length
+
+      tileEls.forEach((tile, i) => {
+        const target = settleTargets[i]
+        const r = tile.getBoundingClientRect()
+        const cx = r.left + r.width / 2
+        const cy = r.top + r.height / 2
+        const dist = Math.hypot(cx - ex, cy - ey)
+        const delay = Math.min(MAX_DELAY_SEC, dist / WAVE_SPEED_PX_PER_SEC)
+
+        gsap.fromTo(
+          target,
+          { y: 10, scale: 0.985, opacity: 0.92 },
+          {
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.38,
+            delay,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            onStart: () => {
+              if (originTile && tile === originTile) {
+                tile.setAttribute("data-wave-glint", "true")
+                const handleEnd = () => {
+                  tile.removeAttribute("data-wave-glint")
+                }
+                tile.addEventListener("animationend", handleEnd, { once: true })
+                returnGlintCleanupsRef.current.push(() => {
+                  tile.removeEventListener("animationend", handleEnd)
+                  tile.removeAttribute("data-wave-glint")
+                })
+              }
+            },
+            onComplete: () => {
+              completed += 1
+              if (completed === total) {
+                const st = useNavigationStore.getState()
+                if (st.homeEntryMode === "return") {
+                  st.setHomeEntryMode("initial")
+                  st.setLastHomeTileId(null)
+                }
+              }
+            },
+          }
+        )
+      })
+    }, gridEl)
+
+    returnCtxRef.current = ctx
+  }, [curtainState])
+
+  // Handle initial bento radial shockwave entrance from Hero Tile epicenter (cold boot only)
+  React.useEffect(() => {
+    if (mountedAsReturnRef.current || homeEntryMode === "return" || hasPlayedInitialRef.current) {
+      return
+    }
     if (!gridRef.current) return
     const gridEl = gridRef.current
     const tiles = Array.from(gridEl.querySelectorAll("[data-id]")) as HTMLElement[]
@@ -44,6 +189,7 @@ export function BentoGrid({
       return
     }
 
+    hasPlayedInitialRef.current = true
     const activeGlintCleanups: Array<() => void> = []
     const ctx = gsap.context(() => {
       // Determine wave epicenter from live [data-hero-anchor], stored heroAnchorRect, or hero tile
@@ -117,7 +263,7 @@ export function BentoGrid({
       activeGlintCleanups.forEach((fn) => fn())
       ctx.revert()
     }
-  }, [isLoaded])
+  }, [isLoaded, homeEntryMode])
 
   React.useEffect(() => {
     const prefersReduced =
