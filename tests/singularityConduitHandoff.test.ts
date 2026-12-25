@@ -22,6 +22,7 @@ mock.module("next/navigation", () => ({
 }))
 
 import { InitialLoaderOverlay } from "@/components/layout/InitialLoaderOverlay"
+import { BentoGrid } from "@/components/bento/BentoGrid"
 import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
 import { usePerformanceStore } from "@/store/usePerformanceStore"
 import {
@@ -279,5 +280,39 @@ describe("InitialLoaderOverlay Template Mode & ref-driven bar", () => {
 
     unmount()
     usePerformanceStore.setState({ enable3DModel: true })
+  })
+})
+
+describe("BentoGrid zero-blur radial wave", () => {
+  it("never sets filter blur inline before or after load", () => {
+    useSiteLoaderStore.setState({ isLoaded: false, phase: "booting", heroAnchorRect: null })
+    const tree = React.createElement(
+      BentoGrid,
+      null,
+      React.createElement("div", { "data-id": "hero-3d" }, "Hero"),
+      React.createElement("div", { "data-id": "tile-2" }, "Tile 2")
+    )
+    const { container, rerender, unmount } = render(tree)
+
+    const tilesBefore = Array.from(container.querySelectorAll<HTMLElement>("[data-id]"))
+    for (const tile of tilesBefore) {
+      expect(tile.style.filter).toBe("")
+    }
+
+    useSiteLoaderStore.setState({ isLoaded: true, phase: "igniting" })
+    rerender(
+      React.createElement(
+        BentoGrid,
+        null,
+        React.createElement("div", { "data-id": "hero-3d" }, "Hero"),
+        React.createElement("div", { "data-id": "tile-2" }, "Tile 2")
+      )
+    )
+
+    const tilesAfter = Array.from(container.querySelectorAll<HTMLElement>("[data-id]"))
+    for (const tile of tilesAfter) {
+      expect(tile.style.filter).toBe("")
+    }
+    unmount()
   })
 })

@@ -26,57 +26,96 @@ export function BentoGrid({
     useNavigationStore.getState().reportPageLoaded("/")
   }, [])
 
-  // Handle initial bento radial shockwave entrance from Hero Tile origin
+  // Handle initial bento radial shockwave entrance from Hero Tile epicenter
   React.useEffect(() => {
     if (!gridRef.current) return
-    const tiles = Array.from(gridRef.current.querySelectorAll('[data-id]')) as HTMLElement[]
+    const gridEl = gridRef.current
+    const tiles = Array.from(gridEl.querySelectorAll("[data-id]")) as HTMLElement[]
     if (tiles.length === 0) return
 
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-    if (!isLoaded) {
-      if (!prefersReduced) {
-        gsap.set(tiles, { y: 16, scale: 0.97, filter: "brightness(1.18) blur(4px)" })
-      }
-    } else if (!prefersReduced) {
-      // Find hero tile index to serve as the epicenter of the radial wave
-      let heroIndex = tiles.findIndex(t =>
-        t.getAttribute('data-id')?.includes('hero') ||
-        t.getAttribute('data-id')?.includes('polyhedron') ||
-        t.querySelector('canvas')
-      )
-      if (heroIndex === -1) heroIndex = 0
+    if (prefersReduced) return
 
-      gsap.fromTo(
-        tiles,
-        { y: 16, scale: 0.97, filter: "brightness(1.18) blur(4px)" },
-        {
-          y: 0,
-          scale: 1,
-          filter: "brightness(1) blur(0px)",
-          clearProps: "filter",
-          duration: 0.72,
-          stagger: {
-            amount: 0.34,
-            from: heroIndex,
-            grid: "auto"
-          },
-          ease: "power3.out",
-          onStart: function () {
-            const target = this.targets()[0] as HTMLElement
-            if (target) {
-              target.style.boxShadow = "0 0 35px rgba(var(--mode-glow-rgb), 0.38)"
-              target.style.borderColor = "rgba(var(--mode-glow-rgb), 0.6)"
-              setTimeout(() => {
-                target.style.boxShadow = ""
-                target.style.borderColor = ""
-              }, 650)
-            }
-          }
+    if (!isLoaded) {
+      gsap.set(tiles, { y: 18, scale: 0.965 })
+      return
+    }
+
+    const activeGlintCleanups: Array<() => void> = []
+    const ctx = gsap.context(() => {
+      // Determine wave epicenter from live [data-hero-anchor], stored heroAnchorRect, or hero tile
+      let ex: number | null = null
+      let ey: number | null = null
+      const anchorEl = document.querySelector<HTMLElement>("[data-hero-anchor]")
+      if (anchorEl) {
+        const ar = anchorEl.getBoundingClientRect()
+        if (ar.width > 0 && ar.height > 0) {
+          ex = ar.left + ar.width / 2
+          ey = ar.top + ar.height / 2
         }
-      )
+      }
+      if (ex === null || ey === null) {
+        const stored = useSiteLoaderStore.getState().heroAnchorRect
+        if (stored) {
+          ex = stored.x
+          ey = stored.y
+        }
+      }
+      if (ex === null || ey === null) {
+        const heroTile =
+          tiles.find(
+            (t) =>
+              t.getAttribute("data-id")?.includes("hero") ||
+              t.getAttribute("data-id")?.includes("polyhedron") ||
+              Boolean(t.querySelector("canvas"))
+          ) ?? tiles[0]
+        const hr = heroTile.getBoundingClientRect()
+        ex = hr.left + hr.width / 2
+        ey = hr.top + hr.height / 2
+      }
+
+      const WAVE_SPEED_PX_PER_SEC = 2100
+      const MAX_DELAY_SEC = 0.38
+
+      tiles.forEach((tile) => {
+        const r = tile.getBoundingClientRect()
+        const cx = r.left + r.width / 2
+        const cy = r.top + r.height / 2
+        const dist = Math.hypot(cx - ex!, cy - ey!)
+        const delay = Math.min(MAX_DELAY_SEC, dist / WAVE_SPEED_PX_PER_SEC)
+
+        gsap.fromTo(
+          tile,
+          { y: 18, scale: 0.965 },
+          {
+            y: 0,
+            scale: 1,
+            duration: 0.58,
+            delay,
+            ease: "expo.out",
+            clearProps: "transform",
+            onStart: () => {
+              tile.setAttribute("data-wave-glint", "true")
+              const handleEnd = () => {
+                tile.removeAttribute("data-wave-glint")
+              }
+              tile.addEventListener("animationend", handleEnd, { once: true })
+              activeGlintCleanups.push(() => {
+                tile.removeEventListener("animationend", handleEnd)
+                tile.removeAttribute("data-wave-glint")
+              })
+            },
+          }
+        )
+      })
+    }, gridEl)
+
+    return () => {
+      activeGlintCleanups.forEach((fn) => fn())
+      ctx.revert()
     }
   }, [isLoaded])
 
