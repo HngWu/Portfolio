@@ -1,4 +1,5 @@
 import { HexCenter, LayerContext, rgbaToString } from '../types'
+import { getShockwaveForceAt } from './shockwaves'
 
 /**
  * Deterministic 2D pseudorandom hash returning a float in [0, 1).
@@ -99,12 +100,20 @@ export function buildHexLattice(
 export function renderLattice(ctx: LayerContext): void {
   if (ctx.mix < 0.01 || ctx.width <= 0 || ctx.height <= 0) return
 
-  const { ctx: c, width, height, mix, palette, pointer, hexLatticePath, hexCenters, config, time } = ctx
+  const { ctx: c, width, height, mix, palette, pointer, hexLatticePath, hexCenters, config, time, scroll, shockwaves, fxState } = ctx
   const radius = config.density.hexRadius || 36
+  const scrollY = ctx.reducedMotion ? 0 : Math.max(-42, Math.min(42, (scroll?.smoothY ?? 0) * 0.06))
+  const lockdownAmt = fxState?.lockdown ?? 0
+  const dimMult = 1 - lockdownAmt * 0.3
+
+  c.save()
+  if (scrollY !== 0) {
+    c.translate(0, -scrollY)
+  }
 
   // 1. Base lattice stroke using pre-built Path2D
   if (hexLatticePath) {
-    const strokeAlpha = mix * (palette.isLight ? 0.07 : 0.15)
+    const strokeAlpha = mix * (palette.isLight ? 0.07 : 0.15) * dimMult
     if (strokeAlpha > 0.001) {
       c.save()
       c.strokeStyle = rgbaToString(palette.accent, strokeAlpha)
@@ -119,19 +128,20 @@ export function renderLattice(ctx: LayerContext): void {
     const maxDist = 280
     const maxDistSq = maxDist * maxDist
     const baseBright = rgbaToString(palette.accentBright, 1)
+    const localPointerY = pointer.y + scrollY
 
     c.save()
     c.fillStyle = baseBright
     for (let i = 0; i < hexCenters.length; i++) {
       const center = hexCenters[i]
       const dx = center.x - pointer.x
-      const dy = center.y - pointer.y
+      const dy = center.y - localPointerY
       const distSq = dx * dx + dy * dy
 
       if (distSq < maxDistSq) {
         const dist = Math.sqrt(distSq)
         const falloff = Math.max(0, 1 - dist / maxDist)
-        const fillAlpha = falloff * 0.12 * mix
+        const fillAlpha = falloff * 0.12 * mix * dimMult
 
         if (fillAlpha > 0.001) {
           c.globalAlpha = fillAlpha
@@ -150,7 +160,7 @@ export function renderLattice(ctx: LayerContext): void {
     c.restore()
   }
 
-  // 3. Pulsing Crystal Cells: Zero string allocations & cached line width
+  // 3. Pulsing Crystal Cells: Zero string allocations & cached line width (+ shockwave ring illumination)
   if (hexCenters.length > 0) {
     const safeTime = ctx.reducedMotion ? 0 : Number.isFinite(time) ? time : 0
     const innerRadius = radius * 0.48
@@ -169,14 +179,18 @@ export function renderLattice(ctx: LayerContext): void {
       if (
         center.x < -radius ||
         center.x > width + radius ||
-        center.y < -radius ||
-        center.y > height + radius
+        center.y < -radius - Math.abs(scrollY) ||
+        center.y > height + radius + Math.abs(scrollY)
       ) {
         continue
       }
 
       const pulse = Math.sin(safeTime * 2.0 + (center.col * 3 + center.row) * 0.7)
-      const crystalAlpha = Math.max(0, (0.1 + 0.15 * pulse) * mix)
+      const waveBoost =
+        shockwaves && shockwaves.length > 0
+          ? getShockwaveForceAt(shockwaves, center.x, center.y - scrollY).intensity * 0.55
+          : 0
+      const crystalAlpha = Math.max(0, Math.min(1, ((0.1 + 0.15 * pulse) * mix + waveBoost) * dimMult))
 
       if (crystalAlpha > 0.001) {
         c.beginPath()
@@ -197,4 +211,6 @@ export function renderLattice(ctx: LayerContext): void {
     }
     c.restore()
   }
+
+  c.restore()
 }

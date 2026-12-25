@@ -33,11 +33,12 @@ export function renderSigil(ctx: LayerContext): void {
     return
   }
 
-  const { ctx: c, width, height, time, palette, pointer, tile, reducedMotion } = ctx
+  const { ctx: c, width, height, time, palette, pointer, tile, reducedMotion, scroll, runtime, neighborRects } = ctx
 
-  // 3. Anchor orrery at cx = width * 0.72, cy = height * 0.48, clamped between 260 and 480
+  // 3. Anchor orrery at cx = width * 0.72, cy = height * 0.48 (with gentle scroll parallax)
+  const scrollOffsetY = reducedMotion ? 0 : Math.max(-42, Math.min(42, (scroll?.smoothY ?? 0) * 0.06))
   const cx = width * 0.72
-  const cy = height * 0.48
+  const cy = height * 0.48 - scrollOffsetY
   const baseR = Math.max(260, Math.min(480, Math.min(width, height) * 0.38))
 
   // 4. Scale by R = baseR * morphScale
@@ -49,33 +50,76 @@ export function renderSigil(ctx: LayerContext): void {
   const amethystColor = rgbaToString(secondary, 1.0)
   const brightColor = rgbaToString(palette.accentBright, 1.0)
 
-  // 6. Calculate angles
+  // 6. Interactive Orrery hub proximity speedup (scoped to runtime state when provided)
   const safeTime = Number.isFinite(time) ? time : 0
-  const outerAngle = reducedMotion ? 0 : safeTime * 0.045
-  const gearAngle = reducedMotion ? 0 : -safeTime * 0.056
+  const dtSafe = Math.max(0.001, Math.min(ctx.dt, 0.1))
+  let orreryBoost = 1.0
+  if (!reducedMotion && runtime) {
+    const pointerNearHub =
+      pointer.active &&
+      !pointer.isCoarse &&
+      Math.hypot(pointer.x - cx, pointer.y - cy) < R * 0.85
+    const targetBoost = pointerNearHub ? 2.2 : 1.0
+    runtime.orreryBoost += (targetBoost - runtime.orreryBoost) * (1 - Math.exp(-dtSafe * 3.5))
+    orreryBoost = runtime.orreryBoost
+  }
+  const outerAngle = reducedMotion ? 0 : safeTime * 0.045 * orreryBoost
+  const gearAngle = reducedMotion ? 0 : -safeTime * 0.056 * orreryBoost
 
-  // 7. Calculate needleAngle
+  // 7. Calculate needleAngle (prefer scoped runtime state over module global)
+  let needleAngle = runtime ? runtime.needleAngle : currentNeedleAngle
   if (reducedMotion) {
-    currentNeedleAngle = -Math.PI / 2
+    needleAngle = -Math.PI / 2
   } else {
     const targetAngle =
       pointer.active && !pointer.isCoarse
         ? Math.atan2(pointer.y - cy, pointer.x - cx)
         : -Math.PI / 2 + Math.sin(safeTime * 0.8) * 0.08
-    const delta = getShortestAngleDelta(currentNeedleAngle, targetAngle)
-    const dtSafe = Math.max(0.001, Math.min(ctx.dt, 0.1))
+    const delta = getShortestAngleDelta(needleAngle, targetAngle)
     const lerpFactor = 1 - Math.exp(-dtSafe * 4.5)
-    currentNeedleAngle += delta * lerpFactor
+    needleAngle += delta * lerpFactor
+  }
+  if (runtime) {
+    runtime.needleAngle = needleAngle
+  } else {
+    currentNeedleAngle = needleAngle
   }
 
   POINT_CENTER.x = cx
   POINT_CENTER.y = cy
 
-  // 8. Ley-Line Conduit
+  // 8. Ley-Line Conduit + Tile-to-Tile Resonance Web
   if (tile.intensity > 0.005 && tile.rect) {
     POINT_TILE.x = tile.rect.left + tile.rect.width / 2
     POINT_TILE.y = tile.rect.top + tile.rect.height / 2
     renderLeyLineConduit(c, POINT_CENTER, POINT_TILE, tile.intensity, safeTime, goldColor, alpha, reducedMotion)
+
+    if (neighborRects && neighborRects.length > 0) {
+      const candidates: Array<{ x: number; y: number; distSq: number }> = []
+      for (let i = 0; i < neighborRects.length; i++) {
+        const nr = neighborRects[i]
+        const nx = nr.left + nr.width / 2
+        const ny = nr.top + nr.height / 2
+        const distSq = (nx - POINT_TILE.x) ** 2 + (ny - POINT_TILE.y) ** 2
+        if (distSq > 400) {
+          candidates.push({ x: nx, y: ny, distSq })
+        }
+      }
+      candidates.sort((a, b) => a.distSq - b.distSq)
+      const count = Math.min(2, candidates.length)
+      for (let i = 0; i < count; i++) {
+        renderLeyLineConduit(
+          c,
+          POINT_TILE,
+          candidates[i],
+          tile.intensity * 0.45,
+          safeTime + i * 0.9,
+          goldColor,
+          alpha * 0.65,
+          reducedMotion
+        )
+      }
+    }
   }
 
   // 9. Center transformation: Compose 4 tiers
@@ -151,7 +195,7 @@ export function renderSigil(ctx: LayerContext): void {
   renderPlanetaryEpicycles(c, R, safeTime, pointer, POINT_CENTER, goldColor, amethystColor, brightColor, alpha, reducedMotion)
 
   // Tier 4: Compass Needle
-  renderCompassNeedle(c, R, currentNeedleAngle, goldColor, amethystColor, alpha)
+  renderCompassNeedle(c, R, needleAngle, goldColor, amethystColor, alpha)
 
   c.restore() // End Center Transform
 }

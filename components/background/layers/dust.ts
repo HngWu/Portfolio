@@ -1,4 +1,5 @@
 import { LayerContext, rgbaToString } from '../types'
+import { getShockwaveForceAt } from './shockwaves'
 
 export interface DustMote {
   x: number
@@ -54,9 +55,11 @@ export function renderDust(ctx: LayerContext, motes: DustMote[]): void {
     return
   }
 
-  const { ctx: c, width, height, time, dt, palette, pointer, reducedMotion, config } = ctx
+  const { ctx: c, width, height, time, dt, palette, pointer, reducedMotion, config, scroll, shockwaves, fxState } = ctx
   const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0.016
   const safeTime = Number.isFinite(time) ? time : 0
+  const scrollOffset = reducedMotion ? 0 : (scroll?.smoothY ?? 0) * 0.14
+  const igniteBoost = fxState?.ignite ?? 0
 
   const baseAccent = rgbaToString(palette.accent, 1)
   const baseAccentBright = rgbaToString(palette.accentBright, 1)
@@ -104,6 +107,15 @@ export function renderDust(ctx: LayerContext, motes: DustMote[]): void {
 
           vx += nx * pushMag - ny * swirlMag
           vy += ny * pushMag + nx * swirlMag
+        }
+      }
+
+      // 3. Shockwave radial perturbation
+      if (shockwaves && shockwaves.length > 0) {
+        const wave = getShockwaveForceAt(shockwaves, mote.x, mote.y)
+        if (wave.intensity > 0.01) {
+          vx += wave.dx * 210 * safeDt
+          vy += wave.dy * 210 * safeDt
         }
       }
 
@@ -160,39 +172,59 @@ export function renderDust(ctx: LayerContext, motes: DustMote[]): void {
     }
   }
 
-  // 3. Render motes dots with glow (batched into 2 fill calls instead of 2*N)
-  c.fillStyle = baseAccent
-  c.globalAlpha = 0.24 * overallAlpha
-  c.beginPath()
-  for (let i = 0; i < motes.length; i++) {
-    const mote = motes[i]
-    const lifeRatio = Math.max(0, Math.min(1, mote.life / mote.maxLife))
-    const lifeFade = Math.sin(lifeRatio * Math.PI)
-    const effAlpha = Math.max(0, Math.min(1, mote.baseAlpha * overallAlpha * lifeFade))
-    if (effAlpha <= 0.005) {
-      continue
-    }
-    const haloR = mote.size * 2
-    c.moveTo(mote.x + haloR, mote.y)
-    c.arc(mote.x, mote.y, haloR, 0, Math.PI * 2)
-  }
-  c.fill()
+  // 3. Render motes into 3 alpha strata (low / mid / high) so each mote truly
+  // twinkles & fades across its lifecycle while keeping draw calls batched (max 6 fills).
+  const lowMotes: Array<{ x: number; y: number; r: number }> = []
+  const midMotes: Array<{ x: number; y: number; r: number }> = []
+  const highMotes: Array<{ x: number; y: number; r: number }> = []
 
-  c.fillStyle = baseAccentBright
-  c.globalAlpha = 0.55 * overallAlpha
-  c.beginPath()
   for (let i = 0; i < motes.length; i++) {
     const mote = motes[i]
+    const drawY = ((mote.y - scrollOffset) % height + height) % height
     const lifeRatio = Math.max(0, Math.min(1, mote.life / mote.maxLife))
     const lifeFade = Math.sin(lifeRatio * Math.PI)
-    const effAlpha = Math.max(0, Math.min(1, mote.baseAlpha * overallAlpha * lifeFade))
+    const twinkle = reducedMotion ? 1.0 : 0.65 + 0.35 * Math.sin(safeTime * 2.1 + mote.phase)
+    const waveBoost = shockwaves && shockwaves.length > 0 ? getShockwaveForceAt(shockwaves, mote.x, drawY).intensity * 0.45 : 0
+    const effAlpha = Math.max(0, Math.min(1, mote.baseAlpha * overallAlpha * lifeFade * twinkle + waveBoost + igniteBoost * 0.15))
     if (effAlpha <= 0.005) {
       continue
     }
-    c.moveTo(mote.x + mote.size, mote.y)
-    c.arc(mote.x, mote.y, mote.size, 0, Math.PI * 2)
+
+    const bucket = effAlpha < 0.24 ? lowMotes : effAlpha < 0.46 ? midMotes : highMotes
+    bucket.push({ x: mote.x, y: drawY, r: mote.size })
   }
-  c.fill()
+
+  const strata: ReadonlyArray<{ list: Array<{ x: number; y: number; r: number }>; haloA: number; coreA: number }> = [
+    { list: lowMotes, haloA: 0.10, coreA: 0.22 },
+    { list: midMotes, haloA: 0.22, coreA: 0.48 },
+    { list: highMotes, haloA: 0.36, coreA: 0.80 },
+  ]
+
+  for (let s = 0; s < strata.length; s++) {
+    const { list, haloA, coreA } = strata[s]
+    if (list.length === 0) continue
+
+    c.fillStyle = baseAccent
+    c.globalAlpha = haloA * overallAlpha
+    c.beginPath()
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i]
+      const haloR = m.r * 2
+      c.moveTo(m.x + haloR, m.y)
+      c.arc(m.x, m.y, haloR, 0, Math.PI * 2)
+    }
+    c.fill()
+
+    c.fillStyle = baseAccentBright
+    c.globalAlpha = coreA * overallAlpha
+    c.beginPath()
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i]
+      c.moveTo(m.x + m.r, m.y)
+      c.arc(m.x, m.y, m.r, 0, Math.PI * 2)
+    }
+    c.fill()
+  }
 
   c.restore()
 }

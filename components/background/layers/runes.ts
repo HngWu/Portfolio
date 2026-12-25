@@ -1,4 +1,5 @@
 import { LayerContext, rgbaToString } from '../types'
+import { getShockwaveForceAt } from './shockwaves'
 
 export interface RuneNode {
   x: number
@@ -104,32 +105,46 @@ export function renderRunes(ctx: LayerContext, runes: RuneNode[]): void {
     return
   }
 
-  const { ctx: c, width, height, dt, time, mix, palette, pointer, reducedMotion, config } = ctx
+  const { ctx: c, width, height, dt, time, mix, palette, pointer, reducedMotion, config, scroll, shockwaves, runtime, fxState } = ctx
   const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0.016
   const safeTime = Number.isFinite(time) ? time : 0
+  const scrollOffset = reducedMotion ? 0 : (scroll?.smoothY ?? 0) * 0.10
+  const igniteBoost = fxState?.ignite ?? 0
+  const lockdownAmt = fxState?.lockdown ?? 0
 
   // 1. Update stretch: Rune Cascade in Quick Pitch (every 14-20 seconds, ~1.8 seconds duration)
+  // Prefers scoped ctx.runtime state when provided, falling back to module state for tests.
   const isQuickPitch = mix <= 0.1
   const cascadeAllowed = !reducedMotion && (config.stretch?.enableRuneCascade ?? true) && isQuickPitch
+  let curTimer = runtime ? runtime.cascadeTimer : cascadeTimer
+  let curElapsed = runtime ? runtime.cascadeElapsed : cascadeElapsed
 
   if (cascadeAllowed) {
-    if (cascadeElapsed >= 0) {
-      cascadeElapsed += safeDt
-      if (cascadeElapsed > CASCADE_DURATION) {
-        cascadeElapsed = -1
-        cascadeTimer = 14 + Math.random() * 6
+    if (curElapsed >= 0) {
+      curElapsed += safeDt
+      if (curElapsed > CASCADE_DURATION) {
+        curElapsed = -1
+        curTimer = 14 + Math.random() * 6
       }
     } else {
-      cascadeTimer -= safeDt
-      if (cascadeTimer <= 0) {
-        cascadeElapsed = 0
+      curTimer -= safeDt
+      if (curTimer <= 0) {
+        curElapsed = 0
       }
     }
   } else {
-    cascadeElapsed = -1
+    curElapsed = -1
   }
 
-  const cascadeProgress = cascadeElapsed >= 0 ? cascadeElapsed / CASCADE_DURATION : -1
+  if (runtime) {
+    runtime.cascadeTimer = curTimer
+    runtime.cascadeElapsed = curElapsed
+  } else {
+    cascadeTimer = curTimer
+    cascadeElapsed = curElapsed
+  }
+
+  const cascadeProgress = curElapsed >= 0 ? curElapsed / CASCADE_DURATION : -1
 
   // 2. Prepare pointer lantern parameters
   const lanternActive = !pointer.isCoarse && !reducedMotion && pointer.active
@@ -154,8 +169,9 @@ export function renderRunes(ctx: LayerContext, runes: RuneNode[]): void {
 
     // --- Update: Drift & Screen Edge Wrap ---
     if (!reducedMotion) {
-      rune.x += rune.vx * safeDt
-      rune.y += rune.vy * safeDt
+      const driftScale = 1 - lockdownAmt * 0.65
+      rune.x += rune.vx * safeDt * driftScale
+      rune.y += rune.vy * safeDt * driftScale
 
       const margin = 20
       if (rune.y < -margin) {
@@ -183,16 +199,34 @@ export function renderRunes(ctx: LayerContext, runes: RuneNode[]): void {
       }
     }
 
+    // Apply scroll parallax strictly at render time (keeps rune simulation coordinates clean)
+    const drawY = scrollOffset === 0 ? rune.y : ((rune.y - scrollOffset) % height + height) % height
+
     // --- Update: Lantern proximity check ---
     let targetIgnite = 0
     if (lanternActive) {
       const dx = rune.x - pointer.x
-      const dy = rune.y - pointer.y
+      const dy = drawY - pointer.y
       const distSq = dx * dx + dy * dy
       if (distSq < lanternRadiusSq) {
         const dist = Math.sqrt(distSq)
         targetIgnite = Math.max(0, 1 - dist / lanternRadius)
       }
+    }
+
+    // --- Update: Shockwave wavefront ignition & gentle nudge ---
+    if (!reducedMotion && shockwaves && shockwaves.length > 0) {
+      const wave = getShockwaveForceAt(shockwaves, rune.x, drawY)
+      if (wave.intensity > 0.02) {
+        targetIgnite = Math.max(targetIgnite, Math.min(1, wave.intensity * 1.25))
+        rune.x += wave.dx * 28 * safeDt
+        rune.y += wave.dy * 28 * safeDt
+      }
+    }
+
+    // --- Update: Global ignite boost ---
+    if (igniteBoost > 0.05) {
+      targetIgnite = Math.max(targetIgnite, igniteBoost * 0.45)
     }
 
     // --- Update: Stretch Rune Cascade wave ---
@@ -215,7 +249,7 @@ export function renderRunes(ctx: LayerContext, runes: RuneNode[]): void {
     }
 
     // Frustum culling
-    if (rune.x < -30 || rune.x > width + 30 || rune.y < -30 || rune.y > height + 30) {
+    if (rune.x < -30 || rune.x > width + 30 || drawY < -30 || drawY > height + 30) {
       continue
     }
 
@@ -289,7 +323,7 @@ export function renderRunes(ctx: LayerContext, runes: RuneNode[]): void {
     }
 
     c.globalAlpha = alpha
-    c.fillText(displayText, rune.x, rune.y)
+    c.fillText(displayText, rune.x, drawY)
   }
 
   c.restore()

@@ -2,6 +2,85 @@
  * Mode-Aware Arcane Background Types and Color Utilities
  */
 
+import type { ShockwaveKind } from '@/lib/background/events'
+import type { BackgroundSpriteBank } from './sprites'
+
+export type BackgroundThemeId = 'legacy' | 'emerald' | 'frozen'
+
+export interface ScrollParallaxState {
+  x: number
+  y: number
+  smoothY: number
+  velocity: number
+}
+
+export interface PointerVelocity {
+  vx: number
+  vy: number
+  speed: number
+}
+
+export interface Shockwave {
+  x: number
+  y: number
+  age: number
+  maxAge: number
+  maxRadius: number
+  kind: ShockwaveKind
+  strength: number
+  ringCount: number
+  seed: number
+}
+
+export interface SparkParticle {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+  maxLife: number
+  size: number
+  colorRole: 'accent' | 'bright' | 'secondary'
+}
+
+export interface FxState {
+  ignite: number
+  lockdown: number
+  overload: number
+}
+
+export interface BackgroundRuntimeState {
+  needleAngle: number
+  orreryBoost: number
+  cascadeTimer: number
+  cascadeElapsed: number
+  overloadTimer: number
+  igniteAmount: number
+  targetIgnite: number
+  lockdownAmount: number
+  targetLockdown: number
+  overloadFlash: number
+  shatterBurst: number
+  nextCometTimer: number
+}
+
+export function createBackgroundRuntimeState(): BackgroundRuntimeState {
+  return {
+    needleAngle: -Math.PI / 2,
+    orreryBoost: 1.0,
+    cascadeTimer: 14 + Math.random() * 6,
+    cascadeElapsed: -1,
+    overloadTimer: 16 + Math.random() * 6,
+    igniteAmount: 0,
+    targetIgnite: 0,
+    lockdownAmount: 0,
+    targetLockdown: 0,
+    overloadFlash: 0,
+    shatterBurst: 0,
+    nextCometTimer: 6 + Math.random() * 6,
+  }
+}
+
 export interface RGB {
   r: number
   g: number
@@ -100,6 +179,15 @@ export interface LayerContext {
   config: ArcaneConfig
   hexLatticePath: Path2D | null
   hexCenters: HexCenter[]
+  theme?: BackgroundThemeId
+  scroll?: ScrollParallaxState
+  velocity?: PointerVelocity
+  shockwaves?: Shockwave[]
+  sparks?: SparkParticle[]
+  neighborRects?: DOMRect[]
+  sprites?: BackgroundSpriteBank | null
+  runtime?: BackgroundRuntimeState
+  fxState?: FxState
 }
 
 export const DEFAULT_CONFIG: ArcaneConfig = {

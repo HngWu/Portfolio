@@ -6,26 +6,75 @@ import {
   ArcaneConfig,
   ArcanePointer,
   ArcaneTrailPoint,
+  BackgroundRuntimeState,
+  BackgroundThemeId,
+  createBackgroundRuntimeState,
   HexCenter,
   LayerContext,
   lerpRGBA,
   parseColorToRGBA,
+  PointerVelocity,
   RGB,
+  RGBA,
   RuntimePalette,
+  ScrollParallaxState,
+  Shockwave,
+  SparkParticle,
   TileTrackingState,
 } from '@/components/background/types'
-import { renderFog, createFogSpriteHolders, releaseFogSpriteHolders, type FogSpriteHolders } from '@/components/background/layers/fog'
+import {
+  renderFog,
+  createFogSpriteHolders,
+  releaseFogSpriteHolders,
+  type FogSpriteHolders,
+} from '@/components/background/layers/fog'
+import { renderAurora } from '@/components/background/layers/aurora'
+import {
+  type CometState,
+  createCometState,
+  getResponsiveStarCount,
+  initStars,
+  renderStarsAndComets,
+  type StarNode,
+} from '@/components/background/layers/comets'
 import { renderSigil } from '@/components/background/layers/sigil'
 import { buildHexLattice, renderLattice } from '@/components/background/layers/lattice'
-import { DataPulse, initDataPulses, renderPulses } from '@/components/background/layers/pulses'
+import {
+  createCrystalOverloadState,
+  type CrystalOverloadState,
+  renderCrystalOverload,
+  triggerCrystalOverload,
+} from '@/components/background/layers/crystalOverload'
+import {
+  DataPulse,
+  initDataPulses,
+  renderPulses,
+  spawnRadialPulses,
+} from '@/components/background/layers/pulses'
 import { renderCircuit } from '@/components/background/layers/circuit'
 import { renderSpellCircle } from '@/components/background/layers/spellCircle'
+import {
+  createShockwave,
+  pushShockwave,
+  renderShockwaves,
+} from '@/components/background/layers/shockwaves'
 import { EmberParticle, initTileEmbers, renderEmbers } from '@/components/background/layers/embers'
 import { initRunes, renderRunes, RuneNode } from '@/components/background/layers/runes'
 import { DustMote, initDustMotes, renderDust } from '@/components/background/layers/dust'
-import { renderTrail } from '@/components/background/layers/trail'
+import { type ConstellationAnchor, renderTrail } from '@/components/background/layers/trail'
 import { renderScanline } from '@/components/background/layers/scan'
+import {
+  type BackgroundSpriteBank,
+  createSpriteBank,
+  releaseSpriteBank,
+} from '@/components/background/sprites'
+import {
+  type BackgroundEvent,
+  subscribeBackgroundEvents,
+} from '@/lib/background/events'
 import { usePerformanceStore } from '@/store/usePerformanceStore'
+import { useIgniteStore } from '@/store/useIgniteStore'
+import { useNavigationStore } from '@/store/useNavigationStore'
 
 /**
  * Calculates responsive star/dust count scaling down with smaller viewports.
@@ -42,6 +91,28 @@ export function getResponsiveDustCount(width: number, baseCount = arcaneConfig.d
     return Math.round(baseCount * 0.70) // ~77 stars on landscape tablet / small laptops
   }
   return baseCount // 110 stars on desktop
+}
+
+export type ClickShockwaveKind = 'full' | 'mini' | 'ignore'
+
+/**
+ * Classifies a pointerdown target for click-to-cast shockwaves:
+ * - `'ignore'`: editable inputs, selects, textareas, contentEditable, modal dialogs.
+ * - `'mini'`: bento tiles, links, buttons (subtle mini-ring so UI clicks feel alive without noise).
+ * - `'full'`: empty void space (full golden runic ripple or Deep-Dive hex EMP wave).
+ */
+export function classifyClickShockwaveTarget(target: EventTarget | null): ClickShockwaveKind {
+  const el = target as { closest?: (selector: string) => Element | null } | null
+  if (!el || typeof el.closest !== 'function') {
+    return 'full'
+  }
+  if (el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
+    return 'ignore'
+  }
+  if (el.closest('[data-bento-tile], a, button, [role="button"]')) {
+    return 'mini'
+  }
+  return 'full'
 }
 
 export const arcaneConfig: ArcaneConfig = {
@@ -99,6 +170,12 @@ const DEFAULT_DEEP_PALETTE: RuntimePalette = {
   isLight: false,
 }
 
+const LOCKDOWN_TINT: Readonly<RGBA> = Object.freeze({ r: 235, g: 104, b: 68, a: 1 })
+const IGNITE_TINT: Readonly<RGBA> = Object.freeze({ r: 255, g: 196, b: 82, a: 1 })
+
+const MAX_SPARKS = 48
+const SPARK_SPEED_THRESHOLD = 420
+
 function lerpRGB(a: RGB, b: RGB, t: number): RGB {
   const safeT = Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 0
   return {
@@ -108,7 +185,7 @@ function lerpRGB(a: RGB, b: RGB, t: number): RGB {
   }
 }
 
-function lerpPalette(current: RuntimePalette, target: RuntimePalette, t: number): RuntimePalette {
+export function lerpPalette(current: RuntimePalette, target: RuntimePalette, t: number): RuntimePalette {
   const secondaryAmethyst = lerpRGBA(current.secondaryAmethyst, target.secondaryAmethyst, t)
   return {
     accent: lerpRGBA(current.accent, target.accent, t),
@@ -125,13 +202,23 @@ function lerpPalette(current: RuntimePalette, target: RuntimePalette, t: number)
   }
 }
 
-function samplePalette(): { palette: RuntimePalette; isDeep: boolean; isLight: boolean } {
+function normalizeThemeId(raw: string | null): BackgroundThemeId {
+  return raw === 'emerald' || raw === 'frozen' ? raw : 'legacy'
+}
+
+function samplePalette(): {
+  palette: RuntimePalette
+  isDeep: boolean
+  isLight: boolean
+  theme: BackgroundThemeId
+} {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return { palette: DEFAULT_QUICK_PALETTE, isDeep: false, isLight: false }
+    return { palette: DEFAULT_QUICK_PALETTE, isDeep: false, isLight: false, theme: 'legacy' }
   }
 
   const root = document.documentElement
   const isDeep = root.getAttribute('data-mode') === 'deep'
+  const theme = normalizeThemeId(root.getAttribute('data-theme'))
   const isLight = false
   const computed = window.getComputedStyle(root)
 
@@ -152,6 +239,7 @@ function samplePalette(): { palette: RuntimePalette; isDeep: boolean; isLight: b
   return {
     isDeep,
     isLight,
+    theme,
     palette: {
       accent: parseColorToRGBA(accentStr, fallback.accent),
       accentBright: parseColorToRGBA(accentBrightStr, fallback.accentBright),
@@ -187,10 +275,44 @@ function createDOMRect(x: number, y: number, width: number, height: number): DOM
   } as DOMRect
 }
 
+function applyReactiveTint(
+  base: RuntimePalette,
+  lockdownAmt: number,
+  igniteAmt: number
+): RuntimePalette {
+  if (lockdownAmt <= 0.01 && igniteAmt <= 0.01) {
+    return base
+  }
+  const lT = Math.min(0.68, lockdownAmt * 0.68)
+  const iT = Math.min(0.45, igniteAmt * 0.45)
+
+  let accent = base.accent
+  let accentBright = base.accentBright
+  let accentSoft = base.accentSoft
+
+  if (lT > 0.01) {
+    accent = lerpRGBA(accent, LOCKDOWN_TINT, lT)
+    accentBright = lerpRGBA(accentBright, LOCKDOWN_TINT, lT * 0.7)
+    accentSoft = lerpRGBA(accentSoft, LOCKDOWN_TINT, lT * 0.55)
+  } else if (iT > 0.01) {
+    accent = lerpRGBA(accent, IGNITE_TINT, iT)
+    accentBright = lerpRGBA(accentBright, { r: 255, g: 244, b: 196, a: 1 }, iT * 0.8)
+  }
+
+  return {
+    ...base,
+    accent,
+    accentBright,
+    accentSoft,
+    glowRgb: { r: accent.r, g: accent.g, b: accent.b },
+  }
+}
+
 export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | null>): void {
   const timeRef = useRef<number>(0)
   const mixRef = useRef<number>(0)
   const targetMixRef = useRef<number>(0)
+  const themeRef = useRef<BackgroundThemeId>('legacy')
   const pointerRef = useRef<ArcanePointer>({
     x: 0,
     y: 0,
@@ -199,7 +321,16 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     active: false,
     isCoarse: false,
   })
+  const prevPointerRef = useRef<{ x: number; y: number; initialized: boolean }>({
+    x: 0,
+    y: 0,
+    initialized: false,
+  })
+  const velocityRef = useRef<PointerVelocity>({ vx: 0, vy: 0, speed: 0 })
+  const scrollRef = useRef<ScrollParallaxState>({ x: 0, y: 0, smoothY: 0, velocity: 0 })
   const trailRef = useRef<ArcaneTrailPoint[]>([])
+  const sparksRef = useRef<SparkParticle[]>([])
+  const shockwavesRef = useRef<Shockwave[]>([])
   const tileRef = useRef<TileTrackingState>({
     rect: null,
     targetRect: null,
@@ -207,9 +338,16 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     targetIntensity: 0,
     tileId: null,
   })
+  const neighborRectsRef = useRef<DOMRect[]>([])
   const paletteRef = useRef<RuntimePalette>(DEFAULT_QUICK_PALETTE)
+  const fromPaletteRef = useRef<RuntimePalette>(DEFAULT_QUICK_PALETTE)
   const targetPaletteRef = useRef<RuntimePalette>(DEFAULT_QUICK_PALETTE)
+  const paletteProgressRef = useRef<number>(1)
   const dustRef = useRef<DustMote[]>([])
+  const starsRef = useRef<StarNode[]>([])
+  const cometRef = useRef<CometState>(createCometState())
+  const overloadRef = useRef<CrystalOverloadState>(createCrystalOverloadState())
+  const runtimeRef = useRef<BackgroundRuntimeState>(createBackgroundRuntimeState())
   const runesRef = useRef<RuneNode[]>([])
   const pulsesRef = useRef<DataPulse[]>([])
   const embersRef = useRef<EmberParticle[]>([])
@@ -218,6 +356,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
   const hoveredTileElRef = useRef<HTMLElement | null>(null)
   const reducedMotionRef = useRef<boolean>(false)
   const fogSpritesRef = useRef<FogSpriteHolders | null>(null)
+  const spriteBankRef = useRef<BackgroundSpriteBank | null>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -226,34 +365,42 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     const ctx = canvas.getContext('2d', { alpha: true })
     if (!ctx) return
 
-    // Create lifecycle-scoped sprite holders for fog nebulae.
-    // These replace the former module-level singletons in fog.ts so that
-    // HMR cycles don't strand 512×512 GPU-backed canvases in memory.
+    // Lifecycle-scoped offscreen sprite banks (freed immediately on unmount / HMR)
     fogSpritesRef.current = createFogSpriteHolders()
+    spriteBankRef.current = createSpriteBank()
+    runtimeRef.current = createBackgroundRuntimeState()
+    cometRef.current = createCometState()
+    overloadRef.current = createCrystalOverloadState()
 
     let animationFrameId: number | null = null
     let resizeTimer: ReturnType<typeof setTimeout> | null = null
     let scrollRafId: number | null = null
+    let sparkCooldown = 0
     let isPaused = typeof document !== 'undefined' && document.hidden
     let lastTime = performance.now()
     let width = window.innerWidth
     let height = window.innerHeight
     let dpr = Math.min(window.devicePixelRatio || 1, 1.5)
-    // Tracks the last time there was pointer or mode activity.
-    // Used by the idle-throttle logic in the render loop.
     let lastActivityTime = performance.now()
-    const bumpActivity = () => { lastActivityTime = performance.now() }
+    const bumpActivity = () => {
+      lastActivityTime = performance.now()
+    }
+
+    scrollRef.current.y = window.scrollY || 0
+    scrollRef.current.smoothY = scrollRef.current.y
 
     const paintStaticBackdrop = () => {
       if (!ctx || !canvasRef.current) return
-      // Clear full canvas buffer accounting for device pixel ratio
       ctx.clearRect(0, 0, Math.round(width * dpr), Math.round(height * dpr))
-      // Render static void backdrop matching current mode & palette
       ctx.save()
       ctx.scale(dpr, dpr)
       ctx.fillStyle = paletteRef.current.isLight
         ? 'rgba(250, 250, 252, 0.35)'
-        : paletteRef.current.voidBg ? ('rgb(' + paletteRef.current.voidBg.r + ', ' + paletteRef.current.voidBg.g + ', ' + paletteRef.current.voidBg.b + ')') : (mixRef.current > 0.5 ? '#06080e' : '#050409')
+        : paletteRef.current.voidBg
+        ? `rgb(${paletteRef.current.voidBg.r}, ${paletteRef.current.voidBg.g}, ${paletteRef.current.voidBg.b})`
+        : mixRef.current > 0.5
+        ? '#06080e'
+        : '#050409'
       ctx.fillRect(0, 0, width, height)
       ctx.restore()
     }
@@ -273,9 +420,72 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       }
     }
 
-    // 1. Initial palette and mode setup
+    const resolveOrigin = (origin?: { x: number; y: number }): { x: number; y: number } => {
+      if (origin && Number.isFinite(origin.x) && Number.isFinite(origin.y)) {
+        return origin
+      }
+      const bounds = useNavigationStore.getState().bentoTilesBounds
+      if (bounds) {
+        const heroKey = Object.keys(bounds).find((k) => k.includes('hero') || k.includes('polyhedron'))
+        const rect = heroKey ? bounds[heroKey] : undefined
+        if (rect && rect.width > 0 && rect.height > 0) {
+          return { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.5 }
+        }
+      }
+      return { x: width * 0.5, y: height * 0.45 }
+    }
+
+    const refreshNeighborRects = (activeEl: HTMLElement | null) => {
+      if (!activeEl) {
+        neighborRectsRef.current = []
+        return
+      }
+      const bounds = useNavigationStore.getState().bentoTilesBounds
+      const activeId = activeEl.getAttribute('data-bento-tile') || activeEl.id || ''
+      if (bounds && Object.keys(bounds).length > 1) {
+        const rects: DOMRect[] = []
+        for (const [id, r] of Object.entries(bounds)) {
+          if (id === activeId || r.width <= 0 || r.height <= 0) continue
+          rects.push(createDOMRect(r.left, r.top, r.width, r.height))
+        }
+        neighborRectsRef.current = rects
+        return
+      }
+      const nodes = document.querySelectorAll<HTMLElement>('[data-bento-tile]')
+      const rects: DOMRect[] = []
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i]
+        if (node === activeEl) continue
+        const r = node.getBoundingClientRect()
+        if (r.width > 0 && r.height > 0 && r.bottom > -40 && r.top < height + 40) {
+          rects.push(r)
+        }
+      }
+      neighborRectsRef.current = rects
+    }
+
+    const spawnEmpSideEffects = (x: number, y: number, isFull: boolean) => {
+      if (reducedMotionRef.current) return
+      if (isFull) {
+        spawnRadialPulses(
+          pulsesRef.current,
+          hexCentersRef.current,
+          x,
+          y,
+          4,
+          arcaneConfig.density.hexRadius,
+          arcaneConfig.density.maxPulses
+        )
+        if (!overloadRef.current.active && arcaneConfig.stretch.enableCrystalOverload) {
+          triggerCrystalOverload(overloadRef.current, hexCentersRef.current, { x, y }, { width, height })
+        }
+      }
+    }
+
+    // 1. Initial palette and mode setup (decoupled from mix so same-mode theme swaps morph smoothly)
     const updatePaletteAndMode = (initial = false) => {
-      const { palette, isDeep, isLight } = samplePalette()
+      const { palette, isDeep, isLight, theme } = samplePalette()
+      themeRef.current = theme
       targetPaletteRef.current = palette
       targetMixRef.current = isDeep ? 1.0 : 0.0
 
@@ -285,20 +495,24 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
 
       if (initial) {
         paletteRef.current = { ...palette }
+        fromPaletteRef.current = { ...palette }
+        paletteProgressRef.current = 1
         mixRef.current = targetMixRef.current
+      } else {
+        fromPaletteRef.current = { ...paletteRef.current }
+        paletteProgressRef.current = 0
       }
     }
 
     updatePaletteAndMode(true)
 
-    // 2. MutationObserver for [data-mode] and .light class on <html>
+    // 2. MutationObserver for [data-mode] and [data-theme] on <html>
     const observer = new MutationObserver(() => {
       const enableFx = usePerformanceStore.getState().enableBackgroundFx
       if (!enableFx) {
         updatePaletteAndMode(true)
         paintStaticBackdrop()
       } else {
-        // Mode change counts as activity — resume full 60fps for the transition.
         bumpActivity()
         updatePaletteAndMode(false)
       }
@@ -317,12 +531,90 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
           stopLoop()
           mixRef.current = targetMixRef.current
           paletteRef.current = targetPaletteRef.current
+          paletteProgressRef.current = 1
           paintStaticBackdrop()
         }
       }
     })
 
-    // 4. Media query bindings
+    // 4. Cross-system background event bus (Hexcore, Terminal, navigation)
+    const handleBackgroundEvent = (event: BackgroundEvent) => {
+      if (!usePerformanceStore.getState().enableBackgroundFx || reducedMotionRef.current) {
+        return
+      }
+      bumpActivity()
+      const rt = runtimeRef.current
+
+      if (event.type === 'shockwave') {
+        const wave = createShockwave(event.x, event.y, event.kind, {
+          strength: event.strength,
+          maxRadius: event.maxRadius,
+          ringCount: event.ringCount,
+        })
+        pushShockwave(shockwavesRef.current, wave)
+        if (event.kind === 'emp') {
+          spawnEmpSideEffects(event.x, event.y, (event.strength ?? 1) >= 0.7)
+        }
+        return
+      }
+
+      if (event.type === 'pulse') {
+        const o = resolveOrigin(event.origin)
+        pushShockwave(shockwavesRef.current, createShockwave(o.x, o.y, 'pulse'))
+        if (targetMixRef.current >= 0.5) {
+          spawnEmpSideEffects(o.x, o.y, true)
+        }
+        return
+      }
+
+      if (event.type === 'shatter') {
+        const o = resolveOrigin(event.origin)
+        rt.shatterBurst = 1.0
+        pushShockwave(shockwavesRef.current, createShockwave(o.x, o.y, 'shatter'))
+        return
+      }
+
+      if (event.type === 'ignite') {
+        rt.targetIgnite = event.active ? 1.0 : 0.0
+        if (event.active) {
+          const o = resolveOrigin(event.origin)
+          pushShockwave(shockwavesRef.current, createShockwave(o.x, o.y, 'ignite'))
+        }
+        return
+      }
+
+      if (event.type === 'lockdown') {
+        rt.targetLockdown = event.active ? 1.0 : 0.0
+        if (event.active) {
+          const o = resolveOrigin(event.origin)
+          pushShockwave(shockwavesRef.current, createShockwave(o.x, o.y, 'lockdown'))
+        }
+        return
+      }
+
+      if (event.type === 'overload') {
+        const o = resolveOrigin(event.origin)
+        triggerCrystalOverload(overloadRef.current, hexCentersRef.current, o, { width, height })
+        pushShockwave(shockwavesRef.current, createShockwave(o.x, o.y, 'overload'))
+      }
+    }
+
+    const unsubEvents = subscribeBackgroundEvents(handleBackgroundEvent)
+
+    // Sync with useIgniteStore so Terminal-initiated ignites trigger even if Hexcore is unmounted
+    let prevIgnited = useIgniteStore.getState().isIgnited
+    if (prevIgnited) {
+      runtimeRef.current.targetIgnite = 1.0
+      runtimeRef.current.igniteAmount = 1.0
+    }
+    const unsubIgnite = useIgniteStore.subscribe((state) => {
+      if (state.isIgnited !== prevIgnited) {
+        prevIgnited = state.isIgnited
+        handleBackgroundEvent({ type: 'ignite', active: state.isIgnited })
+      }
+    })
+
+    // 5. Media query bindings
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const coarseQuery = window.matchMedia('(pointer: coarse)')
     reducedMotionRef.current = motionQuery.matches
@@ -337,7 +629,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     motionQuery.addEventListener('change', onMotionChange)
     coarseQuery.addEventListener('change', onCoarseChange)
 
-    // 5. Viewport sizing and lattice geometry
+    // 6. Viewport sizing and lattice geometry
     const handleResize = () => {
       if (!canvasRef.current) return
       width = window.innerWidth
@@ -359,7 +651,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         arcaneConfig.density.hexRadius
       )
 
-      // Adjust star / dust motes count responsive to screen size
+      // Responsive dust motes
       const targetDustCount = getResponsiveDustCount(width, arcaneConfig.density.dustCount)
       if (dustRef.current.length > targetDustCount) {
         dustRef.current = dustRef.current.slice(0, targetDustCount)
@@ -367,11 +659,27 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         const additional = initDustMotes(targetDustCount - dustRef.current.length, width, height)
         dustRef.current = [...dustRef.current, ...additional]
       }
-      // Re-bound any motes that are now outside the new viewport
       dustRef.current.forEach((mote) => {
         if (mote.x > width) mote.x = Math.random() * width
         if (mote.y > height) mote.y = Math.random() * height
       })
+
+      // Responsive twinkling starfield
+      const targetStarCount = getResponsiveStarCount(width)
+      if (starsRef.current.length > targetStarCount) {
+        starsRef.current = starsRef.current.slice(0, targetStarCount)
+      } else if (starsRef.current.length < targetStarCount) {
+        const extra = initStars(targetStarCount - starsRef.current.length, width, height)
+        starsRef.current = [...starsRef.current, ...extra]
+      }
+      starsRef.current.forEach((s) => {
+        if (s.x > width) s.x = Math.random() * width
+        if (s.y > height) s.y = Math.random() * height
+      })
+
+      if (hoveredTileElRef.current?.isConnected) {
+        refreshNeighborRects(hoveredTileElRef.current)
+      }
 
       if (!usePerformanceStore.getState().enableBackgroundFx) {
         paintStaticBackdrop()
@@ -379,9 +687,9 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     }
 
     dustRef.current = []
+    starsRef.current = []
     handleResize()
 
-    // Initialize particles
     runesRef.current = initRunes(arcaneConfig.density.runeCount, width, height)
     embersRef.current = initTileEmbers(40)
 
@@ -393,9 +701,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     }
     window.addEventListener('resize', onResize)
 
-    // 5. Delegated pointer events
-    // Cache the hovered tile rect on pointer move so the render loop never calls
-    // getBoundingClientRect — avoiding forced synchronous layout reads at 60 fps.
+    // 7. Delegated pointer & click shockwave events
     const cachedTileRectRef = { current: null as DOMRect | null }
 
     const onPointerMove = (e: PointerEvent) => {
@@ -412,25 +718,54 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         if (tileChanged || !cachedTileRectRef.current) {
           tileRef.current.tileId = tileEl.getAttribute('data-bento-tile') || tileEl.id || null
           cachedTileRectRef.current = tileEl.getBoundingClientRect()
+          refreshNeighborRects(tileEl)
         }
       } else {
         cachedTileRectRef.current = null
+        if (tileChanged) {
+          neighborRectsRef.current = []
+        }
       }
     }
     window.addEventListener('pointermove', onPointerMove, { passive: true })
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (reducedMotionRef.current || !usePerformanceStore.getState().enableBackgroundFx) return
+      const clickKind = classifyClickShockwaveTarget(e.target)
+      if (clickKind === 'ignore') return
+
+      bumpActivity()
+      const isDeep = targetMixRef.current >= 0.5
+      const kind = isDeep ? 'emp' : 'ripple'
+      const isMini = clickKind === 'mini'
+      const wave = createShockwave(e.clientX, e.clientY, kind, {
+        strength: isMini ? 0.45 : 1.0,
+        maxRadius: isMini ? 150 : 340,
+        ringCount: isMini ? 1 : 2,
+      })
+      pushShockwave(shockwavesRef.current, wave)
+
+      if (isDeep && !isMini) {
+        spawnEmpSideEffects(e.clientX, e.clientY, true)
+      }
+    }
+    window.addEventListener('pointerdown', onPointerDown, { passive: true })
 
     const refreshHoveredTileRect = () => {
       scrollRafId = null
       const tileEl = hoveredTileElRef.current
       if (tileEl?.isConnected) {
         cachedTileRectRef.current = tileEl.getBoundingClientRect()
+        refreshNeighborRects(tileEl)
       } else {
         hoveredTileElRef.current = null
         cachedTileRectRef.current = null
+        neighborRectsRef.current = []
       }
     }
 
     const onScroll = () => {
+      scrollRef.current.y = window.scrollY || 0
       if (scrollRafId === null && hoveredTileElRef.current) {
         scrollRafId = requestAnimationFrame(refreshHoveredTileRect)
       }
@@ -440,13 +775,15 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
 
     const onPointerLeave = () => {
       pointerRef.current.active = false
+      prevPointerRef.current.initialized = false
       hoveredTileElRef.current = null
       cachedTileRectRef.current = null
+      neighborRectsRef.current = []
     }
     document.documentElement.addEventListener('pointerleave', onPointerLeave)
     window.addEventListener('blur', onPointerLeave)
 
-    // 6. Visibility change (pause/resume rAF)
+    // 8. Visibility change (pause/resume rAF)
     const onVisibilityChange = () => {
       if (document.hidden) {
         isPaused = true
@@ -460,12 +797,14 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
 
-    // Minimum interval between frames during idle (120ms ≈ 8fps).
-    const IDLE_FRAME_INTERVAL = 120
-    // After this many ms without pointer activity the loop throttles to 8fps.
+    // Silky 24 FPS ambient idle (replaces choppy 8 FPS throttle) & full 60 FPS on interaction
+    const IDLE_FRAME_INTERVAL = 42
     const IDLE_GRACE_MS = 1500
 
-    // 7. Render loop
+    // Reusable scratch buffer for cursor constellation anchors
+    const constellationAnchors: ConstellationAnchor[] = []
+
+    // 9. Render loop
     const render = (now: number) => {
       animationFrameId = null
       if (isPaused) return
@@ -476,16 +815,24 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         return
       }
 
-      // Idle throttle: if the pointer has been inactive for IDLE_GRACE_MS and
-      // there is no active tile hover, skip frames so the loop runs at ~10fps
-      // rather than 60fps. This cuts idle GPU/CPU usage by ~6×.
+      const rt = runtimeRef.current
+      const scroll = scrollRef.current
       const sinceActivity = now - lastActivityTime
-      const isIdleThrottled =
+      const isIdleEligible =
         sinceActivity > IDLE_GRACE_MS &&
         tileRef.current.intensity <= 0.005 &&
-        trailRef.current.length === 0
+        trailRef.current.length === 0 &&
+        sparksRef.current.length === 0 &&
+        shockwavesRef.current.length === 0 &&
+        !overloadRef.current.active &&
+        !cometRef.current.active &&
+        paletteProgressRef.current >= 1 &&
+        Math.abs(targetMixRef.current - mixRef.current) <= 0.002 &&
+        Math.abs(scroll.y - scroll.smoothY) <= 0.5 &&
+        rt.igniteAmount <= 0.01 &&
+        rt.lockdownAmount <= 0.01
 
-      if (isIdleThrottled && now - lastTime < IDLE_FRAME_INTERVAL) {
+      if (isIdleEligible && now - lastTime < IDLE_FRAME_INTERVAL) {
         animationFrameId = requestAnimationFrame(render)
         return
       }
@@ -496,6 +843,11 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
 
       timeRef.current += safeDt
 
+      // Smooth scroll parallax state
+      const prevSmoothY = scroll.smoothY
+      scroll.smoothY += (scroll.y - scroll.smoothY) * (1 - Math.exp(-safeDt * 8))
+      scroll.velocity = (scroll.smoothY - prevSmoothY) / safeDt
+
       // Mode morph easing (~700ms ease)
       const mixEase = 1 - Math.exp(-safeDt / 0.18)
       mixRef.current += (targetMixRef.current - mixRef.current) * mixEase
@@ -503,17 +855,32 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         mixRef.current = targetMixRef.current
       }
 
-      // Palette lerp (only when transitioning)
-      if (paletteRef.current !== targetPaletteRef.current) {
-        if (mixRef.current === targetMixRef.current) {
+      // Decoupled palette morphing (smoothly animates theme swaps even inside the same mode!)
+      if (paletteProgressRef.current < 1) {
+        const morphSec = Math.max(0.1, arcaneConfig.speed.morphDurationMs / 1000)
+        paletteProgressRef.current = Math.min(1, paletteProgressRef.current + safeDt / morphSec)
+        if (paletteProgressRef.current >= 1) {
           paletteRef.current = targetPaletteRef.current
         } else {
-          paletteRef.current = lerpPalette(paletteRef.current, targetPaletteRef.current, mixEase)
+          const eased = 1 - Math.pow(1 - paletteProgressRef.current, 3)
+          paletteRef.current = lerpPalette(fromPaletteRef.current, targetPaletteRef.current, eased)
         }
       }
 
-      // Pointer smoothing
+      // Smooth reactive Hexcore states
+      const fxEase = 1 - Math.exp(-safeDt * 4.5)
+      rt.igniteAmount += (rt.targetIgnite - rt.igniteAmount) * fxEase
+      rt.lockdownAmount += (rt.targetLockdown - rt.lockdownAmount) * fxEase
+      rt.shatterBurst = Math.max(0, rt.shatterBurst - safeDt * 1.4)
+      rt.overloadFlash = overloadRef.current.active ? 1.0 : Math.max(0, rt.overloadFlash - safeDt * 2.2)
+
+      const framePalette = applyReactiveTint(paletteRef.current, rt.lockdownAmount, rt.igniteAmount)
+
+      // Pointer smoothing & velocity computation
       const pointer = pointerRef.current
+      const prevPtr = prevPointerRef.current
+      const vel = velocityRef.current
+
       if (pointer.active) {
         if (pointer.x === 0 && pointer.y === 0 && (pointer.targetX !== 0 || pointer.targetY !== 0)) {
           pointer.x = pointer.targetX
@@ -523,6 +890,57 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
           pointer.x += (pointer.targetX - pointer.x) * pFactor
           pointer.y += (pointer.targetY - pointer.y) * pFactor
         }
+
+        if (prevPtr.initialized) {
+          const instVx = (pointer.x - prevPtr.x) / safeDt
+          const instVy = (pointer.y - prevPtr.y) / safeDt
+          const vEase = 1 - Math.exp(-safeDt * 14)
+          vel.vx += (instVx - vel.vx) * vEase
+          vel.vy += (instVy - vel.vy) * vEase
+          vel.speed = Math.hypot(vel.vx, vel.vy)
+        } else {
+          prevPtr.initialized = true
+          vel.vx = 0
+          vel.vy = 0
+          vel.speed = 0
+        }
+        prevPtr.x = pointer.x
+        prevPtr.y = pointer.y
+      } else {
+        vel.vx *= Math.exp(-safeDt * 6)
+        vel.vy *= Math.exp(-safeDt * 6)
+        vel.speed = Math.hypot(vel.vx, vel.vy)
+      }
+
+      // Spawn velocity-reactive sparks on fast pointer flicks
+      sparkCooldown = Math.max(0, sparkCooldown - safeDt)
+      if (
+        pointer.active &&
+        !pointer.isCoarse &&
+        !reducedMotionRef.current &&
+        vel.speed > SPARK_SPEED_THRESHOLD &&
+        sparkCooldown <= 0
+      ) {
+        const sparks = sparksRef.current
+        const spawnCount = vel.speed > 950 ? 2 : 1
+        for (let s = 0; s < spawnCount; s++) {
+          if (sparks.length >= MAX_SPARKS) sparks.shift()
+          const spread = (Math.random() - 0.5) * 140
+          const nx = vel.vx / (vel.speed || 1)
+          const ny = vel.vy / (vel.speed || 1)
+          const backSpeed = 35 + Math.random() * 85
+          sparks.push({
+            x: pointer.x + (Math.random() - 0.5) * 6,
+            y: pointer.y + (Math.random() - 0.5) * 6,
+            vx: -nx * backSpeed - ny * spread,
+            vy: -ny * backSpeed + nx * spread,
+            life: 0,
+            maxLife: 0.38 + Math.random() * 0.36,
+            size: 1.1 + Math.random() * 1.3,
+            colorRole: Math.random() < 0.5 ? 'bright' : Math.random() < 0.65 ? 'accent' : 'secondary',
+          })
+        }
+        sparkCooldown = 0.025
       }
 
       // Trail wisp update
@@ -548,8 +966,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         trail.length = 36
       }
 
-      // Tile rect & intensity easing
-      // Use the cached rect from onPointerMove to avoid getBoundingClientRect inside rAF.
+      // Tile rect & intensity easing (cached rect avoids getBoundingClientRect in rAF)
       const tile = tileRef.current
       const hoveredEl = hoveredTileElRef.current
       if (hoveredEl && hoveredEl.isConnected && cachedTileRectRef.current) {
@@ -582,6 +999,26 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         tile.tileId = null
       }
 
+      // Populate cursor constellation anchors (runes in Quick-Pitch, crystal hexes in Deep-Dive)
+      constellationAnchors.length = 0
+      if (pointer.active && !pointer.isCoarse && !reducedMotionRef.current) {
+        if (mixRef.current < 0.5) {
+          const runeParallax = scroll.smoothY * 0.1
+          const runes = runesRef.current
+          for (let i = 0; i < runes.length; i++) {
+            const ry = ((runes[i].y - runeParallax) % height + height) % height
+            constellationAnchors.push({ x: runes[i].x, y: ry })
+          }
+        } else {
+          const hexParallax = Math.max(-42, Math.min(42, scroll.smoothY * 0.06))
+          const centers = hexCentersRef.current
+          for (let i = 0; i < centers.length; i++) {
+            if (!centers[i].isCrystal) continue
+            constellationAnchors.push({ x: centers[i].x, y: centers[i].y - hexParallax })
+          }
+        }
+      }
+
       // Compose LayerContext
       const layerCtx: LayerContext = {
         ctx,
@@ -591,7 +1028,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         time: timeRef.current,
         dt: safeDt,
         mix: mixRef.current,
-        palette: paletteRef.current,
+        palette: framePalette,
         pointer: pointerRef.current,
         trail: trailRef.current,
         tile: tileRef.current,
@@ -599,22 +1036,39 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         config: arcaneConfig,
         hexLatticePath: hexLatticePathRef.current,
         hexCenters: hexCentersRef.current,
+        theme: themeRef.current,
+        scroll,
+        velocity: vel,
+        shockwaves: shockwavesRef.current,
+        sparks: sparksRef.current,
+        neighborRects: neighborRectsRef.current,
+        sprites: spriteBankRef.current,
+        runtime: rt,
+        fxState: {
+          ignite: rt.igniteAmount,
+          lockdown: rt.lockdownAmount,
+          overload: rt.overloadFlash,
+        },
       }
 
-      // Execute 11 layers in specified order
+      // Execute full 15-pass Living Celestial Chamber pipeline
       ctx.save()
       ctx.scale(dpr, dpr)
 
       renderFog(layerCtx, fogSpritesRef.current!)
+      renderAurora(layerCtx)
+      renderStarsAndComets(layerCtx, starsRef.current, cometRef.current)
       renderSigil(layerCtx)
       renderLattice(layerCtx)
+      renderCrystalOverload(layerCtx, overloadRef.current)
       renderPulses(layerCtx, pulsesRef.current)
       renderCircuit(layerCtx)
       renderSpellCircle(layerCtx)
+      renderShockwaves(layerCtx, shockwavesRef.current)
       renderEmbers(layerCtx, embersRef.current)
       renderRunes(layerCtx, runesRef.current)
       renderDust(layerCtx, dustRef.current)
-      renderTrail(layerCtx)
+      renderTrail(layerCtx, constellationAnchors)
       renderScanline(layerCtx)
 
       ctx.restore()
@@ -630,13 +1084,15 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       paintStaticBackdrop()
     }
 
-    // Cleanup
+    // Complete lifecycle cleanup
     return () => {
-      // Release the fog sprite canvases before anything else so the GPU
-      // backing store is freed immediately rather than waiting for GC.
       if (fogSpritesRef.current) {
         releaseFogSpriteHolders(fogSpritesRef.current)
         fogSpritesRef.current = null
+      }
+      if (spriteBankRef.current) {
+        releaseSpriteBank(spriteBankRef.current)
+        spriteBankRef.current = null
       }
       stopLoop()
       if (resizeTimer) {
@@ -647,11 +1103,14 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         scrollRafId = null
       }
       unsubPerformance()
+      unsubEvents()
+      unsubIgnite()
       observer.disconnect()
       motionQuery.removeEventListener('change', onMotionChange)
       coarseQuery.removeEventListener('change', onCoarseChange)
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onScroll)
       document.documentElement.removeEventListener('pointerleave', onPointerLeave)

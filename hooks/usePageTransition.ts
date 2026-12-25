@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useViewModeStore } from "@/store/useViewModeStore"
 import { usePageTransitionsStore } from "@/store/usePageTransitionsStore"
 import { useNavigationStore, type OriginRect } from "@/store/useNavigationStore"
+import { emitBackgroundEvent } from "@/lib/background/events"
 
 const EXTERNAL_LINK_REGEX = /^(https?:|\/\/|mailto:|tel:)/i
 
@@ -107,6 +108,14 @@ export function usePageTransition(): UsePageTransitionReturn {
       }
 
       // Orchestrate page transition via UnifiedTransitionOverlay
+      if (originRect) {
+        emitBackgroundEvent({
+          type: "shockwave",
+          x: originRect.left + originRect.width / 2,
+          y: originRect.top + originRect.height / 2,
+          kind: "nav",
+        })
+      }
       setOriginRect(originRect)
       setOriginTileId(originTileId)
       setActivePreset(preset)

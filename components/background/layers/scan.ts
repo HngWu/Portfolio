@@ -13,14 +13,17 @@ export function renderScanline(ctx: LayerContext): void {
     return
   }
 
-  // Reduced intensity / opacity for a softer ambient sweep
-  const alphaMult = ctx.mix * (ctx.palette.isLight ? 0.06 : 0.12)
+  // Reduced intensity / opacity for a softer ambient sweep; subtly boosted during overload/lockdown
+  const overloadBoost = ctx.fxState?.overload ?? 0
+  const lockdownAmt = ctx.fxState?.lockdown ?? 0
+  const alphaMult = ctx.mix * (ctx.palette.isLight ? 0.06 : 0.12) * (1 + overloadBoost * 0.9 + lockdownAmt * 0.4)
   if (alphaMult <= 0.001) {
     return
   }
 
+  const effectivePeriod = overloadBoost > 0.2 ? 7.5 : SWEEP_PERIOD
   const t = Number.isFinite(ctx.time) ? Math.max(0, ctx.time) : 0
-  const cycleTime = t % SWEEP_PERIOD
+  const cycleTime = t % effectivePeriod
 
   if (cycleTime > SWEEP_DURATION) {
     return

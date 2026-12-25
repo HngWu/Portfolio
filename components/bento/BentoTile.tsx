@@ -9,6 +9,7 @@ import { useViewModeStore } from "@/store/useViewModeStore"
 import { useNavigationStore } from "@/store/useNavigationStore"
 import { useHoverStore } from "@/store/useHoverStore"
 import { useThemeStore } from "@/store/useThemeStore"
+import { usePerformanceStore } from "@/store/usePerformanceStore"
 import { getThemeAccentStyle } from "@/lib/apply-theme"
 import { motion, useReducedMotion } from "framer-motion"
 
@@ -74,6 +75,15 @@ export function BentoTile({
   const quickAccentStyle = React.useMemo(() => getThemeAccentStyle(quickTheme, "quick"), [quickTheme])
   const deepAccentStyle = React.useMemo(() => getThemeAccentStyle(deepTheme, "deep"), [deepTheme])
   const setHoveredTile = useHoverStore((state) => state.setHoveredTile)
+  const enableBackgroundFx = usePerformanceStore((state) => state.enableBackgroundFx)
+  const tileSurfaceStyle: React.CSSProperties = React.useMemo(
+    () => ({
+      backgroundColor: enableBackgroundFx
+        ? "color-mix(in srgb, var(--bg-surface) 76%, transparent)"
+        : "var(--bg-surface)",
+    }),
+    [enableBackgroundFx]
+  )
   const isDeepDive = mode === "deep" && canDeepDive
   const forceMobile = React.useContext(ForceMobileContext)
 
@@ -247,7 +257,7 @@ export function BentoTile({
             onClick={handleClick}
             interactive={!isDragging && !isDeepDive}
             isActive={!isDeepDive}
-            style={{ backgroundColor: "var(--bg-surface)" }}
+            style={tileSurfaceStyle}
             className={cn(
               noPadding ? "p-0" : "p-4 md:p-6",
               "relative flex flex-col w-full h-full group",
@@ -277,7 +287,7 @@ export function BentoTile({
             onClick={handleClick}
             interactive={!isDragging && isDeepDive}
             isActive={isDeepDive}
-            style={{ backgroundColor: "var(--bg-surface)" }}
+            style={tileSurfaceStyle}
             className={cn(
               noPadding ? "p-0" : "p-4 md:p-6",
               "relative flex flex-col w-full h-full group",

@@ -1,4 +1,5 @@
 import { LayerContext, lerpRGBA, rgbaToString } from '../types'
+import { drawGlowSprite, getSparkSprite } from '../sprites'
 
 export interface EmberParticle {
   x: number
@@ -91,12 +92,14 @@ export function renderEmbers(ctx: LayerContext, embers: EmberParticle[]): void {
     return
   }
 
-  const { ctx: c, palette, time, dt, reducedMotion } = ctx
+  const { ctx: c, palette, time, dt, reducedMotion, sprites, fxState } = ctx
   const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0.016
   const safeTime = Number.isFinite(time) ? time : 0
+  const igniteBoost = fxState?.ignite ?? 0
 
   // Hoist colors outside loop
-  const sparkColor = lerpRGBA(palette.accentSoft, palette.accentBright, 0.5)
+  const sparkColor = lerpRGBA(palette.accentSoft, palette.accentBright, Math.min(1, 0.5 + igniteBoost * 0.45))
+  const sparkSprite = getSparkSprite(sprites, 'bright', sparkColor)
 
   c.save()
 
@@ -122,11 +125,11 @@ export function renderEmbers(ctx: LayerContext, embers: EmberParticle[]): void {
     // Advance particle age
     ember.life += safeDt
 
-    // Kinematic updates: upward float and lateral drift (frozen if reducedMotion)
+    // Kinematic updates: upward float and lateral curl drift (frozen if reducedMotion)
     if (!reducedMotion) {
-      const speed = ember.speed ?? (25 + Math.random() * 35)
+      const speed = (ember.speed ?? 35) * (1 + igniteBoost * 0.65)
       const vy = -speed * safeDt
-      const vx = Math.sin(ember.drift + safeTime * 3) * 15 * safeDt
+      const vx = Math.sin(ember.drift + safeTime * 3.1) * 18 * safeDt
       ember.vx = vx
       ember.vy = vy
       ember.x += vx
@@ -137,20 +140,26 @@ export function renderEmbers(ctx: LayerContext, embers: EmberParticle[]): void {
     const lifeRatio = Math.max(0, Math.min(1, ember.life / ember.maxLife))
     ember.alpha = Math.sin(lifeRatio * Math.PI)
 
-    const particleAlpha = ember.alpha * baseAlpha
+    const particleAlpha = ember.alpha * baseAlpha * (1 + igniteBoost * 0.25)
     if (particleAlpha <= 0.002) {
       continue
     }
 
-    // Render as glowing ember spark
-    c.beginPath()
-    c.arc(ember.x, ember.y, ember.size, 0, Math.PI * 2)
-    c.fillStyle = rgbaToString(sparkColor, particleAlpha)
-    c.shadowColor = rgbaToString(palette.accentBright, particleAlpha * 0.75)
-    c.shadowBlur = 5
-    c.fill()
+    // Render with pre-baked additive spark sprite (eliminates 40x per-frame shadowBlur!)
+    if (!drawGlowSprite(c, sparkSprite, ember.x, ember.y, ember.size * 4.2, particleAlpha)) {
+      c.globalAlpha = Math.min(1, particleAlpha * 0.28)
+      c.fillStyle = rgbaToString(palette.accentBright, 1)
+      c.beginPath()
+      c.arc(ember.x, ember.y, ember.size * 2.2, 0, Math.PI * 2)
+      c.fill()
+
+      c.globalAlpha = Math.min(1, particleAlpha)
+      c.fillStyle = rgbaToString(sparkColor, 1)
+      c.beginPath()
+      c.arc(ember.x, ember.y, ember.size, 0, Math.PI * 2)
+      c.fill()
+    }
   }
 
-  c.shadowBlur = 0
   c.restore()
 }

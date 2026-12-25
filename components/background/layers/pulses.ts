@@ -1,4 +1,5 @@
 import { HexCenter, LayerContext, rgbaToString } from '../types'
+import { drawGlowSprite, getSparkSprite } from '../sprites'
 
 export interface DataPulse {
   x: number
@@ -85,6 +86,63 @@ export function initDataPulses(
   }
 
   return pulses
+}
+
+/**
+ * Spawns radial DataPulses from the nearest hex vertex to `(x, y)` (used when an EMP shockwave fires).
+ */
+export function spawnRadialPulses(
+  pulses: DataPulse[],
+  hexCenters: HexCenter[],
+  x: number,
+  y: number,
+  count: number,
+  radius: number,
+  maxPulses: number
+): void {
+  if (hexCenters.length === 0 || radius <= 0 || count <= 0) return
+
+  let nearest = hexCenters[0]
+  let bestDistSq = Infinity
+  for (let i = 0; i < hexCenters.length; i++) {
+    const center = hexCenters[i]
+    const dSq = (center.x - x) ** 2 + (center.y - y) ** 2
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq
+      nearest = center
+    }
+  }
+
+  const spawnCount = Math.min(count, 6)
+  for (let k = 0; k < spawnCount; k++) {
+    if (pulses.length >= maxPulses) {
+      pulses.shift()
+    }
+    const v1Idx = k % 6
+    const a1 = (v1Idx * Math.PI) / 3
+    const startX = nearest.x + radius * Math.cos(a1)
+    const startY = nearest.y + radius * Math.sin(a1)
+    const v2Idx = (v1Idx + (k % 2 === 0 ? 1 : 5)) % 6
+    const a2 = (v2Idx * Math.PI) / 3
+    const targetX = nearest.x + radius * Math.cos(a2)
+    const targetY = nearest.y + radius * Math.sin(a2)
+
+    pulses.push({
+      x: startX,
+      y: startY,
+      startX,
+      startY,
+      targetX,
+      targetY,
+      col: nearest.col,
+      row: nearest.row,
+      vertexIdx: v2Idx,
+      progress: 0,
+      speed: 1.25 + Math.random() * 0.45,
+      trail: [{ x: startX, y: startY }],
+      branchCooldown: 1.2 + Math.random(),
+    })
+  }
 }
 
 /**
@@ -273,9 +331,17 @@ export function renderPulses(ctx: LayerContext, pulses: DataPulse[]): void {
     }
   }
 
-  // Batch glowing heads into a single pass (1 draw call total)
-  c.shadowColor = headColor
-  c.shadowBlur = 6
+  // Batch glowing heads into a single pass (1 draw call total, zero shadowBlur when sprite bank is ready)
+  const sparkSprite = getSparkSprite(ctx.sprites, 'bright', palette.accentBright)
+  if (sparkSprite) {
+    for (let i = 0; i < pulses.length; i++) {
+      const p = pulses[i]
+      drawGlowSprite(c, sparkSprite, p.x, p.y, 11, overallAlpha * 0.9)
+    }
+  } else {
+    c.shadowColor = headColor
+    c.shadowBlur = 6
+  }
   c.fillStyle = headColor
   c.beginPath()
   for (let i = 0; i < pulses.length; i++) {

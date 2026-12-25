@@ -199,6 +199,7 @@ export function renderFog(ctx: LayerContext, holders: FogSpriteHolders): void {
 
   // Freeze time offsets when reducedMotion is enabled
   const t = reducedMotion ? 0 : (Number.isFinite(time) ? time : 0)
+  const parallaxY = reducedMotion ? 0 : Math.max(-36, Math.min(36, (ctx.scroll?.smoothY ?? 0) * 0.03))
 
   // 2. Quick Pitch Volumetric Alchemical Nebulae & Celestial Armillary Grid (mix < 0.85)
   if (mix < 0.85) {
@@ -209,7 +210,7 @@ export function renderFog(ctx: LayerContext, holders: FogSpriteHolders): void {
     const indigoAlpha = 0.12 * quickFade * lightMult
     if (indigoAlpha > 0.001) {
       const cx0 = width * 0.5
-      const cy0 = height * 0.5
+      const cy0 = height * 0.5 - parallaxY * 0.5
       const r0 = Math.max(width, height) * 0.6
       const g0 = getCachedIndigoGradient(c, width, height)
       if (g0) {
@@ -227,7 +228,7 @@ export function renderFog(ctx: LayerContext, holders: FogSpriteHolders): void {
     const goldAlpha = 0.14 * quickFade * lightMult
     if (goldAlpha > 0.001) {
       const xGold = width * 0.72 + Math.sin(t * 0.12) * 30
-      const yGold = height * 0.32 + Math.cos(t * 0.15) * 20
+      const yGold = height * 0.32 + Math.cos(t * 0.15) * 20 - parallaxY
       const rGold = Math.max(20, Math.min(width, height) * 0.52)
       const accentSoft = palette.accentSoft ?? palette.accent
       const sprite = getRadialSprite(holders.gold, accentSoft)
@@ -252,7 +253,7 @@ export function renderFog(ctx: LayerContext, holders: FogSpriteHolders): void {
     const amethystAlpha = 0.12 * quickFade * lightMult
     if (amethystAlpha > 0.001) {
       const xAmethyst = width * 0.25 - Math.cos(t * 0.14) * 25
-      const yAmethyst = height * 0.68 - Math.sin(t * 0.11) * 20
+      const yAmethyst = height * 0.68 - Math.sin(t * 0.11) * 20 - parallaxY * 0.8
       const rAmethyst = Math.max(20, Math.min(width, height) * 0.48)
       const amethystColor = palette.secondaryAmethyst ?? palette.secondary ?? palette.accent
       const sprite = getRadialSprite(holders.amethyst, amethystColor)
@@ -303,7 +304,7 @@ export function renderFog(ctx: LayerContext, holders: FogSpriteHolders): void {
     if (armillaryAlpha > 0.001) {
       c.save()
       const orreryX = width * 0.72
-      const orreryY = height * 0.48
+      const orreryY = height * 0.48 - parallaxY * 1.4
       const R = Math.max(10, Math.min(width, height) * 0.38)
       const accentSoft = palette.accentSoft ?? palette.accent
 

@@ -27,18 +27,10 @@ function drawRoundedRect(
   }
 }
 
-interface CircuitTrace {
-  x0: number
-  y0: number
-  x1: number
-  y1: number
-  x2: number
-  y2: number
-}
-
 /**
  * Renders technical hextech circuit traces, precision HUD corner brackets,
- * and outward sonar pulse waves around the hovered Bento tile in Deep Dive mode.
+ * neighbor PCB resonance traces, and outward sonar pulse waves around the hovered
+ * Bento tile in Deep Dive mode.
  *
  * Bails early in Quick Pitch mode (mix < 0.1) or when hover intensity is near zero.
  */
@@ -219,6 +211,38 @@ export function renderCircuit(ctx: LayerContext): void {
     c.arc(nx, ny, 2.5, 0, Math.PI * 2)
   }
   c.fill()
+
+  // Neighbor PCB bus traces connecting hovered tile to up to 2 nearest tiles
+  if (ctx.neighborRects && ctx.neighborRects.length > 0) {
+    const tx = rect.left + rect.width * 0.5
+    const ty = rect.top + rect.height * 0.5
+    const neighbors: Array<{ x: number; y: number; distSq: number }> = []
+    for (let i = 0; i < ctx.neighborRects.length; i++) {
+      const nr = ctx.neighborRects[i]
+      const nx = nr.left + nr.width * 0.5
+      const ny = nr.top + nr.height * 0.5
+      const dSq = (nx - tx) ** 2 + (ny - ty) ** 2
+      if (dSq > 400) {
+        neighbors.push({ x: nx, y: ny, distSq: dSq })
+      }
+    }
+    neighbors.sort((a, b) => a.distSq - b.distSq)
+    const count = Math.min(2, neighbors.length)
+    c.strokeStyle = rgbaToString(traceColor, baseAlpha * 0.25)
+    c.lineWidth = 0.85
+    c.setLineDash([4, 6])
+    c.beginPath()
+    for (let i = 0; i < count; i++) {
+      const n = neighbors[i]
+      const midX = (tx + n.x) * 0.5
+      c.moveTo(tx, ty)
+      c.lineTo(midX, ty)
+      c.lineTo(midX, n.y)
+      c.lineTo(n.x, n.y)
+    }
+    c.stroke()
+    c.setLineDash([])
+  }
 
   c.shadowBlur = 0
   c.restore()

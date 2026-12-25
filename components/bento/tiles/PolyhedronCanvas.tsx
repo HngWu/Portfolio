@@ -11,6 +11,7 @@ import { RunicDustStreams } from "./hexcore/RunicDustStreams"
 import { RingLightningArcs } from "./hexcore/LightningArcs"
 import { HexcoreMonolithCore } from "./hexcore/HexcoreMonolithCore"
 import { useIgniteStore } from "@/store/useIgniteStore"
+import { emitBackgroundEvent } from "@/lib/background/events"
 import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
 import { ForceMobileContext } from "@/components/bento/ForceMobileContext"
 
@@ -2442,6 +2443,7 @@ export default function PolyhedronCanvas({
 
     if (t === "shatter") {
       if (sharedSpellState.lockdown) return "Error: Cannot shatter during lockdown."
+      emitBackgroundEvent({ type: "shatter" })
       gsap.killTweensOf(sharedSpellState)
       gsap.fromTo(sharedSpellState,
         { shatterProgress: 0.0 },
@@ -2465,11 +2467,13 @@ export default function PolyhedronCanvas({
     if (t === "ignite" || t === "ignite on") {
       if (sharedSpellState.lockdown) return "Error: Cannot ignite during lockdown."
       useIgniteStore.getState().ignite()
+      emitBackgroundEvent({ type: "ignite", active: true })
       return "Ignition core overload: Connected. Overheating..."
     }
 
     if (t === "ignite off") {
       useIgniteStore.getState().reset()
+      emitBackgroundEvent({ type: "ignite", active: false })
       return "Ignition core overload: Suspended."
     }
 
@@ -2486,6 +2490,7 @@ export default function PolyhedronCanvas({
 
     if (t === "pulse") {
       if (sharedSpellState.lockdown) return "Error: Pulsing offline."
+      emitBackgroundEvent({ type: "pulse" })
       gsap.killTweensOf(sharedSpellState)
       gsap.fromTo(sharedSpellState,
         { pulseScale: 1.0 },
@@ -2505,11 +2510,13 @@ export default function PolyhedronCanvas({
       useIgniteStore.getState().reset() // Shut down heat core
       sharedSpellState.lightning = false
       sharedSpellState.antigravity = false
+      emitBackgroundEvent({ type: "lockdown", active: true })
       return "EMP shockwave. Hexcore completely Locked Down."
     }
 
     if (t === "lockdown off") {
       sharedSpellState.lockdown = false
+      emitBackgroundEvent({ type: "lockdown", active: false })
       return "EMP lockdown released. Core systems rebooting."
     }
 
@@ -2520,6 +2527,8 @@ export default function PolyhedronCanvas({
       sharedSpellState.antigravity = false
       sharedSpellState.shatterProgress = 0.0
       sharedSpellState.pulseScale = 1.0
+      emitBackgroundEvent({ type: "lockdown", active: false })
+      emitBackgroundEvent({ type: "ignite", active: false })
       return "Hexcore successfully restored to default state."
     }
 
