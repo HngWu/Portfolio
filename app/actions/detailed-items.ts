@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { Database } from "@/types/supabase"
+import { requireAdmin } from "@/lib/auth/require-admin"
 import {
   getDetailedItems as getDetailedItemsFromDb,
   getDetailedItemById as getDetailedItemByIdFromDb,
@@ -23,6 +24,7 @@ export async function getDetailedItem(id: string): Promise<DetailedItemRow | nul
 }
 
 export async function createDetailedItem(item: DetailedItemInsert): Promise<DetailedItemRow> {
+  await requireAdmin()
   const created = await createDetailedItemInDb(item)
   revalidatePath("/")
   revalidatePath("/admin", "layout")
@@ -31,6 +33,7 @@ export async function createDetailedItem(item: DetailedItemInsert): Promise<Deta
 }
 
 export async function updateDetailedItem(id: string, updates: DetailedItemUpdate): Promise<DetailedItemRow> {
+  await requireAdmin()
   const updated = await updateDetailedItemInDb(id, updates)
   revalidatePath("/")
   revalidatePath("/admin", "layout")
@@ -39,6 +42,7 @@ export async function updateDetailedItem(id: string, updates: DetailedItemUpdate
 }
 
 export async function deleteDetailedItem(id: string): Promise<void> {
+  await requireAdmin()
   await deleteDetailedItemFromDb(id)
   revalidatePath("/")
   revalidatePath("/admin", "layout")

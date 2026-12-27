@@ -10,6 +10,7 @@ export interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
   glowColor?: "mint" | "blue" | "pink" | "amber" | "none"
   interactive?: boolean
   isActive?: boolean
+  contentClassName?: string
 }
 
 export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
@@ -19,6 +20,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
       glowColor = "none",
       interactive = true,
       isActive = true,
+      contentClassName,
       children,
       onMouseEnter,
       onMouseMove,
@@ -382,7 +384,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
           className="pointer-events-none absolute inset-0 z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-gradient-to-br from-white/5 via-transparent to-transparent"
         />
 
-        <div className="relative z-10 flex h-full w-full flex-col">
+        <div className={cn("relative z-10 flex h-full w-full flex-col", contentClassName)}>
           {children}
         </div>
       </div>

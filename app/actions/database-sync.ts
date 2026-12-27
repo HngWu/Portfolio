@@ -43,7 +43,7 @@ export async function syncDatabasesAction(
   let result: SyncResult
 
   if (direction === "push") {
-    result = await pushSqliteToSupabase()
+    result = await pushSqliteToSupabase(options)
   } else if (direction === "pull") {
     result = await pullSupabaseToSqlite(options)
   } else {

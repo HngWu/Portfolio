@@ -81,6 +81,7 @@ export default function TilesPage() {
 
   const [tiles, setTiles] = React.useState<TileRowType[]>([])
   const [initialTiles, setInitialTiles] = React.useState<TileRowType[]>([])
+  const [isLoading, setIsLoading] = React.useState(true)
   const [viewType, setViewType] = React.useState<'canvas' | 'list'>('canvas')
   const [layoutMode, setLayoutMode] = React.useState<'desktop' | 'mobile'>('desktop')
   const [render3DMode, setRender3DMode] = React.useState<Render3DMode>('live')
@@ -100,26 +101,29 @@ export default function TilesPage() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
-  const load = React.useCallback(async (isMounted: boolean) => {
-    try {
-      const data = await getTiles()
-      const filtered = (data || []).filter(t => t.type !== 'config')
-      if (isMounted) {
-        setTiles(filtered)
-        setInitialTiles(JSON.parse(JSON.stringify(filtered)))
-      }
-    } catch (e) {
-      addToast("Failed to load tiles: " + (e as Error).message, "error")
-    }
-  }, [addToast])
-
   React.useEffect(() => {
     let isMounted = true
-    load(isMounted)
-    return () => { 
+    const run = async () => {
+      try {
+        const data = await getTiles()
+        const filtered = (data || []).filter((t) => t.type !== 'config')
+        if (isMounted) {
+          setTiles(filtered)
+          setInitialTiles(JSON.parse(JSON.stringify(filtered)))
+        }
+      } catch (e) {
+        if (isMounted) {
+          addToast("Failed to load tiles: " + (e as Error).message, "error")
+        }
+      } finally {
+        if (isMounted) setIsLoading(false)
+      }
+    }
+    void run()
+    return () => {
       isMounted = false
     }
-  }, [load, dataVersion])
+  }, [addToast, dataVersion])
 
   React.useEffect(() => {
     if (layoutMode === 'mobile') {
@@ -244,19 +248,24 @@ export default function TilesPage() {
   }
 
   const handleMoveItem = (tileId: string, direction: 'up' | 'down') => {
-    const currentIndex = sortedTiles.findIndex(t => t.id === tileId)
-    if (currentIndex === -1) return
-    const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1
-    if (targetIndex < 0 || targetIndex >= sortedTiles.length) return
+    const displayedIdx = displayedTiles.findIndex((t) => t.id === tileId)
+    if (displayedIdx === -1) return
+    const neighborIdx = direction === 'up' ? displayedIdx - 1 : displayedIdx + 1
+    if (neighborIdx < 0 || neighborIdx >= displayedTiles.length) return
+
+    const neighborId = displayedTiles[neighborIdx].id
+    const currentIndex = sortedTiles.findIndex((t) => t.id === tileId)
+    const targetIndex = sortedTiles.findIndex((t) => t.id === neighborId)
+    if (currentIndex === -1 || targetIndex === -1) return
 
     const newSorted = arrayMove(sortedTiles, currentIndex, targetIndex)
-    const updatedTiles = tiles.map(tile => {
-      const sortedIdx = newSorted.findIndex(t => t.id === tile.id)
+    const updatedTiles = tiles.map((tile) => {
+      const sortedIdx = newSorted.findIndex((t) => t.id === tile.id)
       if (sortedIdx !== -1) {
         return {
           ...tile,
           order_val: layoutMode === 'desktop' ? sortedIdx + 1 : tile.order_val,
-          order_val_mobile: layoutMode === 'mobile' ? sortedIdx + 1 : tile.order_val_mobile
+          order_val_mobile: layoutMode === 'mobile' ? sortedIdx + 1 : tile.order_val_mobile,
         }
       }
       return tile
@@ -457,7 +466,12 @@ export default function TilesPage() {
       </div>
 
       {/* View 1: Canvas Grid Editor */}
-      {viewType === 'canvas' ? (
+      {isLoading ? (
+        <div className="flex flex-col items-center justify-center min-h-[420px] rounded-3xl border border-white/5 bg-[#050505] gap-3">
+          <Loader2 className="size-7 text-lume-primary animate-spin" aria-hidden="true" />
+          <span className="text-xs font-mono text-white/45">Loading Bento grid tiles...</span>
+        </div>
+      ) : viewType === 'canvas' ? (
         <section className="space-y-4">
           <div className="relative w-full border border-white/5 rounded-3xl bg-[#050505] min-h-[850px] overflow-visible p-6 sm:p-8 md:p-10 shadow-[0_0_100px_rgba(0,0,0,0.8)]">
             {/* Canvas Header with Viewport Telemetry Badge */}
@@ -466,7 +480,7 @@ export default function TilesPage() {
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/10 text-xs font-mono text-white/80">
                   <span className={cn(
                     "size-2 rounded-full animate-pulse",
-                    layoutMode === 'desktop' ? "bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.6)]" : "bg-lume-primary shadow-[0_0_8px_rgba(74,255,180,0.6)]"
+                    layoutMode === 'desktop' ? "bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.6)]" : "bg-lume-primary shadow-[0_0_8px_color-mix(in_srgb,var(--lume-primary)_60%,transparent)]"
                   )} />
                   <span>
                     {layoutMode === 'desktop'
@@ -557,7 +571,7 @@ export default function TilesPage() {
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/10 text-xs font-mono text-white/80">
               <span className={cn(
                 "size-2 rounded-full animate-pulse",
-                layoutMode === 'desktop' ? "bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.6)]" : "bg-lume-primary shadow-[0_0_8px_rgba(74,255,180,0.6)]"
+                layoutMode === 'desktop' ? "bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.6)]" : "bg-lume-primary shadow-[0_0_8px_color-mix(in_srgb,var(--lume-primary)_60%,transparent)]"
               )} />
               <span>
                 {layoutMode === 'desktop'
@@ -573,7 +587,9 @@ export default function TilesPage() {
           {displayedTiles.map((tile, index) => (
             <GlassCard
               key={tile.id}
-              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 group hover:border-lume-primary/30 transition-all duration-300"
+              interactive={false}
+              className="p-4 sm:p-5 group hover:border-lume-primary/30 transition-all duration-300"
+              contentClassName="sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-center gap-3 sm:gap-4 overflow-hidden">
                 {/* Stepper Buttons (Up/Down) for Touch Reordering */}
@@ -668,7 +684,7 @@ export default function TilesPage() {
 
       {/* Floating Action Bar */}
       <div className={cn(
-        "fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] transition-all duration-300 ease-out flex flex-wrap items-center justify-center gap-2 sm:gap-3 p-2.5 sm:p-3 px-4 sm:px-5 bg-black/80 border border-white/15 backdrop-blur-3xl rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.9)] max-w-[95vw] w-fit",
+        "fixed bottom-6 left-1/2 lg:left-[calc(50%+8rem)] -translate-x-1/2 z-[90] transition-all duration-300 ease-out flex flex-wrap items-center justify-center gap-2 sm:gap-3 p-2.5 sm:p-3 px-4 sm:px-5 bg-black/85 border border-white/15 backdrop-blur-3xl rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.9)] max-w-[95vw] w-fit",
         (hasChanges || saveStatus !== 'idle') ? "translate-y-0 opacity-100" : "translate-y-32 opacity-0 pointer-events-none"
       )}>
         <div className="flex items-center gap-2.5 px-3 sm:px-4 py-1.5 border-r border-white/10">

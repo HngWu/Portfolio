@@ -1,7 +1,9 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { getTilesByType, getTileById, updateTile, deleteTile, createTile } from "@/lib/db"
+import { requireAdmin } from "@/lib/auth/require-admin"
+import { getTilesByType, updateTile, deleteTile, createTile } from "@/lib/db"
+import type { Json } from "@/types/supabase"
 
 export interface ProjectContent {
   name: string
@@ -14,7 +16,43 @@ export interface ProjectContent {
 
 export interface Project extends ProjectContent {
   id: string
+  tileId: string
+  isSubItem: boolean
   order_val: number
+}
+
+interface RawProjectItem {
+  id?: string
+  name?: string
+  description?: string
+  techStack?: string[]
+  tech_stack?: string[]
+  githubUrl?: string
+  github_url?: string
+  liveUrl?: string
+  live_url?: string
+  featured?: boolean
+  year?: string
+  category?: string
+  notes?: string
+}
+
+interface RawProjectTileContent {
+  name?: string
+  description?: string
+  techStack?: string[]
+  tech_stack?: string[]
+  githubUrl?: string
+  github_url?: string
+  liveUrl?: string
+  live_url?: string
+  featured?: boolean
+  items?: RawProjectItem[]
+}
+
+function asProjectContent(raw: Json | null | undefined): RawProjectTileContent {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
+  return raw as unknown as RawProjectTileContent
 }
 
 export async function getProjects(): Promise<Project[]> {
@@ -22,30 +60,34 @@ export async function getProjects(): Promise<Project[]> {
   const results: Project[] = []
 
   for (const tile of tiles) {
-    const content = (tile.content || {}) as any
+    const content = asProjectContent(tile.content)
     if (Array.isArray(content.items) && content.items.length > 0) {
-      content.items.forEach((item: any, idx: number) => {
+      content.items.forEach((item, idx) => {
         results.push({
-          id: item.id || `${tile.id}-${idx}`,
+          id: item.id || `${tile.id}::item::${idx}`,
+          tileId: tile.id,
+          isSubItem: true,
           name: item.name || "Untitled Project",
           description: item.description || "",
           tech_stack: item.techStack || item.tech_stack || [],
           github_url: item.githubUrl || item.github_url || "",
           live_url: item.liveUrl || item.live_url || "",
-          featured: item.featured ?? false,
-          order_val: idx + 1
+          featured: Boolean(item.featured),
+          order_val: idx + 1,
         })
       })
     } else {
       results.push({
         id: tile.id,
+        tileId: tile.id,
+        isSubItem: false,
         name: content.name || "Untitled Project",
         description: content.description || "",
         tech_stack: content.tech_stack || content.techStack || [],
         github_url: content.github_url || content.githubUrl || "",
         live_url: content.live_url || content.liveUrl || "",
-        featured: content.featured || false,
-        order_val: tile.order_val
+        featured: Boolean(content.featured),
+        order_val: tile.order_val,
       })
     }
   }
@@ -53,58 +95,101 @@ export async function getProjects(): Promise<Project[]> {
   return results
 }
 
-export async function updateProject(id: string, updates: Partial<ProjectContent> & { order_val?: number }) {
+function findItemMatch(
+  items: RawProjectItem[],
+  id: string,
+  tileId: string
+): number {
+  const byId = items.findIndex((i) => i.id === id)
+  if (byId !== -1) return byId
+  const prefix = `${tileId}::item::`
+  if (id.startsWith(prefix)) {
+    const parsedIdx = Number(id.slice(prefix.length))
+    if (Number.isInteger(parsedIdx) && parsedIdx >= 0 && parsedIdx < items.length) {
+      return parsedIdx
+    }
+  }
+  return -1
+}
+
+export async function updateProject(
+  id: string,
+  updates: Partial<ProjectContent> & { order_val?: number }
+) {
+  await requireAdmin()
   const tiles = await getTilesByType("project")
-  const directTile = tiles.find(t => t.id === id)
+  const directTile = tiles.find((t) => t.id === id)
 
   if (directTile) {
-    const newContent = {
-      ...(directTile.content as object),
-      ...updates
+    const existing = asProjectContent(directTile.content)
+    const newContent: RawProjectTileContent = {
+      ...existing,
+      ...updates,
     }
 
     await updateTile(id, {
-      content: newContent as any,
-      order_val: updates.order_val !== undefined ? updates.order_val : directTile.order_val
+      content: newContent as unknown as Json,
+      order_val: updates.order_val !== undefined ? updates.order_val : directTile.order_val,
     })
   } else {
-    let foundTile: any = null
-    for (const t of tiles) {
-      const content = (t.content || {}) as any
-      if (Array.isArray(content.items) && content.items.some((i: any) => i.id === id)) {
-        foundTile = t
-        break
+    let updated = false
+    for (const tile of tiles) {
+      const content = asProjectContent(tile.content)
+      if (!Array.isArray(content.items)) continue
+
+      const matchIdx = findItemMatch(content.items, id, tile.id)
+      if (matchIdx === -1) continue
+
+      const updatedItems = content.items.map((item, idx) => {
+        if (idx !== matchIdx) return item
+        return {
+          ...item,
+          name: updates.name !== undefined ? updates.name : item.name,
+          description: updates.description !== undefined ? updates.description : item.description,
+          techStack:
+            updates.tech_stack !== undefined
+              ? updates.tech_stack
+              : item.techStack || item.tech_stack,
+          githubUrl:
+            updates.github_url !== undefined
+              ? updates.github_url
+              : item.githubUrl || item.github_url,
+          liveUrl:
+            updates.live_url !== undefined
+              ? updates.live_url
+              : item.liveUrl || item.live_url,
+          featured: updates.featured !== undefined ? updates.featured : item.featured,
+        }
+      })
+
+      const lead = updatedItems[0]
+      const nextContent: RawProjectTileContent = {
+        ...content,
+        ...(lead
+          ? {
+              name: lead.name ?? content.name,
+              description: lead.description ?? content.description,
+              tech_stack: lead.techStack ?? lead.tech_stack ?? content.tech_stack,
+              github_url: lead.githubUrl ?? lead.github_url ?? content.github_url,
+              live_url: lead.liveUrl ?? lead.live_url ?? content.live_url,
+              featured: lead.featured ?? content.featured,
+            }
+          : {}),
+        items: updatedItems,
       }
+
+      await updateTile(tile.id, {
+        content: nextContent as unknown as Json,
+      })
+      updated = true
+      break
     }
 
-    if (foundTile) {
-      const content = (foundTile.content || {}) as any
-      const updatedItems = content.items.map((i: any) => {
-        if (i.id === id) {
-          return {
-            ...i,
-            name: updates.name !== undefined ? updates.name : i.name,
-            description: updates.description !== undefined ? updates.description : i.description,
-            techStack: updates.tech_stack !== undefined ? updates.tech_stack : (i.techStack || i.tech_stack),
-            githubUrl: updates.github_url !== undefined ? updates.github_url : (i.githubUrl || i.github_url),
-            liveUrl: updates.live_url !== undefined ? updates.live_url : (i.liveUrl || i.live_url),
-            featured: updates.featured !== undefined ? updates.featured : i.featured,
-          }
-        }
-        return i
-      })
-
-      await updateTile(foundTile.id, {
-        content: {
-          ...content,
-          items: updatedItems
-        } as any
-      })
-    } else {
+    if (!updated) {
       throw new Error(`Project with id ${id} not found`)
     }
   }
-    
+
   revalidatePath("/")
   revalidatePath("/admin/projects")
   revalidatePath("/admin/tiles")
@@ -112,31 +197,46 @@ export async function updateProject(id: string, updates: Partial<ProjectContent>
 }
 
 export async function deleteProject(id: string) {
+  await requireAdmin()
   const tiles = await getTilesByType("project")
-  const directTile = tiles.find(t => t.id === id)
+  const directTile = tiles.find((t) => t.id === id)
 
   if (directTile) {
     await deleteTile(id)
   } else {
-    let foundTile: any = null
-    for (const t of tiles) {
-      const content = (t.content || {}) as any
-      if (Array.isArray(content.items) && content.items.some((i: any) => i.id === id)) {
-        foundTile = t
-        break
+    let deleted = false
+    for (const tile of tiles) {
+      const content = asProjectContent(tile.content)
+      if (!Array.isArray(content.items)) continue
+
+      const matchIdx = findItemMatch(content.items, id, tile.id)
+      if (matchIdx === -1) continue
+
+      const remainingItems = content.items.filter((_, idx) => idx !== matchIdx)
+      const lead = remainingItems[0]
+      const nextContent: RawProjectTileContent = {
+        ...content,
+        ...(lead
+          ? {
+              name: lead.name ?? content.name,
+              description: lead.description ?? content.description,
+              tech_stack: lead.techStack ?? lead.tech_stack ?? content.tech_stack,
+              github_url: lead.githubUrl ?? lead.github_url ?? content.github_url,
+              live_url: lead.liveUrl ?? lead.live_url ?? content.live_url,
+              featured: lead.featured ?? content.featured,
+            }
+          : {}),
+        items: remainingItems,
       }
+
+      await updateTile(tile.id, {
+        content: nextContent as unknown as Json,
+      })
+      deleted = true
+      break
     }
 
-    if (foundTile) {
-      const content = (foundTile.content || {}) as any
-      const remainingItems = content.items.filter((i: any) => i.id !== id)
-      await updateTile(foundTile.id, {
-        content: {
-          ...content,
-          items: remainingItems
-        } as any
-      })
-    } else {
+    if (!deleted) {
       throw new Error(`Project with id ${id} not found`)
     }
   }
@@ -148,15 +248,16 @@ export async function deleteProject(id: string) {
 }
 
 export async function createProject(project: ProjectContent & { order_val?: number }) {
+  await requireAdmin()
   const tiles = await getTilesByType("project")
-  const mainProjectTile = tiles.find(t => {
-    const c = (t.content || {}) as any
+  const mainProjectTile = tiles.find((t) => {
+    const c = asProjectContent(t.content)
     return Array.isArray(c.items)
   })
 
   if (mainProjectTile) {
-    const content = (mainProjectTile.content || {}) as any
-    const newItem = {
+    const content = asProjectContent(mainProjectTile.content)
+    const newItem: RawProjectItem = {
       id: "project-" + Date.now().toString(36),
       name: project.name,
       description: project.description,
@@ -165,31 +266,31 @@ export async function createProject(project: ProjectContent & { order_val?: numb
       liveUrl: project.live_url,
       featured: project.featured,
       year: new Date().getFullYear().toString(),
-      category: "Web Application"
+      category: "Web Application",
     }
     const updatedItems = [...(content.items || []), newItem]
 
     await updateTile(mainProjectTile.id, {
       content: {
         ...content,
-        items: updatedItems
-      } as any
+        items: updatedItems,
+      } as unknown as Json,
     })
   } else {
-    const content = {
+    const content: RawProjectTileContent = {
       name: project.name,
       description: project.description,
       tech_stack: project.tech_stack,
       github_url: project.github_url,
       live_url: project.live_url,
-      featured: project.featured
+      featured: project.featured,
     }
 
     await createTile({
       type: "project",
       size: "4x3",
-      content: content as any,
-      order_val: project.order_val || 0
+      content: content as unknown as Json,
+      order_val: project.order_val || 0,
     })
   }
 

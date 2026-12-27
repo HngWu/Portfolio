@@ -21,7 +21,7 @@ import { json } from '@codemirror/lang-json'
 import { vscodeDark } from '@uiw/codemirror-theme-vscode'
 import { Database, Json } from "@/types/supabase"
 import Link from "next/link"
-import { cn, getSizeClasses } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { TileTypeForm } from "@/components/admin/form/TileTypeForm"
 import { TileRenderer } from "@/components/bento/TileRenderer"
 import { DatabaseBadge } from "@/components/admin/DatabaseBadge"
@@ -68,7 +68,11 @@ export default function TileEditPage() {
   const dataVersion = useDatabaseStore((s) => s.dataVersion)
 
   const [isLoading, setIsLoading] = React.useState(!isNew)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [notFoundError, setNotFoundError] = React.useState(false)
   const [isSaving, setIsSaving] = React.useState(false)
+  const [nextOrderVal, setNextOrderVal] = React.useState(1)
+  const [nextOrderValMobile, setNextOrderValMobile] = React.useState(1)
 
   const [isCustomSize, setIsCustomSize] = React.useState(false)
   const [editorTab, setEditorTab] = React.useState<'form' | 'json'>('form')
@@ -110,9 +114,25 @@ export default function TileEditPage() {
   }, [formData.deep_dive])
 
   React.useEffect(() => {
-    if (!isNew) {
-      getTiles().then(tiles => {
-        const found = tiles?.find(t => t.id === id)
+    let active = true
+    const run = async () => {
+      try {
+        const tiles = await getTiles()
+        if (!active) return
+
+        const contentTiles = (tiles || []).filter((t) => t.type !== 'config')
+        if (isNew) {
+          const maxDesktop = contentTiles.reduce((m, t) => Math.max(m, t.order_val || 0), 0)
+          const maxMobile = contentTiles.reduce(
+            (m, t) => Math.max(m, t.order_val_mobile ?? t.order_val ?? 0),
+            0
+          )
+          setNextOrderVal(maxDesktop + 1)
+          setNextOrderValMobile(maxMobile + 1)
+          return
+        }
+
+        const found = tiles?.find((t) => t.id === id)
         if (found) {
           const isPreset = Object.keys(PRESET_SIZES).includes(found.size)
           setIsCustomSize(!isPreset)
@@ -121,46 +141,83 @@ export default function TileEditPage() {
             size: found.size,
             content: JSON.stringify(found.content, null, 2),
             deep_dive: JSON.stringify(found.deep_dive || {}, null, 2),
-            is_hidden: found.is_hidden
+            is_hidden: found.is_hidden,
           })
+          setNotFoundError(false)
+          setLoadError(null)
         } else {
+          setNotFoundError(true)
           addToast("Tile not found", "error")
         }
-        setIsLoading(false)
-      })
+      } catch (err) {
+        if (!active) return
+        const msg = err instanceof Error ? err.message : "Failed to load tile."
+        setLoadError(msg)
+        addToast(msg, "error")
+      } finally {
+        if (active) setIsLoading(false)
+      }
+    }
+    void run()
+    return () => {
+      active = false
     }
   }, [id, isNew, addToast, dataVersion])
 
-  const handleUpdateParsedContent = (newContent: Record<string, any>) => {
-    setFormData(prev => ({
+  const handleUpdateParsedContent = (newContent: Record<string, unknown>) => {
+    setFormData((prev) => ({
       ...prev,
-      content: JSON.stringify(newContent, null, 2)
+      content: JSON.stringify(newContent, null, 2),
     }))
   }
 
-  const handleUpdateParsedDeepDive = (newDeepDive: Record<string, any>) => {
-    setFormData(prev => ({
+  const handleUpdateParsedDeepDive = (newDeepDive: Record<string, unknown>) => {
+    setFormData((prev) => ({
       ...prev,
-      deep_dive: JSON.stringify(newDeepDive, null, 2)
+      deep_dive: JSON.stringify(newDeepDive, null, 2),
     }))
+  }
+
+  const handleSwitchEditorTab = (nextTab: 'form' | 'json') => {
+    if (nextTab === 'form' && editorTab === 'json') {
+      try {
+        JSON.parse(formData.content || '{}')
+      } catch {
+        addToast("Fix invalid Quick Pitch JSON before switching to Visual Form.", "error")
+        return
+      }
+      try {
+        JSON.parse(formData.deep_dive || '{}')
+      } catch {
+        addToast("Fix invalid Deep Dive JSON before switching to Visual Form.", "error")
+        return
+      }
+    }
+    setEditorTab(nextTab)
   }
 
   const handleFormatJson = () => {
     try {
       const c = JSON.parse(formData.content || '{}')
       const d = JSON.parse(formData.deep_dive || '{}')
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         content: JSON.stringify(c, null, 2),
-        deep_dive: JSON.stringify(d, null, 2)
+        deep_dive: JSON.stringify(d, null, 2),
       }))
       addToast("JSON formatted cleanly", "success")
-    } catch (e) {
+    } catch {
       addToast("Failed to format: Check JSON syntax", "error")
     }
   }
 
   const handleSave = async () => {
+    const trimmedSize = formData.size.trim()
+    if (!/^[1-9]\d*x[1-9]\d*$/.test(trimmedSize)) {
+      addToast("Grid dimensions must use COLxROW format (e.g. 4x3 or 6x2).", "error")
+      return
+    }
+
     setIsSaving(true)
     try {
       let parsedC: Json
@@ -184,14 +241,18 @@ export default function TileEditPage() {
 
       const payload = {
         type: formData.type,
-        size: formData.size,
+        size: trimmedSize,
         content: parsedC,
         deep_dive: parsedD,
-        is_hidden: formData.is_hidden
+        is_hidden: formData.is_hidden,
       }
 
       if (isNew) {
-        await createTile(payload as TileInsert)
+        await createTile({
+          ...payload,
+          order_val: nextOrderVal,
+          order_val_mobile: nextOrderValMobile,
+        } as TileInsert)
         addToast("New tile created successfully", "success")
       } else {
         await updateTile(id as string, payload as Partial<TileRowType>)
@@ -246,8 +307,29 @@ export default function TileEditPage() {
   }
 
   if (isLoading) return (
-    <div className="flex items-center justify-center min-h-[400px]">
-      <Loader2 className="size-8 text-lume-primary animate-spin" />
+    <div className="flex flex-col items-center justify-center min-h-[400px] gap-3">
+      <Loader2 className="size-8 text-lume-primary animate-spin" aria-hidden="true" />
+      <span className="text-xs font-mono text-white/45">Loading tile details...</span>
+    </div>
+  )
+
+  if (!isNew && (notFoundError || loadError)) return (
+    <div className="max-w-lg mx-auto py-16 text-center space-y-4">
+      <h1 className="text-xl font-display text-white">
+        {notFoundError ? "Tile not found" : "Could not load tile"}
+      </h1>
+      <p className="text-xs font-mono text-white/50">
+        {notFoundError
+          ? `No tile with ID "${id}" exists in the active database.`
+          : loadError}
+      </p>
+      <Link
+        href="/admin/tiles"
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-white/80 hover:text-white transition-colors"
+      >
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
+        <span>Back to Layout Orchestrator</span>
+      </Link>
     </div>
   )
 
@@ -296,7 +378,7 @@ export default function TileEditPage() {
             onClick={handleSave}
             disabled={isSaving}
             aria-label={isNew ? 'Create Tile' : 'Save Changes'}
-            className="flex items-center gap-2 px-6 py-2.5 bg-lume-primary text-black text-xs font-bold rounded-xl hover:bg-lume-primary/90 transition-all shadow-[0_0_20px_rgba(74,255,180,0.25)] active:scale-95 disabled:opacity-50 uppercase tracking-wider"
+            className="flex items-center gap-2 px-6 py-2.5 bg-lume-primary text-black text-xs font-bold rounded-xl hover:bg-lume-primary/90 transition-all shadow-[0_0_20px_color-mix(in_srgb,var(--lume-primary)_25%,transparent)] active:scale-95 disabled:opacity-50 uppercase tracking-wider"
           >
             {isSaving ? (
               <Loader2 className="size-4 animate-spin" />
@@ -347,7 +429,7 @@ export default function TileEditPage() {
         )}>
           
           {/* Metadata Card (Category, Dimensions, Hidden Toggle) */}
-          <GlassCard className="p-6 sm:p-8 space-y-6 bg-white/[0.01] border-white/5 rounded-3xl">
+          <GlassCard interactive={false} className="p-6 sm:p-8 bg-white/[0.01] border-white/5 rounded-3xl" contentClassName="space-y-6">
             <div className="border-b border-white/5 pb-3">
               <h2 className="text-lg font-semibold text-white/90">Tile Metadata</h2>
               <p className="text-[11px] text-white/40 mt-1 leading-relaxed">
@@ -467,7 +549,7 @@ export default function TileEditPage() {
           </GlassCard>
 
           {/* Content Editor Card with Form vs JSON Switcher */}
-          <GlassCard className="p-6 sm:p-8 space-y-6 bg-white/[0.01] border-white/5 rounded-3xl">
+          <GlassCard interactive={false} className="p-6 sm:p-8 bg-white/[0.01] border-white/5 rounded-3xl" contentClassName="space-y-6">
             <div className="flex items-center justify-between border-b border-white/5 pb-4">
               <div>
                 <h2 className="text-lg font-semibold text-white/90">Content Configuration</h2>
@@ -481,9 +563,9 @@ export default function TileEditPage() {
                 <div className="flex p-0.5 bg-black/50 border border-white/10 rounded-xl">
                   <button
                     type="button"
-                    onClick={() => setEditorTab('form')}
+                    onClick={() => handleSwitchEditorTab('form')}
                     className={cn(
-                      "flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-mono rounded-lg transition-all",
+                      "flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-mono rounded-lg transition-all cursor-pointer",
                       editorTab === 'form'
                         ? "bg-white/10 text-white font-semibold shadow-sm"
                         : "text-white/40 hover:text-white"
@@ -494,9 +576,9 @@ export default function TileEditPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEditorTab('json')}
+                    onClick={() => handleSwitchEditorTab('json')}
                     className={cn(
-                      "flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-mono rounded-lg transition-all",
+                      "flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-mono rounded-lg transition-all cursor-pointer",
                       editorTab === 'json'
                         ? "bg-white/10 text-white font-semibold shadow-sm"
                         : "text-white/40 hover:text-white"
@@ -579,7 +661,7 @@ export default function TileEditPage() {
           mobileViewTab === 'editor' && "hidden lg:block"
         )}>
           <div className="sticky top-24 space-y-4">
-            <GlassCard className="p-6 space-y-5 bg-white/[0.01] border-white/10 shadow-2xl rounded-3xl">
+            <GlassCard interactive={false} className="p-6 bg-white/[0.01] border-white/10 shadow-2xl rounded-3xl" contentClassName="space-y-5">
               <div className="flex items-center justify-between border-b border-white/5 pb-3">
                 <div className="flex items-center gap-2">
                   <Eye className="size-4 text-lume-primary" />
@@ -619,10 +701,7 @@ export default function TileEditPage() {
 
               {/* Rendered Tile Box */}
               <div className="p-4 sm:p-6 bg-black/60 border border-white/5 rounded-2xl flex items-center justify-center min-h-[300px] overflow-hidden">
-                <div className={cn(
-                  "w-full transition-all duration-300",
-                  getSizeClasses(formData.size, false, false)
-                )}>
+                <div className="w-full min-h-[240px] flex flex-col transition-all duration-300">
                   <TileRenderer 
                     tile={livePreviewTile} 
                     isDragging={false} 

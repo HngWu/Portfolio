@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { getAdminUser, updateAdminPassword, SafeAdminUser } from "@/app/actions/admin-users"
 import { GlassCard } from "@/components/ui/GlassCard"
@@ -31,8 +32,11 @@ export default function EditAdminUserPage() {
           setUser(data)
           setIsLoading(false)
         }
-      } catch (err: any) {
-        addToast("Failed to load user: " + err.message, "error")
+      } catch (err) {
+        addToast(
+          "Failed to load user: " + (err instanceof Error ? err.message : "Unknown error"),
+          "error"
+        )
         if (isMounted) setIsLoading(false)
       }
     }
@@ -59,8 +63,8 @@ export default function EditAdminUserPage() {
       setIsSubmitting(false)
       router.push("/admin/users")
       router.refresh()
-    } catch (err: any) {
-      addToast(err?.message || "Failed to update password.", "error")
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : "Failed to update password.", "error")
       setIsSubmitting(false)
     }
   }
@@ -75,8 +79,15 @@ export default function EditAdminUserPage() {
 
   if (!user) {
     return (
-      <div className="text-center py-20 text-white/50 font-mono text-xs">
-        Admin account not found.
+      <div className="max-w-md mx-auto text-center py-20 space-y-4">
+        <p className="text-white/55 font-mono text-xs">Admin account not found.</p>
+        <Link
+          href="/admin/users"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-white/80 hover:text-white transition-colors"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <span>Back to Admins</span>
+        </Link>
       </div>
     )
   }
@@ -102,7 +113,7 @@ export default function EditAdminUserPage() {
       </div>
 
       <form onSubmit={handlePasswordReset} className="space-y-6">
-        <GlassCard className="p-6 sm:p-8 space-y-6 bg-white/[0.01] border-white/5 rounded-3xl">
+        <GlassCard interactive={false} className="p-6 sm:p-8 bg-white/[0.01] border-white/5 rounded-3xl" contentClassName="space-y-6">
           <div>
             <label htmlFor="reset-new-password" className="block text-xs font-mono uppercase tracking-wider text-white/60 mb-2 font-medium">
               New Password (min 6 chars) <span className="text-lume-primary">*</span>
@@ -175,7 +186,7 @@ export default function EditAdminUserPage() {
             type="submit"
             disabled={isSubmitting}
             aria-label={isSubmitting ? "Updating password..." : "Update Password"}
-            className="flex items-center gap-2 px-6 py-2.5 bg-lume-primary text-black font-bold rounded-xl hover:bg-lume-primary/90 transition-all active:scale-95 disabled:opacity-50 text-xs uppercase tracking-wider shadow-[0_0_20px_rgba(74,255,180,0.25)]"
+            className="flex items-center gap-2 px-6 py-2.5 bg-lume-primary text-black font-bold rounded-xl hover:bg-lume-primary/90 transition-all active:scale-95 disabled:opacity-50 text-xs uppercase tracking-wider shadow-[0_0_20px_color-mix(in_srgb,var(--lume-primary)_25%,transparent)]"
           >
             {isSubmitting ? (
               <Loader2 className="size-4 animate-spin" />

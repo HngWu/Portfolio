@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { getDetailedItems, deleteDetailedItem, DetailedItemRow } from "@/app/actions/detailed-items"
 import { GlassCard } from "@/components/ui/GlassCard"
 import { DatabaseBadge } from "@/components/admin/DatabaseBadge"
-import { Plus, Trash2, Edit3, Search, Layers, X, Calendar, Sparkles } from "lucide-react"
+import { Plus, Trash2, Edit3, Search, Layers, X, Calendar } from "lucide-react"
 import { useToastStore } from "@/store/useToastStore"
 import { useConfirmStore } from "@/store/useConfirmStore"
 import { useDatabaseStore } from "@/store/useDatabaseStore"
@@ -30,31 +30,32 @@ export default function DetailedItemsAdminPage() {
   const [activeTab, setActiveTab] = React.useState("all")
   const [searchQuery, setSearchQuery] = React.useState("")
 
-  const loadData = React.useCallback(async (isMounted: boolean) => {
-    setIsLoading(true)
-    try {
-      const data = await getDetailedItems(activeTab === "custom" ? undefined : activeTab)
-      if (isMounted) {
-        let filtered = data || []
-        if (activeTab === "custom") {
-          filtered = filtered.filter(item => !["project", "experience", "education"].includes(item.type))
-        }
-        setItems(filtered)
-        setIsLoading(false)
-      }
-    } catch (e) {
-      addToast("Failed to load items: " + (e as Error).message, "error")
-      if (isMounted) setIsLoading(false)
+  const fetchItems = React.useCallback(async (tab: string) => {
+    const data = await getDetailedItems(tab === "custom" ? undefined : tab)
+    let filtered = data || []
+    if (tab === "custom") {
+      filtered = filtered.filter((item) => !["project", "experience", "education"].includes(item.type))
     }
-  }, [activeTab, addToast])
+    return filtered
+  }, [])
 
   React.useEffect(() => {
     let isMounted = true
-    loadData(isMounted)
+    const run = async () => {
+      try {
+        const filtered = await fetchItems(activeTab)
+        if (isMounted) setItems(filtered)
+      } catch (e) {
+        if (isMounted) addToast("Failed to load items: " + (e as Error).message, "error")
+      } finally {
+        if (isMounted) setIsLoading(false)
+      }
+    }
+    void run()
     return () => {
       isMounted = false
     }
-  }, [loadData, dataVersion])
+  }, [activeTab, dataVersion, addToast, fetchItems])
 
   const handleDelete = async (id: string, title: string) => {
     const shouldDelete = await confirm({
@@ -69,7 +70,8 @@ export default function DetailedItemsAdminPage() {
       try {
         await deleteDetailedItem(id)
         addToast(`"${title}" deleted successfully`, "success")
-        loadData(true)
+        const refreshed = await fetchItems(activeTab)
+        setItems(refreshed)
       } catch (e) {
         addToast("Failed to delete: " + (e as Error).message, "error")
       }
@@ -89,8 +91,9 @@ export default function DetailedItemsAdminPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-display text-white">Detailed Items Manager</h1>
-            <span className="text-xs font-mono text-white/40 bg-white/5 px-2.5 py-0.5 rounded-full border border-white/5">
-              {items.length} Total
+            <span className="text-xs font-mono text-white/40 bg-white/5 px-2.5 py-0.5 rounded-full border border-white/5 tabular-nums">
+              {displayedItems.length}
+              {searchQuery.trim() ? ` / ${items.length}` : activeTab === "all" ? " Total" : " Shown"}
             </span>
             <DatabaseBadge />
           </div>
@@ -101,7 +104,7 @@ export default function DetailedItemsAdminPage() {
         <button
           onClick={() => router.push("/admin/detailed-items/new")}
           aria-label="Add new detailed entry"
-          className="flex items-center gap-2 px-5 py-2.5 bg-lume-primary text-black rounded-xl hover:bg-lume-primary/90 transition-all active:scale-95 shadow-[0_0_20px_rgba(74,255,180,0.25)] text-xs font-bold uppercase tracking-wider"
+          className="flex items-center gap-2 px-5 py-2.5 bg-lume-primary text-black rounded-xl hover:bg-lume-primary/90 transition-all active:scale-95 shadow-[0_0_20px_color-mix(in_srgb,var(--lume-primary)_25%,transparent)] text-xs font-bold uppercase tracking-wider"
         >
           <Plus className="size-3.5" />
           <span>Add Entry</span>
@@ -114,7 +117,12 @@ export default function DetailedItemsAdminPage() {
           {CATEGORY_TABS.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                if (tab.id !== activeTab) {
+                  setIsLoading(true)
+                  setActiveTab(tab.id)
+                }
+              }}
               aria-label={`Filter by ${tab.label}`}
               className={cn(
                 "px-3.5 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-all whitespace-nowrap",
@@ -161,8 +169,10 @@ export default function DetailedItemsAdminPage() {
         <div className="grid gap-3">
           {displayedItems.map((item) => (
             <GlassCard 
-              key={item.id} 
-              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 group hover:border-lume-primary/30 transition-all duration-300 bg-white/[0.01] border-white/5 rounded-2xl"
+              key={item.id}
+              interactive={false}
+              className="p-4 sm:p-5 group hover:border-lume-primary/30 transition-all duration-300 bg-white/[0.01] border-white/5 rounded-2xl"
+              contentClassName="sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-start sm:items-center gap-3.5 overflow-hidden">
                 <div className="size-9 rounded-xl bg-white/5 border border-white/5 flex items-center justify-center text-xs font-mono text-white/40 shrink-0 group-hover:bg-lume-primary/10 group-hover:text-lume-primary transition-colors">

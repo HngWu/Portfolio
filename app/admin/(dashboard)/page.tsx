@@ -12,15 +12,37 @@ import {
   Plus, 
   ListTree, 
   ShieldCheck, 
-  Globe, 
   ArrowRight,
   Database,
-  CheckCircle2,
   Sparkles,
   Layers,
   Edit3,
   Cloud
 } from "lucide-react"
+
+function getTileSummary(tile: Awaited<ReturnType<typeof getTiles>>[number]): string {
+  const content = (tile.content && typeof tile.content === "object" && !Array.isArray(tile.content)
+    ? tile.content
+    : {}) as Record<string, unknown>
+  const candidate =
+    content.role ||
+    content.name ||
+    content.degree ||
+    content.label ||
+    content.email ||
+    content.title
+  if (typeof candidate === "string" && candidate.trim()) {
+    return candidate.trim()
+  }
+  return tile.id
+}
+
+function formatSyncDate(timestamp: string | null): string {
+  if (!timestamp) return "Never"
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime())) return "Unknown"
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+}
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -124,7 +146,7 @@ export default async function AdminDashboard() {
         <div className="flex items-center gap-3 shrink-0">
           <Link
             href="/admin/tiles"
-            className="flex items-center gap-2 px-5 py-2.5 bg-lume-primary text-black text-xs font-bold rounded-xl hover:bg-lume-primary/90 transition-all shadow-[0_0_20px_rgba(74,255,180,0.2)] active:scale-95 uppercase tracking-wider"
+            className="flex items-center gap-2 px-5 py-2.5 bg-lume-primary text-black text-xs font-bold rounded-xl hover:bg-lume-primary/90 transition-all shadow-[0_0_20px_color-mix(in_srgb,var(--lume-primary)_22%,transparent)] active:scale-95 uppercase tracking-wider"
           >
             <LayoutGrid className="size-3.5" />
             <span>Open Orchestrator</span>
@@ -174,52 +196,52 @@ export default async function AdminDashboard() {
           </h2>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <GlassCard interactive={false} className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] transition-all">
+          <GlassCard interactive={false} className="p-5 sm:p-6 bg-white/[0.01] transition-all" contentClassName="justify-between">
             <div className="text-lume-primary mb-4">
               <LayoutGrid className="size-6" />
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-mono text-white/40 uppercase tracking-widest truncate">Bento Tiles</div>
-              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">{totalTiles}</div>
+              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums">{totalTiles}</div>
               <div className="text-[11px] text-white/40 truncate">
                 <span className="text-lume-primary font-medium">{visibleTiles}</span> active • {hiddenTiles} hidden
               </div>
             </div>
           </GlassCard>
 
-          <GlassCard interactive={false} className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] transition-all">
+          <GlassCard interactive={false} className="p-5 sm:p-6 bg-white/[0.01] transition-all" contentClassName="justify-between">
             <div className="text-blue-400 mb-4">
               <Briefcase className="size-6" />
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-mono text-white/40 uppercase tracking-widest truncate">Projects</div>
-              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">{totalProjects}</div>
+              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums">{totalProjects}</div>
               <div className="text-[11px] text-white/40 truncate">
                 Interactive showcases
               </div>
             </div>
           </GlassCard>
 
-          <GlassCard interactive={false} className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] transition-all">
+          <GlassCard interactive={false} className="p-5 sm:p-6 bg-white/[0.01] transition-all" contentClassName="justify-between">
             <div className="text-purple-400 mb-4">
               <ListTree className="size-6" />
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-mono text-white/40 uppercase tracking-widest truncate">Detailed Items</div>
-              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">{detailedItems.length}</div>
+              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums">{detailedItems.length}</div>
               <div className="text-[11px] text-white/40 truncate">
                 {totalExperience} exp • {totalEducation} edu
               </div>
             </div>
           </GlassCard>
 
-          <GlassCard interactive={false} className="p-5 sm:p-6 flex flex-col justify-between bg-white/[0.01] transition-all">
+          <GlassCard interactive={false} className="p-5 sm:p-6 bg-white/[0.01] transition-all" contentClassName="justify-between">
             <div className="text-amber-400 mb-4">
               <Settings2 className="size-6" />
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-mono text-white/40 uppercase tracking-widest truncate">Config Registry</div>
-              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">{configCount}</div>
+              <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums">{configCount}</div>
               <div className="text-[11px] text-white/40 truncate">
                 Global variables
               </div>
@@ -231,13 +253,13 @@ export default async function AdminDashboard() {
       {/* System Infrastructure & Active Tiles Snapshot */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* System Status Card */}
-        <GlassCard className="p-6 border-white/5 space-y-6 lg:col-span-1">
+        <GlassCard interactive={false} className="p-6 border-white/5 lg:col-span-1" contentClassName="space-y-6">
           <div className="flex items-center justify-between border-b border-white/5 pb-4">
             <div className="flex items-center gap-2.5">
               <Activity className="size-4 text-lume-primary" />
               <h2 className="text-sm font-semibold text-white/90">Infrastructure</h2>
             </div>
-            {dbStatus.activeProvider === "supabase" && dbStatus.error ? (
+            {dbStatus.activeProvider === "supabase" && (dbStatus.isFallbackActive || dbStatus.error) ? (
               <span className="flex items-center gap-1.5 text-[10px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
                 <span className="size-1.5 rounded-full bg-amber-400 animate-pulse" />
                 Degraded (Fallback)
@@ -284,8 +306,8 @@ export default async function AdminDashboard() {
             <div className="flex justify-between items-center p-3 bg-white/[0.02] rounded-xl border border-white/5">
               <span className="text-white/50 text-[11px]">Cloud Sync</span>
               <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                <span className="text-white/80">
-                  {syncStatus.lastSyncTimestamp ? new Date(syncStatus.lastSyncTimestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "Never"}
+                <span className="text-white/80 tabular-nums">
+                  {formatSyncDate(syncStatus.lastSyncTimestamp)}
                 </span>
                 {syncStatus.lastSyncDirection && (
                   <span className="px-1.5 py-0.5 rounded text-[9px] uppercase font-bold bg-white/10 text-white/70">
@@ -306,7 +328,7 @@ export default async function AdminDashboard() {
         </GlassCard>
 
         {/* Active Tiles Snapshot */}
-        <GlassCard className="p-6 border-white/5 space-y-6 lg:col-span-2">
+        <GlassCard interactive={false} className="p-6 border-white/5 lg:col-span-2" contentClassName="space-y-6">
           <div className="flex items-center justify-between border-b border-white/5 pb-4">
             <div className="flex items-center gap-2.5">
               <Layers className="size-4 text-blue-400" />
@@ -345,8 +367,8 @@ export default async function AdminDashboard() {
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-white/40 truncate mt-0.5 font-mono max-w-sm">
-                      {tile.id}
+                    <div className="text-[11px] text-white/50 truncate mt-0.5 font-mono max-w-sm">
+                      {getTileSummary(tile)}
                     </div>
                   </div>
                 </div>

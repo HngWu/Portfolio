@@ -10,7 +10,28 @@ function NavigationProgressBarInner() {
   const [isVisible, setIsVisible] = React.useState(false)
   const timerRef = React.useRef<NodeJS.Timeout | null>(null)
   const completeTimerRef = React.useRef<NodeJS.Timeout | null>(null)
+  const safetyTimerRef = React.useRef<NodeJS.Timeout | null>(null)
   const prevRouteRef = React.useRef<string>("")
+
+  const completeProgress = React.useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+    if (safetyTimerRef.current) {
+      clearTimeout(safetyTimerRef.current)
+      safetyTimerRef.current = null
+    }
+
+    setProgress(100)
+
+    completeTimerRef.current = setTimeout(() => {
+      setIsVisible(false)
+      completeTimerRef.current = setTimeout(() => {
+        setProgress(0)
+      }, 300)
+    }, 300)
+  }, [])
 
   const startProgress = React.useCallback(() => {
     if (completeTimerRef.current) {
@@ -20,6 +41,10 @@ function NavigationProgressBarInner() {
     if (timerRef.current) {
       clearInterval(timerRef.current)
       timerRef.current = null
+    }
+    if (safetyTimerRef.current) {
+      clearTimeout(safetyTimerRef.current)
+      safetyTimerRef.current = null
     }
 
     setIsVisible(true)
@@ -37,23 +62,12 @@ function NavigationProgressBarInner() {
         return Math.min(85, prev + step)
       })
     }, 150)
-  }, [])
 
-  const completeProgress = React.useCallback(() => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current)
-      timerRef.current = null
-    }
-
-    setProgress(100)
-
-    completeTimerRef.current = setTimeout(() => {
-      setIsVisible(false)
-      completeTimerRef.current = setTimeout(() => {
-        setProgress(0)
-      }, 300)
-    }, 300)
-  }, [])
+    // Safety timeout prevents progress bar from hanging forever if navigation fails/cancels
+    safetyTimerRef.current = setTimeout(() => {
+      completeProgress()
+    }, 10000)
+  }, [completeProgress])
 
   // Listen for route changes
   React.useEffect(() => {
@@ -109,6 +123,7 @@ function NavigationProgressBarInner() {
       document.removeEventListener("click", handleClick, { capture: true })
       if (timerRef.current) clearInterval(timerRef.current)
       if (completeTimerRef.current) clearTimeout(completeTimerRef.current)
+      if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current)
     }
   }, [pathname, startProgress])
 

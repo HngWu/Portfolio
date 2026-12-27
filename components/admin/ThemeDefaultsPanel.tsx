@@ -6,6 +6,7 @@ import { getThemeDefaults, setThemeDefault, type ThemeDefaults } from "@/app/act
 import type { ThemeId, ViewMode } from "@/store/useThemeStore"
 import { useThemeStore } from "@/store/useThemeStore"
 import { useToastStore } from "@/store/useToastStore"
+import { useDatabaseStore } from "@/store/useDatabaseStore"
 
 const OPTIONS: { id: ThemeId; name: string; detail: string }[] = [
   { id: "legacy", name: "Classic", detail: "Current Lume accent theme" },
@@ -21,6 +22,7 @@ export function ThemeDefaultsPanel() {
   const [saving, setSaving] = React.useState<ViewMode | null>(null)
   const setStoreDefaults = useThemeStore((state) => state.setDefaultThemes)
   const addToast = useToastStore((state) => state.addToast)
+  const dataVersion = useDatabaseStore((state) => state.dataVersion)
 
   React.useEffect(() => {
     let active = true
@@ -34,7 +36,7 @@ export function ThemeDefaultsPanel() {
       if (active) setLoading(false)
     })
     return () => { active = false }
-  }, [addToast, setStoreDefaults])
+  }, [addToast, setStoreDefaults, dataVersion])
 
   const saveDefault = async (mode: ViewMode, theme: ThemeId) => {
     const previous = defaults

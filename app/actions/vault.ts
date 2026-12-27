@@ -1,11 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { requireAdmin } from "@/lib/auth/require-admin"
 import { getTilesByType, updateTile, createTile } from "@/lib/db"
-import {
-  type VaultConfig,
-  getDefaultVaultConfig,
-} from "@/lib/cv/documents"
+import { type VaultConfig, getDefaultVaultConfig } from "@/lib/cv/documents"
+import type { Json } from "@/types/supabase"
 
 export async function getVaultConfigAction(): Promise<VaultConfig> {
   try {
@@ -28,23 +27,31 @@ export async function getVaultConfigAction(): Promise<VaultConfig> {
   }
 }
 
-export async function saveVaultConfigAction(config: VaultConfig): Promise<{ success: boolean; message?: string }> {
+export async function saveVaultConfigAction(
+  config: VaultConfig
+): Promise<{ success: boolean; message?: string }> {
   try {
+    await requireAdmin()
     const tiles = await getTilesByType("config")
     const existing = tiles[0]
 
     if (existing) {
-      const newContent = {
-        ...(existing.content as object),
-        vault: config,
-      } as any
-      await updateTile(existing.id, { content: newContent })
+      const existingContent =
+        existing.content && typeof existing.content === "object" && !Array.isArray(existing.content)
+          ? (existing.content as Record<string, Json | undefined>)
+          : {}
+      await updateTile(existing.id, {
+        content: {
+          ...existingContent,
+          vault: config as unknown as Json,
+        } as Json,
+      })
     } else {
       await createTile({
         type: "config",
         size: "0x0",
         is_hidden: true,
-        content: { vault: config } as any,
+        content: { vault: config as unknown as Json } as Json,
       })
     }
 
@@ -58,13 +65,12 @@ export async function saveVaultConfigAction(config: VaultConfig): Promise<{ succ
   }
 }
 
-export async function resetVaultConfigAction(): Promise<{ success: boolean }> {
+export async function resetVaultConfigAction(): Promise<{ success: boolean; message?: string }> {
   try {
     const defaultConfig = getDefaultVaultConfig()
-    await saveVaultConfigAction(defaultConfig)
-    return { success: true }
+    return await saveVaultConfigAction(defaultConfig)
   } catch (err) {
     console.error("Error resetting vault config:", err)
-    return { success: false }
+    return { success: false, message: (err as Error).message }
   }
 }

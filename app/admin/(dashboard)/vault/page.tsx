@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import {
-  Folder,
   FileText,
   ShieldCheck,
   Eye,
@@ -18,10 +17,7 @@ import {
   Trophy,
   Award,
   Star,
-  Layers,
-  FolderOpen,
 } from "lucide-react"
-import { GlassCard } from "@/components/ui/GlassCard"
 import { DatabaseBadge } from "@/components/admin/DatabaseBadge"
 import { useToastStore } from "@/store/useToastStore"
 import { useConfirmStore } from "@/store/useConfirmStore"
@@ -30,8 +26,6 @@ import {
   VAULT_FOLDERS,
   VAULT_DOCUMENTS,
   type VaultConfig,
-  type VaultFolderSetting,
-  type VaultFileSetting,
   getDefaultVaultConfig,
 } from "@/lib/cv/documents"
 import {
@@ -70,6 +64,10 @@ export default function AdminVaultPage() {
       .catch((err) => {
         console.error("Failed to load vault config:", err)
         if (!active) return
+        addToast(
+          `Failed to load vault settings: ${err instanceof Error ? err.message : "Using defaults."}`,
+          "error"
+        )
         const def = getDefaultVaultConfig()
         setConfig(def)
         setInitialConfigJson(JSON.stringify(def))
@@ -79,7 +77,7 @@ export default function AdminVaultPage() {
     return () => {
       active = false
     }
-  }, [dataVersion])
+  }, [dataVersion, addToast])
 
   const hasUnsavedChanges = React.useMemo(() => {
     if (!config) return false
@@ -184,7 +182,11 @@ export default function AdminVaultPage() {
 
     setSaving(true)
     try {
-      await resetVaultConfigAction()
+      const res = await resetVaultConfigAction()
+      if (!res.success) {
+        addToast(res.message || "Failed to reset vault configuration.", "error")
+        return
+      }
       const def = getDefaultVaultConfig()
       setConfig(def)
       setInitialConfigJson(JSON.stringify(def))
@@ -208,8 +210,6 @@ export default function AdminVaultPage() {
   const folderMetaMap = new Map(VAULT_FOLDERS.map((f) => [f.id, f]))
   const docMetaMap = new Map(VAULT_DOCUMENTS.map((d) => [d.id, d]))
 
-  const totalFolders = config.folders.length
-  const visibleFolders = config.folders.filter((f) => f.visible).length
   const totalFiles = config.folders.reduce((acc, f) => acc + f.files.length, 0)
   const visibleFiles = config.folders.reduce(
     (acc, f) => acc + f.files.filter((file) => file.visible && f.visible).length,
@@ -258,7 +258,7 @@ export default function AdminVaultPage() {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-medium text-white/70 hover:text-white transition-all font-mono"
             title="Preview live CV & Document Vault"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-[#4AFFB4]" />
+            <ExternalLink className="w-3.5 h-3.5 text-lume-primary" />
             <span>View /cv Live</span>
           </a>
 
@@ -279,7 +279,7 @@ export default function AdminVaultPage() {
             disabled={saving || !hasUnsavedChanges}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold font-mono transition-all cursor-pointer ${
               hasUnsavedChanges
-                ? "bg-[#4AFFB4] text-black hover:scale-105 shadow-[0_0_20px_rgba(74,255,180,0.25)]"
+                ? "bg-lume-primary text-black hover:scale-105 shadow-[0_0_20px_color-mix(in_srgb,var(--lume-primary)_25%,transparent)]"
                 : "bg-white/10 text-white/40 cursor-not-allowed"
             }`}
           >
@@ -291,9 +291,9 @@ export default function AdminVaultPage() {
 
       {/* Unsaved changes alert bar */}
       {hasUnsavedChanges && (
-        <div className="p-3 rounded-xl bg-[#4AFFB4]/10 border border-[#4AFFB4]/30 flex items-center justify-between text-xs font-mono text-[#4AFFB4] animate-in fade-in duration-200">
+        <div className="p-3 rounded-xl bg-lume-primary/10 border border-lume-primary/30 flex items-center justify-between text-xs font-mono text-lume-primary animate-in fade-in duration-200">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#4AFFB4] animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-lume-primary animate-pulse" />
             <span>You have unsaved changes to document order and visibility.</span>
           </div>
           <button
@@ -480,14 +480,21 @@ export default function AdminVaultPage() {
                                 : "bg-white/[0.01] border-white/5 text-white/30 hover:text-white"
                             }`}
                             title={
-                              fileSetting.visible
+                              !folderSetting.visible
+                                ? "Parent folder is hidden on /cv"
+                                : fileSetting.visible
                                 ? "Click to hide document on /cv"
                                 : "Click to show document on /cv"
                             }
                           >
-                            {fileSetting.visible ? (
+                            {!folderSetting.visible && fileSetting.visible ? (
+                              <div className="flex items-center gap-1 text-amber-300/80">
+                                <EyeOff className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline text-[11px]">Folder Hidden</span>
+                              </div>
+                            ) : fileSetting.visible ? (
                               <div className="flex items-center gap-1">
-                                <Eye className="w-3.5 h-3.5 text-[#4AFFB4]" />
+                                <Eye className="w-3.5 h-3.5 text-lume-primary" />
                                 <span className="hidden sm:inline text-[11px]">Show</span>
                               </div>
                             ) : (

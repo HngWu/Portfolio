@@ -35,7 +35,7 @@ export function BasicInfoFields({
   const isCustomType = type === "custom" || !["project", "experience", "education"].includes(type)
 
   return (
-    <GlassCard className="p-6 sm:p-8 space-y-6 bg-white/[0.01] border-white/5 rounded-3xl">
+    <GlassCard interactive={false} className="p-6 sm:p-8 bg-white/[0.01] border-white/5 rounded-3xl" contentClassName="space-y-6">
       <div className="border-b border-white/5 pb-3">
         <h2 className="text-lg font-semibold text-white/90">Basic Information</h2>
         <p className="text-[11px] text-white/40 mt-1 leading-relaxed">

@@ -26,12 +26,21 @@ async function getAuthenticatedUser(): Promise<{ id: string } | null> {
   return { id: userId }
 }
 
+export async function getCurrentAdminUserId(): Promise<string | null> {
+  const currentUser = await getAuthenticatedUser()
+  return currentUser?.id ?? null
+}
+
 export async function getAdminUsers(): Promise<SafeAdminUser[]> {
   const currentUser = await getAuthenticatedUser()
   if (!currentUser) throw new Error("Unauthorized")
 
   const users = getAllAdminUsersDb()
-  return users.map(({ password_hash, salt, ...safeUser }) => safeUser)
+  return users.map(({ password_hash: _ph, salt: _s, ...safeUser }) => {
+    void _ph
+    void _s
+    return safeUser
+  })
 }
 
 export async function getAdminUser(id: string): Promise<SafeAdminUser | null> {
@@ -40,7 +49,9 @@ export async function getAdminUser(id: string): Promise<SafeAdminUser | null> {
 
   const user = getAdminUserByIdDb(id)
   if (!user) return null
-  const { password_hash, salt, ...safeUser } = user
+  const { password_hash: _ph, salt: _s, ...safeUser } = user
+  void _ph
+  void _s
   return safeUser
 }
 

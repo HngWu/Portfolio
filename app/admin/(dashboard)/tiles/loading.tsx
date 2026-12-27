@@ -68,7 +68,7 @@ export default function TilesLoading() {
           <div className="relative flex items-center justify-center">
             {/* Outer Glow Ring */}
             <div className="size-20 rounded-2xl bg-lume-primary/10 border border-lume-primary/30 animate-ping absolute" />
-            <div className="size-16 rounded-2xl bg-black/80 border border-lume-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_0_30px_rgba(74,255,180,0.2)]">
+            <div className="size-16 rounded-2xl bg-black/80 border border-lume-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_0_30px_color-mix(in_srgb,var(--lume-primary)_20%,transparent)]">
               <Cpu className="size-7 text-lume-primary animate-pulse" />
             </div>
           </div>

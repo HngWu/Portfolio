@@ -37,6 +37,7 @@ export function AdminSidebar() {
   const pathname = usePathname()
   const { isMobileOpen, setMobileOpen } = useAdminNavStore()
   const { confirm } = useConfirmStore()
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false)
 
   // Auto-close mobile drawer on route change
   React.useEffect(() => {
@@ -56,6 +57,7 @@ export function AdminSidebar() {
   }, [isMobileOpen])
 
   const handleLogout = async () => {
+    if (isLoggingOut) return
     const shouldLogout = await confirm({
       title: "Confirm Logout",
       message: "Are you sure you want to end your administrative session?",
@@ -64,6 +66,7 @@ export function AdminSidebar() {
       isDestructive: false
     })
     if (shouldLogout) {
+      setIsLoggingOut(true)
       await logout()
     }
   }
@@ -77,7 +80,7 @@ export function AdminSidebar() {
           className="flex items-center gap-2.5 group"
           onClick={() => setMobileOpen(false)}
         >
-          <div className="size-8 rounded-xl bg-lume-primary/10 border border-lume-primary/30 flex items-center justify-center text-lume-primary group-hover:bg-lume-primary/20 transition-all shadow-[0_0_15px_rgba(74,255,180,0.15)]">
+          <div className="size-8 rounded-xl bg-lume-primary/10 border border-lume-primary/30 flex items-center justify-center text-lume-primary group-hover:bg-lume-primary/20 transition-all shadow-[0_0_15px_color-mix(in_srgb,var(--lume-primary)_16%,transparent)]">
             <Layers className="size-4" />
           </div>
           <div>
@@ -112,9 +115,10 @@ export function AdminSidebar() {
               key={item.href}
               href={item.href}
               prefetch={false}
+              aria-current={isActive ? "page" : undefined}
               onClick={() => setMobileOpen(false)}
               className={cn(
-                "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group relative",
+                "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lume-primary/50",
                 isActive 
                   ? "bg-white/[0.08] text-white border border-white/10 shadow-[0_0_20px_rgba(255,255,255,0.03)]" 
                   : "text-white/50 hover:text-white hover:bg-white/[0.03] border border-transparent"
@@ -151,11 +155,12 @@ export function AdminSidebar() {
       <div className="p-4 border-t border-white/5 bg-black/20">
         <button
           type="button"
+          disabled={isLoggingOut}
           onClick={handleLogout}
-          className="flex items-center gap-3 px-3.5 py-2.5 w-full text-left text-xs font-medium text-white/50 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all group"
+          className="flex items-center gap-3 px-3.5 py-2.5 w-full text-left text-xs font-medium text-white/55 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all group cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50"
         >
-          <LogOut className="size-4 text-white/40 group-hover:text-red-400 transition-colors" />
-          <span>Log Out</span>
+          <LogOut className="size-4 text-white/40 group-hover:text-red-400 transition-colors" aria-hidden="true" />
+          <span>{isLoggingOut ? "Logging Out..." : "Log Out"}</span>
         </button>
       </div>
     </div>

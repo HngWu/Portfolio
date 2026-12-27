@@ -4,8 +4,6 @@ import {
   getDetailedItemsDb,
   setSystemSettingDb,
   getSystemSettingDb,
-  TileRow,
-  DetailedItemRow
 } from './index'
 import {
   getSupabaseClient,
@@ -30,7 +28,7 @@ export function getLastSyncStatus(): SyncStatus {
  * Pushes local SQLite records (tiles and detailed_items) to Supabase.
  * Uses upsert on remote tables and prunes any remote rows that do not exist locally.
  */
-export async function pushSqliteToSupabase(): Promise<SyncResult> {
+export async function pushSqliteToSupabase(options?: { allowEmpty?: boolean }): Promise<SyncResult> {
   const test = await testSupabaseConnection(true)
   if (!test.ok) {
     return {
@@ -43,6 +41,14 @@ export async function pushSqliteToSupabase(): Promise<SyncResult> {
     const client = getSupabaseClient()
     const localTiles = getTilesDb()
     const localDetailed = getDetailedItemsDb()
+
+    // Safety guard: prevent accidentally wiping remote Supabase when local DB is empty
+    if (localTiles.length === 0 && !options?.allowEmpty) {
+      return {
+        success: false,
+        error: 'Local SQLite database has 0 tiles. Push aborted to safeguard remote Supabase data.'
+      }
+    }
 
     // 1. Format and upsert tiles to Supabase
     if (localTiles.length > 0) {
@@ -62,7 +68,9 @@ export async function pushSqliteToSupabase(): Promise<SyncResult> {
         updated_at: t.updated_at
       }))
 
-      const { error: upsertTilesErr } = await (client.from('tiles') as any).upsert(formattedTiles)
+      const { error: upsertTilesErr } = await client
+        .from('tiles')
+        .upsert(formattedTiles as never)
       if (upsertTilesErr) {
         throw new Error(`Failed to upsert tiles into Supabase: ${upsertTilesErr.message}`)
       }
@@ -83,27 +91,46 @@ export async function pushSqliteToSupabase(): Promise<SyncResult> {
         updated_at: item.updated_at
       }))
 
-      const { error: upsertDetailedErr } = await (client.from('detailed_items') as any).upsert(formattedDetailed)
+      const { error: upsertDetailedErr } = await client
+        .from('detailed_items')
+        .upsert(formattedDetailed as never)
       if (upsertDetailedErr) {
         throw new Error(`Failed to upsert detailed items into Supabase: ${upsertDetailedErr.message}`)
       }
     }
 
     // 3. Mirror prune: remove any rows from Supabase that were deleted locally
-    const { data: remoteTiles } = await (client.from('tiles') as any).select('id')
+    const { data: remoteTiles, error: remoteTilesErr } = await client.from('tiles').select('id')
+    if (remoteTilesErr) {
+      throw new Error(`Failed to fetch remote tiles for pruning: ${remoteTilesErr.message}`)
+    }
     const remoteTilesList = (remoteTiles as Array<{ id: string }>) || []
     const localTileIdSet = new Set(localTiles.map(t => t.id))
     const tilesToDelete = remoteTilesList.filter(r => !localTileIdSet.has(r.id)).map(r => r.id)
     if (tilesToDelete.length > 0) {
-      await (client.from('tiles') as any).delete().in('id', tilesToDelete)
+      const { error: deleteTilesErr } = await client.from('tiles').delete().in('id', tilesToDelete)
+      if (deleteTilesErr) {
+        throw new Error(`Failed to prune removed tiles from Supabase: ${deleteTilesErr.message}`)
+      }
     }
 
-    const { data: remoteDetailed } = await (client.from('detailed_items') as any).select('id')
+    const { data: remoteDetailed, error: remoteDetailedErr } = await client
+      .from('detailed_items')
+      .select('id')
+    if (remoteDetailedErr) {
+      throw new Error(`Failed to fetch remote detailed items for pruning: ${remoteDetailedErr.message}`)
+    }
     const remoteDetailedList = (remoteDetailed as Array<{ id: string }>) || []
     const localDetailedIdSet = new Set(localDetailed.map(i => i.id))
     const detailedToDelete = remoteDetailedList.filter(r => !localDetailedIdSet.has(r.id)).map(r => r.id)
     if (detailedToDelete.length > 0) {
-      await (client.from('detailed_items') as any).delete().in('id', detailedToDelete)
+      const { error: deleteDetailedErr } = await client
+        .from('detailed_items')
+        .delete()
+        .in('id', detailedToDelete)
+      if (deleteDetailedErr) {
+        throw new Error(`Failed to prune removed detailed items from Supabase: ${deleteDetailedErr.message}`)
+      }
     }
 
     // 4. Save metadata

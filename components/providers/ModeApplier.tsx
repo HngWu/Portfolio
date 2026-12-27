@@ -43,6 +43,9 @@ export function ModeApplier() {
   useEffect(() => {
     document.documentElement.dataset.mode = mode
 
+    // Keep /admin/* URLs clean when previewing tiles in Quick/Deep mode
+    if (pathname?.startsWith("/admin")) return
+
     if (typeof window !== "undefined") {
       try {
         const url = new URL(window.location.href)

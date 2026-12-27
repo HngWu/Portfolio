@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { Database } from "@/types/supabase"
+import { requireAdmin } from "@/lib/auth/require-admin"
 import {
   getTiles as getTilesFromDb,
   updateTile as updateTileInDb,
@@ -15,6 +16,7 @@ export async function getTiles() {
 }
 
 export async function updateTile(id: string, updates: Partial<Database['public']['Tables']['tiles']['Update']>) {
+  await requireAdmin()
   await updateTileInDb(id, updates)
   revalidatePath("/")
   revalidatePath("/admin", "layout")
@@ -22,6 +24,7 @@ export async function updateTile(id: string, updates: Partial<Database['public']
 }
 
 export async function updateTiles(tiles: Database['public']['Tables']['tiles']['Row'][]) {
+  await requireAdmin()
   try {
     await updateTilesInDb(tiles)
     revalidatePath("/")
@@ -34,6 +37,7 @@ export async function updateTiles(tiles: Database['public']['Tables']['tiles']['
 }
 
 export async function deleteTile(id: string) {
+  await requireAdmin()
   await deleteTileFromDb(id)
   revalidatePath("/")
   revalidatePath("/admin", "layout")
@@ -41,6 +45,7 @@ export async function deleteTile(id: string) {
 }
 
 export async function createTile(tile: Database['public']['Tables']['tiles']['Insert']) {
+  await requireAdmin()
   await createTileInDb(tile)
   revalidatePath("/")
   revalidatePath("/admin", "layout")

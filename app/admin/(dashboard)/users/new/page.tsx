@@ -32,8 +32,8 @@ export default function NewAdminUserPage() {
       addToast(`Admin user "${email}" created successfully`, "success")
       router.push("/admin/users")
       router.refresh()
-    } catch (err: any) {
-      addToast(err?.message || "Failed to create admin user.", "error")
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : "Failed to create admin user.", "error")
       setIsSubmitting(false)
     }
   }
@@ -57,7 +57,7 @@ export default function NewAdminUserPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <GlassCard className="p-6 sm:p-8 space-y-6 bg-white/[0.01] border-white/5 rounded-3xl">
+        <GlassCard interactive={false} className="p-6 sm:p-8 bg-white/[0.01] border-white/5 rounded-3xl" contentClassName="space-y-6">
           <div>
             <label htmlFor="new-admin-email" className="block text-xs font-mono uppercase tracking-wider text-white/60 mb-2 font-medium">
               Email Address <span className="text-lume-primary">*</span>
@@ -148,7 +148,7 @@ export default function NewAdminUserPage() {
             type="submit"
             disabled={isSubmitting}
             aria-label={isSubmitting ? "Creating admin account..." : "Create Account"}
-            className="flex items-center gap-2 px-6 py-2.5 bg-lume-primary text-black font-bold rounded-xl hover:bg-lume-primary/90 transition-all active:scale-95 disabled:opacity-50 text-xs uppercase tracking-wider shadow-[0_0_20px_rgba(74,255,180,0.25)]"
+            className="flex items-center gap-2 px-6 py-2.5 bg-lume-primary text-black font-bold rounded-xl hover:bg-lume-primary/90 transition-all active:scale-95 disabled:opacity-50 text-xs uppercase tracking-wider shadow-[0_0_20px_color-mix(in_srgb,var(--lume-primary)_25%,transparent)]"
           >
             {isSubmitting ? (
               <Loader2 className="size-4 animate-spin" />

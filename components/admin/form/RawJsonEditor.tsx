@@ -22,7 +22,7 @@ export function RawJsonEditor({
   setRawDeepDive
 }: RawJsonEditorProps) {
   return (
-    <GlassCard className="p-6 sm:p-8 space-y-4 bg-white/[0.01] border-white/5 rounded-3xl">
+    <GlassCard interactive={false} className="p-6 sm:p-8 bg-white/[0.01] border-white/5 rounded-3xl" contentClassName="space-y-4">
       <button
         type="button"
         id="raw-json-toggle-btn"

@@ -7,10 +7,10 @@ import {
   switchDatabaseProviderAction,
   resetDatabaseProviderAction 
 } from "@/app/actions/database"
-import type { DatabaseProvider, DatabaseStatus } from "@/lib/db/types"
+import type { DatabaseProvider } from "@/lib/db/types"
 import { useToastStore } from "@/store/useToastStore"
 import { useDatabaseStore } from "@/store/useDatabaseStore"
-import { Database, Cloud, Loader2, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react"
+import { Database, Cloud, Loader2, RefreshCw } from "lucide-react"
 
 export function DatabaseToggle() {
   const router = useRouter()
@@ -110,16 +110,17 @@ export function DatabaseToggle() {
         <button
           type="button"
           disabled={isSwitching}
+          aria-pressed={active === "sqlite"}
           onClick={() => handleSwitch("sqlite")}
           title="Connect to local SQLite database (data/portfolio.db)"
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all text-[11px] font-medium ${
+          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg transition-all text-[11px] font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lume-primary/50 ${
             active === "sqlite"
               ? "bg-white/[0.12] text-white shadow-[0_0_12px_rgba(255,255,255,0.06)] border border-white/10"
-              : "text-white/40 hover:text-white/80 hover:bg-white/[0.04]"
+              : "text-white/45 hover:text-white/85 hover:bg-white/[0.04]"
           } disabled:opacity-50`}
         >
-          <Database className={`size-3 ${active === "sqlite" ? "text-lume-primary" : "text-white/40"}`} />
-          <span>SQLite</span>
+          <Database className={`size-3 shrink-0 ${active === "sqlite" ? "text-lume-primary" : "text-white/40"}`} aria-hidden="true" />
+          <span className="hidden xs:inline">SQLite</span>
           {active === "sqlite" && (
             <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
           )}
@@ -129,6 +130,7 @@ export function DatabaseToggle() {
         <button
           type="button"
           disabled={isSwitching}
+          aria-pressed={active === "supabase"}
           onClick={() => handleSwitch("supabase")}
           title={
             status?.isSupabaseConfigured
@@ -137,18 +139,18 @@ export function DatabaseToggle() {
                 : `Connect to Supabase Cloud (${status.latencyMs ?? 0}ms)`
               : "Supabase not configured (missing URL or keys)"
           }
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all text-[11px] font-medium ${
+          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg transition-all text-[11px] font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${
             active === "supabase"
               ? "bg-emerald-500/20 text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.15)] border border-emerald-500/30"
-              : "text-white/40 hover:text-white/80 hover:bg-white/[0.04]"
+              : "text-white/45 hover:text-white/85 hover:bg-white/[0.04]"
           } disabled:opacity-50`}
         >
           {isSwitching && active !== "supabase" ? (
-            <Loader2 className="size-3 animate-spin text-emerald-400" />
+            <Loader2 className="size-3 animate-spin text-emerald-400 shrink-0" aria-hidden="true" />
           ) : (
-            <Cloud className={`size-3 ${active === "supabase" ? "text-emerald-400" : "text-white/40"}`} />
+            <Cloud className={`size-3 shrink-0 ${active === "supabase" ? "text-emerald-400" : "text-white/40"}`} aria-hidden="true" />
           )}
-          <span>Supabase</span>
+          <span className="hidden xs:inline">Supabase</span>
           {active === "supabase" && (
             <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399] animate-pulse" />
           )}

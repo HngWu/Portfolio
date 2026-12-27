@@ -1,6 +1,5 @@
 "use server"
 
-import crypto from "crypto"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import {
@@ -38,7 +37,11 @@ async function ensureInitialAdminUser() {
   }
 }
 
-export async function login(formData: FormData) {
+export type LoginState = {
+  error: string | null
+}
+
+export async function login(formData: FormData): Promise<LoginState | never> {
   const emailInput = (formData.get("email") as string || "").toLowerCase().trim()
   const passwordInput = (formData.get("password") as string || "")
 
@@ -48,7 +51,7 @@ export async function login(formData: FormData) {
 
   await ensureInitialAdminUser()
 
-  let user = getAdminUserByEmailDb(emailInput)
+  const user = getAdminUserByEmailDb(emailInput)
 
   if (!user) {
     return { error: "Invalid email or password." }
@@ -104,6 +107,13 @@ export async function login(formData: FormData) {
   })
 
   redirect("/admin")
+}
+
+export async function loginAction(
+  _prevState: LoginState,
+  formData: FormData
+): Promise<LoginState> {
+  return login(formData)
 }
 
 export async function logout() {
