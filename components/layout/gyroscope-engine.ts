@@ -18,9 +18,22 @@ export interface HandoffCallbacks {
   onComplete?: () => void
 }
 
-export const INHALE_DURATION = 0.2
-export const ARC_DURATION = 0.22
-export const IRIS_DURATION = 0.54
+export const BOOT_DURATION_MS = 1850
+export const INHALE_DURATION = 0.22
+export const ARC_DURATION = 0.23
+export const IRIS_DURATION = 0.56
+export const SETTLE_TAIL_MS = 140
+export const TOTAL_ENTRY_DURATION_MS =
+  BOOT_DURATION_MS +
+  Math.round((INHALE_DURATION + ARC_DURATION + IRIS_DURATION) * 1000) +
+  SETTLE_TAIL_MS
+
+export interface ActEnvelopes {
+  coreAlpha: number
+  outerAlpha: number
+  glyphAlpha: number
+  gimbalAlpha: number
+}
 
 export interface GyroPalette {
   mode: "quick" | "deep"
@@ -98,6 +111,11 @@ export interface GyroSpriteBank {
   glowKey: string
   nebulaCanvas: HTMLCanvasElement | null
   nebulaKey: string
+  ticksCanvas: HTMLCanvasElement | null
+  ticksKey: string
+  glyphsDimCanvas: HTMLCanvasElement | null
+  glyphsLitCanvas: HTMLCanvasElement | null
+  glyphsKey: string
 }
 
 export interface GyroscopeState {
@@ -202,6 +220,33 @@ function clamp01(t: number): number {
   return t < 0 ? 0 : t > 1 ? 1 : t
 }
 
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / Math.max(0.0001, edge1 - edge0))
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * Sequential 3-Act ring lock-in envelopes driven by elapsed time and 0..1 progress.
+ * Beat 1 (0.00-0.45s): core ignites cleanly without frame-0 pop.
+ * Beat 2 (0.45-1.35s): outer reticle (25%), glyph ring (50%), and gimbals (75%) lock sequentially.
+ * Beat 3 (1.35-1.85s): all layers locked at 1.0 accelerating toward harmonic ignition.
+ */
+export function computeActEnvelopes(
+  elapsed: number,
+  progressRatio: number,
+  handoffActive = false
+): ActEnvelopes {
+  if (handoffActive) {
+    return { coreAlpha: 1, outerAlpha: 1, glyphAlpha: 1, gimbalAlpha: 1 }
+  }
+  return {
+    coreAlpha: smoothstep(0, 0.35, elapsed),
+    outerAlpha: smoothstep(0.08, 0.28, progressRatio),
+    glyphAlpha: smoothstep(0.30, 0.52, progressRatio),
+    gimbalAlpha: smoothstep(0.54, 0.78, progressRatio),
+  }
+}
+
 function computeMaxIrisRadius(tx: number, ty: number, width: number, height: number): number {
   const dx = Math.max(tx, width - tx)
   const dy = Math.max(ty, height - ty)
@@ -256,7 +301,8 @@ function ensureGyroSprites(
   state: GyroscopeState,
   width: number,
   height: number,
-  palette: GyroPalette
+  palette: GyroPalette,
+  scale = 1
 ): GyroSpriteBank {
   if (!state.sprites) {
     state.sprites = {
@@ -264,6 +310,11 @@ function ensureGyroSprites(
       glowKey: "",
       nebulaCanvas: null,
       nebulaKey: "",
+      ticksCanvas: null,
+      ticksKey: "",
+      glyphsDimCanvas: null,
+      glyphsLitCanvas: null,
+      glyphsKey: "",
     }
   }
 
@@ -321,6 +372,155 @@ function ensureGyroSprites(
     bank.nebulaKey = nebulaKey
   }
 
+  // Bake outer tick ring + accent arcs once per palette/scale bucket (zero per-frame tick loops)
+  const scaleBucket = Math.round(scale * 20) / 20
+  const ticksKey = `${glowKey}|${scaleBucket}`
+  if (bank.ticksKey !== ticksKey) {
+    const bakeDpr = 1.5
+    const outerR = BASE_RADIUS * 1.35 * scaleBucket
+    const logicalHalf = Math.ceil(outerR + 24 * scaleBucket)
+    const logicalSize = logicalHalf * 2
+    const c = createOffscreenCanvas(logicalSize * bakeDpr, logicalSize * bakeDpr)
+    const tctx = c?.getContext("2d")
+    if (c && tctx) {
+      tctx.scale(bakeDpr, bakeDpr)
+      tctx.translate(logicalHalf, logicalHalf)
+
+      tctx.beginPath()
+      for (let i = 0; i < TICK_COUNT; i++) {
+        if (i % 6 !== 0) continue
+        const len = 9 * scaleBucket
+        tctx.moveTo(TICK_COS[i] * (outerR - len), TICK_SIN[i] * (outerR - len))
+        tctx.lineTo(TICK_COS[i] * outerR, TICK_SIN[i] * outerR)
+      }
+      tctx.strokeStyle = `rgba(${palette.accentRgb}, 0.9)`
+      tctx.lineWidth = 1.5
+      tctx.stroke()
+
+      tctx.beginPath()
+      for (let i = 0; i < TICK_COUNT; i++) {
+        if (i % 6 === 0 || i % 3 !== 0) continue
+        const len = 5 * scaleBucket
+        tctx.moveTo(TICK_COS[i] * (outerR - len), TICK_SIN[i] * (outerR - len))
+        tctx.lineTo(TICK_COS[i] * outerR, TICK_SIN[i] * outerR)
+      }
+      tctx.strokeStyle = `rgba(${palette.primaryRgb}, 0.65)`
+      tctx.lineWidth = 1
+      tctx.stroke()
+
+      tctx.beginPath()
+      for (let i = 0; i < TICK_COUNT; i++) {
+        if (i % 3 === 0) continue
+        const len = 2.5 * scaleBucket
+        tctx.moveTo(TICK_COS[i] * (outerR - len), TICK_SIN[i] * (outerR - len))
+        tctx.lineTo(TICK_COS[i] * outerR, TICK_SIN[i] * outerR)
+      }
+      tctx.strokeStyle = "rgba(255, 255, 255, 0.18)"
+      tctx.lineWidth = 1
+      tctx.stroke()
+
+      tctx.beginPath()
+      tctx.arc(0, 0, outerR, 0, Math.PI * 0.4)
+      strokeDoublePass(tctx, palette.accent, palette.accent, 2, 0.9, 3.2, 0.25)
+
+      tctx.beginPath()
+      tctx.arc(0, 0, outerR, Math.PI, Math.PI * 1.35)
+      strokeDoublePass(tctx, palette.accentBright, palette.accentBright, 2, 0.92, 3.2, 0.28)
+
+      bank.ticksCanvas = c
+    } else {
+      bank.ticksCanvas = null
+    }
+    bank.ticksKey = ticksKey
+  }
+
+  // Bake mode-matched glyph ring (dim + pre-lit double-pass halo) once; re-bake once if Runic font finishes loading
+  const fontLoaded =
+    palette.mode === "quick" &&
+    typeof document !== "undefined" &&
+    typeof document.fonts?.check === "function"
+      ? document.fonts.check("13px 'NotoSansRunic-Regular'")
+      : true
+  const glyphsKey = `${palette.mode}|${glowKey}|${scaleBucket}|f${fontLoaded ? 1 : 0}`
+  if (bank.glyphsKey !== glyphsKey) {
+    const glyphs = palette.mode === "deep" ? DEEP_HEXTECH_GLYPHS : QUICK_RUNES
+    const bakeDpr = 1.5
+    const runicR = BASE_RADIUS * 1.05 * scaleBucket
+    const logicalHalf = Math.ceil(runicR + 28 * scaleBucket)
+    const logicalSize = logicalHalf * 2
+    const fontStr =
+      palette.mode === "deep"
+        ? `${Math.round(12 * scaleBucket)}px 'Geist Mono', monospace`
+        : `${Math.round(13 * scaleBucket)}px 'NotoSansRunic-Regular', 'Geist Mono', monospace`
+
+    const dimC = createOffscreenCanvas(logicalSize * bakeDpr, logicalSize * bakeDpr)
+    const dctx = dimC?.getContext("2d")
+    const litC = createOffscreenCanvas(logicalSize * bakeDpr, logicalSize * bakeDpr)
+    const lctx = litC?.getContext("2d")
+
+    if (dimC && dctx && litC && lctx) {
+      dctx.scale(bakeDpr, bakeDpr)
+      dctx.translate(logicalHalf, logicalHalf)
+      dctx.strokeStyle = `rgba(${secondaryRgb}, 0.42)`
+      dctx.lineWidth = 1
+      dctx.setLineDash([4 * scaleBucket, 6 * scaleBucket])
+      dctx.beginPath()
+      dctx.arc(0, 0, runicR, 0, Math.PI * 2)
+      dctx.stroke()
+      dctx.setLineDash([])
+      dctx.font = fontStr
+      dctx.textAlign = "center"
+      dctx.textBaseline = "middle"
+      dctx.fillStyle = "rgba(255, 255, 255, 0.24)"
+      for (let i = 0; i < GLYPH_COUNT; i++) {
+        dctx.save()
+        dctx.translate(RUNE_COS[i] * runicR, RUNE_SIN[i] * runicR)
+        dctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
+        dctx.fillText(glyphs[i], 0, 0)
+        dctx.restore()
+      }
+
+      lctx.scale(bakeDpr, bakeDpr)
+      lctx.translate(logicalHalf, logicalHalf)
+      lctx.font = fontStr
+      lctx.textAlign = "center"
+      lctx.textBaseline = "middle"
+      for (let start = 0; start < 2; start++) {
+        const color = start === 0 ? palette.accentBright : palette.primary
+        lctx.save()
+        lctx.globalCompositeOperation = "lighter"
+        lctx.strokeStyle = color
+        lctx.lineWidth = 2.6
+        lctx.globalAlpha = 0.28
+        for (let i = start; i < GLYPH_COUNT; i += 2) {
+          lctx.save()
+          lctx.translate(RUNE_COS[i] * runicR, RUNE_SIN[i] * runicR)
+          lctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
+          lctx.strokeText(glyphs[i], 0, 0)
+          lctx.restore()
+        }
+        lctx.restore()
+
+        lctx.fillStyle = color
+        lctx.globalAlpha = 1
+        for (let i = start; i < GLYPH_COUNT; i += 2) {
+          lctx.save()
+          lctx.translate(RUNE_COS[i] * runicR, RUNE_SIN[i] * runicR)
+          lctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
+          lctx.fillText(glyphs[i], 0, 0)
+          lctx.restore()
+        }
+      }
+
+      bank.glyphsDimCanvas = dimC
+      bank.glyphsLitCanvas = litC
+    } else {
+      bank.glyphsDimCanvas = null
+      bank.glyphsLitCanvas = null
+    }
+    bank.glyphsKey = glyphsKey
+  }
+
   return bank
 }
 
@@ -329,8 +529,13 @@ export function disposeGyroscope(state: GyroscopeState): void {
   if (state.sprites) {
     state.sprites.glowCanvas = null
     state.sprites.nebulaCanvas = null
+    state.sprites.ticksCanvas = null
+    state.sprites.glyphsDimCanvas = null
+    state.sprites.glyphsLitCanvas = null
     state.sprites.glowKey = ""
     state.sprites.nebulaKey = ""
+    state.sprites.ticksKey = ""
+    state.sprites.glyphsKey = ""
     state.sprites = null
   }
 }
@@ -927,11 +1132,11 @@ export function drawGyroscope(
   state.lastTime = now
   state.elapsed += dt
 
-  const sprites = ensureGyroSprites(state, width, height, palette)
-  const baseCx = width / 2
-  const baseCy = height / 2 - 35
   const minDim = Math.min(width, height)
   const scale = Math.max(0.75, Math.min(1.15, minDim / 650))
+  const sprites = ensureGyroSprites(state, width, height, palette, scale)
+  const baseCx = width / 2
+  const baseCy = height / 2 - 35
 
   const targetOffsetX =
     state.pointer.active && !reducedMotion && state.handoffPhase === "booting"
@@ -1053,12 +1258,21 @@ export function drawGyroscope(
   }
 
   const progressRatio = state.displayProgress / 100
+  const envelopes = computeActEnvelopes(
+    state.elapsed,
+    progressRatio,
+    state.handoffPhase !== "booting"
+  )
   const easedInhale = state.handoffPhase === "inhaling" ? easeInCubic(inhaleP) : state.handoffPhase === "arcing" ? 1 : 0
   const speedMultiplier =
     (1 + progressRatio * 1.5 + state.pointer.hoverCore * 0.22 + state.burstEnergy * 1.8) *
     (1 + easedInhale * 5.0)
   const implosionScale = state.handoffPhase === "arcing" ? 0.01 : Math.max(0.01, 1 - easedInhale * 0.94)
   const implosionAlpha = state.handoffPhase === "arcing" ? 0 : Math.max(0, 1 - easedInhale)
+  const coreVisibility = implosionAlpha * envelopes.coreAlpha
+  const outerVisibility = implosionAlpha * envelopes.outerAlpha
+  const glyphVisibility = implosionAlpha * envelopes.glyphAlpha
+  const gimbalVisibility = implosionAlpha * envelopes.gimbalAlpha
   const effectiveScale = scale * implosionScale
   const motionFactor = reducedMotion ? 0 : 1
 
@@ -1093,7 +1307,7 @@ export function drawGyroscope(
   ctx.restore()
 
   // 1. Sprite-baked Center Core Ambient Bloom
-  if (implosionAlpha > 0.01) {
+  if (coreVisibility > 0.01) {
     const hoverGlow = state.pointer.hoverCore * 0.08 + state.milestoneFlash * 0.14 + state.burstEnergy * 0.1
     drawGlowSprite(
       ctx,
@@ -1101,18 +1315,31 @@ export function drawGyroscope(
       cx,
       cy,
       BASE_RADIUS * 1.9 * effectiveScale,
-      (0.24 + progressRatio * 0.18 + state.overchargeIntensity * 0.25 + hoverGlow) * implosionAlpha
+      (0.24 + progressRatio * 0.18 + state.overchargeIntensity * 0.25 + hoverGlow) * coreVisibility
     )
   }
 
-  // 2. Inward Particle Vortex
-  if (implosionAlpha > 0.01) {
+  // 2. Inward Particle Vortex (batched into 4 hue buckets = 8 draw calls, zero rgba allocs)
+  if (coreVisibility > 0.01) {
     ctx.save()
-    const hueRgb = {
-      primary: palette.primaryRgb,
-      accent: palette.accentRgb,
-      secondary: secondaryRgb,
-      white: "255, 255, 255",
+    const hueColors: Record<GyroParticle["hue"], string> = {
+      primary: palette.primary,
+      accent: palette.accent,
+      secondary: palette.secondary,
+      white: "#FFFFFF",
+    }
+    const hueOrder: Array<GyroParticle["hue"]> = ["primary", "accent", "secondary", "white"]
+    const trailBuckets: Record<GyroParticle["hue"], number[]> = {
+      primary: [],
+      accent: [],
+      secondary: [],
+      white: [],
+    }
+    const dotBuckets: Record<GyroParticle["hue"], number[]> = {
+      primary: [],
+      accent: [],
+      secondary: [],
+      white: [],
     }
 
     for (let i = 0; i < state.particles.length; i++) {
@@ -1131,8 +1358,6 @@ export function drawGyroscope(
       const pDist = p.distance * implosionScale
       const px = cx + Math.cos(p.angle) * pDist
       const py = cy + Math.sin(p.angle) * pDist
-      const rgb = hueRgb[p.hue]
-
       const trailLen = Math.min(
         18 * effectiveScale,
         (1 - pDist / (BASE_RADIUS * 1.8 * effectiveScale + 0.1)) * 25 * effectiveScale
@@ -1140,30 +1365,53 @@ export function drawGyroscope(
       const prevX = px - Math.cos(p.angle + p.spiralSpeed * 0.2) * trailLen
       const prevY = py - Math.sin(p.angle + p.spiralSpeed * 0.2) * trailLen
 
-      ctx.strokeStyle = `rgba(${rgb}, ${p.alpha * 0.45 * implosionAlpha})`
-      ctx.lineWidth = p.size * 0.65 * implosionScale
+      trailBuckets[p.hue].push(prevX, prevY, px, py)
+      dotBuckets[p.hue].push(px, py, Math.max(0.5, p.size * effectiveScale))
+    }
+
+    ctx.lineWidth = Math.max(0.75, 1.15 * implosionScale)
+    for (let h = 0; h < hueOrder.length; h++) {
+      const key = hueOrder[h]
+      const trails = trailBuckets[key]
+      if (trails.length === 0) continue
+      const color = hueColors[key]
+
+      ctx.strokeStyle = color
+      ctx.globalAlpha = 0.28 * coreVisibility
       ctx.beginPath()
-      ctx.moveTo(prevX, prevY)
-      ctx.lineTo(px, py)
+      for (let j = 0; j < trails.length; j += 4) {
+        ctx.moveTo(trails[j], trails[j + 1])
+        ctx.lineTo(trails[j + 2], trails[j + 3])
+      }
       ctx.stroke()
 
-      ctx.fillStyle = `rgba(${rgb}, ${p.alpha * implosionAlpha})`
+      const dots = dotBuckets[key]
+      ctx.fillStyle = color
+      ctx.globalAlpha = 0.62 * coreVisibility
       ctx.beginPath()
-      ctx.arc(px, py, Math.max(0.5, p.size * effectiveScale), 0, Math.PI * 2)
+      for (let j = 0; j < dots.length; j += 3) {
+        const dx = dots[j]
+        const dy = dots[j + 1]
+        const dr = dots[j + 2]
+        ctx.moveTo(dx + dr, dy)
+        ctx.arc(dx, dy, dr, 0, Math.PI * 2)
+      }
       ctx.fill()
     }
     ctx.restore()
   }
 
-  // 3. Outer Celestial Ring with Progress Arc, Hover Brackets & Batched Ticks
-  if (implosionAlpha > 0.01) {
+  // 3. Outer Celestial Ring with Progress Arc, Hover Brackets & Pre-Baked Ticks Sprite
+  if (outerVisibility > 0.01) {
     ctx.save()
     ctx.translate(cx, cy)
     const outerR = BASE_RADIUS * 1.35 * effectiveScale
+    const lockScale = 0.94 + 0.06 * envelopes.outerAlpha
+    ctx.scale(lockScale, lockScale)
 
     ctx.beginPath()
     ctx.arc(0, 0, outerR, 0, Math.PI * 2)
-    ctx.strokeStyle = `rgba(${accentBrightRgb}, ${(0.12 + state.pointer.hoverCore * 0.14) * implosionAlpha})`
+    ctx.strokeStyle = `rgba(${accentBrightRgb}, ${(0.12 + state.pointer.hoverCore * 0.14) * outerVisibility})`
     ctx.lineWidth = 1
     ctx.stroke()
 
@@ -1172,7 +1420,7 @@ export function drawGyroscope(
     ctx.setLineDash([4 * effectiveScale, 8 * effectiveScale])
     ctx.beginPath()
     ctx.arc(0, 0, outerR + 10 * effectiveScale, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progressRatio)
-    ctx.strokeStyle = `rgba(${accentBrightRgb}, ${(0.58 + state.milestoneFlash * 0.35) * implosionAlpha})`
+    ctx.strokeStyle = `rgba(${accentBrightRgb}, ${(0.58 + state.milestoneFlash * 0.35) * outerVisibility})`
     ctx.lineWidth = (1.3 + state.milestoneFlash * 1.2) * implosionScale
     ctx.stroke()
     ctx.setLineDash([])
@@ -1181,7 +1429,7 @@ export function drawGyroscope(
     if (state.pointer.hoverCore > 0.02) {
       const brR = outerR + 22 * effectiveScale
       const span = 0.22
-      ctx.strokeStyle = `rgba(${accentBrightRgb}, ${0.55 * state.pointer.hoverCore * implosionAlpha})`
+      ctx.strokeStyle = `rgba(${accentBrightRgb}, ${0.55 * state.pointer.hoverCore * outerVisibility})`
       ctx.lineWidth = 1.5
       for (let q = 0; q < 4; q++) {
         const base = q * (Math.PI / 2) + Math.PI / 4
@@ -1193,129 +1441,184 @@ export function drawGyroscope(
 
     ctx.rotate(state.outerAngle)
 
-    ctx.beginPath()
-    for (let i = 0; i < TICK_COUNT; i++) {
-      if (i % 6 !== 0) continue
-      const len = 9 * effectiveScale
-      ctx.moveTo(TICK_COS[i] * (outerR - len), TICK_SIN[i] * (outerR - len))
-      ctx.lineTo(TICK_COS[i] * outerR, TICK_SIN[i] * outerR)
+    if (sprites.ticksCanvas) {
+      const logicalHalf = Math.ceil(outerR / Math.max(0.01, implosionScale) + 24 * scale) * implosionScale
+      ctx.globalAlpha = outerVisibility
+      ctx.drawImage(
+        sprites.ticksCanvas,
+        -logicalHalf,
+        -logicalHalf,
+        logicalHalf * 2,
+        logicalHalf * 2
+      )
+      ctx.globalAlpha = 1
+    } else {
+      ctx.beginPath()
+      for (let i = 0; i < TICK_COUNT; i++) {
+        if (i % 6 !== 0) continue
+        const len = 9 * effectiveScale
+        ctx.moveTo(TICK_COS[i] * (outerR - len), TICK_SIN[i] * (outerR - len))
+        ctx.lineTo(TICK_COS[i] * outerR, TICK_SIN[i] * outerR)
+      }
+      ctx.strokeStyle = `rgba(${palette.accentRgb}, ${0.9 * outerVisibility})`
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+
+      ctx.beginPath()
+      for (let i = 0; i < TICK_COUNT; i++) {
+        if (i % 6 === 0 || i % 3 !== 0) continue
+        const len = 5 * effectiveScale
+        ctx.moveTo(TICK_COS[i] * (outerR - len), TICK_SIN[i] * (outerR - len))
+        ctx.lineTo(TICK_COS[i] * outerR, TICK_SIN[i] * outerR)
+      }
+      ctx.strokeStyle = `rgba(${palette.primaryRgb}, ${0.65 * outerVisibility})`
+      ctx.lineWidth = 1
+      ctx.stroke()
+
+      ctx.beginPath()
+      for (let i = 0; i < TICK_COUNT; i++) {
+        if (i % 3 === 0) continue
+        const len = 2.5 * effectiveScale
+        ctx.moveTo(TICK_COS[i] * (outerR - len), TICK_SIN[i] * (outerR - len))
+        ctx.lineTo(TICK_COS[i] * outerR, TICK_SIN[i] * outerR)
+      }
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.18 * outerVisibility})`
+      ctx.lineWidth = 1
+      ctx.stroke()
+
+      ctx.beginPath()
+      ctx.arc(0, 0, outerR, 0, Math.PI * 0.4)
+      strokeDoublePass(ctx, palette.accent, palette.accent, 2 * implosionScale, 0.9 * outerVisibility, 3.2, 0.25)
+
+      ctx.beginPath()
+      ctx.arc(0, 0, outerR, Math.PI, Math.PI * 1.35)
+      strokeDoublePass(ctx, palette.accentBright, palette.accentBright, 2 * implosionScale, 0.92 * outerVisibility, 3.2, 0.28)
     }
-    ctx.strokeStyle = `rgba(${palette.accentRgb}, ${0.9 * implosionAlpha})`
-    ctx.lineWidth = 1.5
-    ctx.stroke()
-
-    ctx.beginPath()
-    for (let i = 0; i < TICK_COUNT; i++) {
-      if (i % 6 === 0 || i % 3 !== 0) continue
-      const len = 5 * effectiveScale
-      ctx.moveTo(TICK_COS[i] * (outerR - len), TICK_SIN[i] * (outerR - len))
-      ctx.lineTo(TICK_COS[i] * outerR, TICK_SIN[i] * outerR)
-    }
-    ctx.strokeStyle = `rgba(${palette.primaryRgb}, ${0.65 * implosionAlpha})`
-    ctx.lineWidth = 1
-    ctx.stroke()
-
-    ctx.beginPath()
-    for (let i = 0; i < TICK_COUNT; i++) {
-      if (i % 3 === 0) continue
-      const len = 2.5 * effectiveScale
-      ctx.moveTo(TICK_COS[i] * (outerR - len), TICK_SIN[i] * (outerR - len))
-      ctx.lineTo(TICK_COS[i] * outerR, TICK_SIN[i] * outerR)
-    }
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.18 * implosionAlpha})`
-    ctx.lineWidth = 1
-    ctx.stroke()
-
-    ctx.beginPath()
-    ctx.arc(0, 0, outerR, 0, Math.PI * 0.4)
-    strokeDoublePass(ctx, palette.accent, palette.accent, 2 * implosionScale, 0.9 * implosionAlpha, 3.2, 0.25)
-
-    ctx.beginPath()
-    ctx.arc(0, 0, outerR, Math.PI, Math.PI * 1.35)
-    strokeDoublePass(ctx, palette.accentBright, palette.accentBright, 2 * implosionScale, 0.92 * implosionAlpha, 3.2, 0.28)
     ctx.restore()
   }
 
-  // 4. Counter-Spinning Mode-Matched Glyph Orbit Track (strokeText halo, zero shadowBlur)
-  if (implosionAlpha > 0.01) {
-    const glyphs = palette.mode === "deep" ? DEEP_HEXTECH_GLYPHS : QUICK_RUNES
+  // 4. Counter-Spinning Mode-Matched Glyph Orbit Track (pre-baked sprite + wedge clip, zero per-frame text raster)
+  if (glyphVisibility > 0.01) {
     ctx.save()
     ctx.translate(cx, cy)
+    const lockScale = 0.92 + 0.08 * envelopes.glyphAlpha
+    ctx.scale(lockScale, lockScale)
     ctx.rotate(state.runicAngle)
     const runicR = BASE_RADIUS * 1.05 * effectiveScale
-
-    ctx.beginPath()
-    ctx.arc(0, 0, runicR, 0, Math.PI * 2)
-    ctx.strokeStyle = `rgba(${secondaryRgb}, ${0.42 * implosionAlpha})`
-    ctx.lineWidth = 1
-    ctx.setLineDash([4 * effectiveScale, 6 * effectiveScale])
-    ctx.stroke()
-    ctx.setLineDash([])
-
-    ctx.font =
-      palette.mode === "deep"
-        ? `${Math.round(12 * effectiveScale)}px 'Geist Mono', monospace`
-        : `${Math.round(13 * effectiveScale)}px 'NotoSansRunic-Regular', 'Geist Mono', monospace`
-    ctx.textAlign = "center"
-    ctx.textBaseline = "middle"
-
-    const activeRunesCount = Math.floor(progressRatio * GLYPH_COUNT)
     const allActive = state.overchargeIntensity > 0
 
-    if (!allActive) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.24 * implosionAlpha})`
-      for (let i = activeRunesCount + 1; i < GLYPH_COUNT; i++) {
-        const rx = RUNE_COS[i] * runicR
-        const ry = RUNE_SIN[i] * runicR
-        ctx.translate(rx, ry)
-        ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
-        ctx.fillText(glyphs[i], 0, 0)
-        ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
-        ctx.translate(-rx, -ry)
+    if (sprites.glyphsDimCanvas && sprites.glyphsLitCanvas && (allActive || typeof ctx.clip === "function")) {
+      const logicalHalf = Math.ceil(runicR / Math.max(0.01, implosionScale) + 28 * scale) * implosionScale
+      ctx.globalAlpha = glyphVisibility
+      if (!allActive) {
+        ctx.drawImage(
+          sprites.glyphsDimCanvas,
+          -logicalHalf,
+          -logicalHalf,
+          logicalHalf * 2,
+          logicalHalf * 2
+        )
+        if (progressRatio > 0.01) {
+          ctx.save()
+          ctx.beginPath()
+          ctx.moveTo(0, 0)
+          ctx.arc(0, 0, logicalHalf * 1.05, 0, Math.PI * 2 * progressRatio)
+          ctx.closePath()
+          ctx.clip()
+          ctx.drawImage(
+            sprites.glyphsLitCanvas,
+            -logicalHalf,
+            -logicalHalf,
+            logicalHalf * 2,
+            logicalHalf * 2
+          )
+          ctx.restore()
+        }
+      } else {
+        ctx.drawImage(
+          sprites.glyphsLitCanvas,
+          -logicalHalf,
+          -logicalHalf,
+          logicalHalf * 2,
+          logicalHalf * 2
+        )
       }
+      ctx.globalAlpha = 1
+    } else {
+      const glyphs = palette.mode === "deep" ? DEEP_HEXTECH_GLYPHS : QUICK_RUNES
+      ctx.beginPath()
+      ctx.arc(0, 0, runicR, 0, Math.PI * 2)
+      ctx.strokeStyle = `rgba(${secondaryRgb}, ${0.42 * glyphVisibility})`
+      ctx.lineWidth = 1
+      ctx.setLineDash([4 * effectiveScale, 6 * effectiveScale])
+      ctx.stroke()
+      ctx.setLineDash([])
+
+      ctx.font =
+        palette.mode === "deep"
+          ? `${Math.round(12 * effectiveScale)}px 'Geist Mono', monospace`
+          : `${Math.round(13 * effectiveScale)}px 'NotoSansRunic-Regular', 'Geist Mono', monospace`
+      ctx.textAlign = "center"
+      ctx.textBaseline = "middle"
+
+      const activeRunesCount = Math.floor(progressRatio * GLYPH_COUNT)
+      if (!allActive) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.24 * glyphVisibility})`
+        for (let i = activeRunesCount + 1; i < GLYPH_COUNT; i++) {
+          const rx = RUNE_COS[i] * runicR
+          const ry = RUNE_SIN[i] * runicR
+          ctx.translate(rx, ry)
+          ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
+          ctx.fillText(glyphs[i], 0, 0)
+          ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
+          ctx.translate(-rx, -ry)
+        }
+      }
+
+      const activeLimit = allActive ? GLYPH_COUNT - 1 : Math.min(GLYPH_COUNT - 1, activeRunesCount)
+      const drawGlyphGroup = (start: number, color: string) => {
+        ctx.save()
+        ctx.globalCompositeOperation = "lighter"
+        ctx.strokeStyle = color
+        ctx.lineWidth = 2.4
+        ctx.globalAlpha = clamp01(glyphVisibility * 0.25)
+        for (let i = start; i <= activeLimit; i += 2) {
+          const rx = RUNE_COS[i] * runicR
+          const ry = RUNE_SIN[i] * runicR
+          ctx.translate(rx, ry)
+          ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
+          ctx.strokeText(glyphs[i], 0, 0)
+          ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
+          ctx.translate(-rx, -ry)
+        }
+        ctx.restore()
+
+        ctx.globalAlpha = glyphVisibility
+        ctx.fillStyle = color
+        for (let i = start; i <= activeLimit; i += 2) {
+          const rx = RUNE_COS[i] * runicR
+          const ry = RUNE_SIN[i] * runicR
+          ctx.translate(rx, ry)
+          ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
+          ctx.fillText(glyphs[i], 0, 0)
+          ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
+          ctx.translate(-rx, -ry)
+        }
+      }
+
+      drawGlyphGroup(0, palette.accentBright)
+      drawGlyphGroup(1, palette.primary)
+      ctx.globalAlpha = 1
     }
-
-    const activeLimit = allActive ? GLYPH_COUNT - 1 : Math.min(GLYPH_COUNT - 1, activeRunesCount)
-    const drawGlyphGroup = (start: number, color: string) => {
-      ctx.save()
-      ctx.globalCompositeOperation = "lighter"
-      ctx.strokeStyle = color
-      ctx.lineWidth = 2.4
-      ctx.globalAlpha = clamp01(implosionAlpha * 0.25)
-      for (let i = start; i <= activeLimit; i += 2) {
-        const rx = RUNE_COS[i] * runicR
-        const ry = RUNE_SIN[i] * runicR
-        ctx.translate(rx, ry)
-        ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
-        ctx.strokeText(glyphs[i], 0, 0)
-        ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
-        ctx.translate(-rx, -ry)
-      }
-      ctx.restore()
-
-      ctx.globalAlpha = implosionAlpha
-      ctx.fillStyle = color
-      for (let i = start; i <= activeLimit; i += 2) {
-        const rx = RUNE_COS[i] * runicR
-        const ry = RUNE_SIN[i] * runicR
-        ctx.translate(rx, ry)
-        ctx.rotate(RUNE_ANGLE[i] + Math.PI / 2)
-        ctx.fillText(glyphs[i], 0, 0)
-        ctx.rotate(-(RUNE_ANGLE[i] + Math.PI / 2))
-        ctx.translate(-rx, -ry)
-      }
-    }
-
-    drawGlyphGroup(0, palette.accentBright)
-    drawGlyphGroup(1, palette.primary)
-    ctx.globalAlpha = 1
     ctx.restore()
   }
 
   // 5. 3D-Oscillating Gyroscope Gimbal Rings (double-pass additive halo)
-  if (implosionAlpha > 0.01) {
+  if (gimbalVisibility > 0.01) {
     ctx.save()
     ctx.translate(cx, cy)
+    const lockScale = 0.88 + 0.12 * envelopes.gimbalAlpha
+    ctx.scale(lockScale, lockScale)
 
     const pointerBiasY = state.offsetY * 0.025
     const pointerBiasX = state.offsetX * 0.025
@@ -1332,7 +1635,7 @@ export function drawGyroscope(
       palette.accent,
       palette.accent,
       (1.5 + state.pointer.hoverCore * 0.5) * implosionScale,
-      (0.8 + state.milestoneFlash * 0.2) * implosionAlpha,
+      (0.8 + state.milestoneFlash * 0.2) * gimbalVisibility,
       3.0,
       0.24
     )
@@ -1350,7 +1653,7 @@ export function drawGyroscope(
       palette.accentBright,
       palette.accentBright,
       (1.5 + state.pointer.hoverCore * 0.5) * implosionScale,
-      (0.82 + state.pointer.hoverCore * 0.18) * implosionAlpha,
+      (0.82 + state.pointer.hoverCore * 0.18) * gimbalVisibility,
       3.0,
       0.26
     )
@@ -1360,8 +1663,9 @@ export function drawGyroscope(
   }
 
   // 6. Central HexCore Singularity (compresses into launch point during inhale)
-  if (state.handoffPhase !== "arcing") {
+  if (state.handoffPhase !== "arcing" && coreVisibility > 0.01) {
     ctx.save()
+    ctx.globalAlpha = coreVisibility
     ctx.translate(cx, cy)
 
     let coreScale =

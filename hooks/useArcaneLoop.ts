@@ -383,7 +383,14 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
         return false
       }
       const phase = useSiteLoaderStore.getState().phase
-      return phase === 'booting' || phase === 'collapsing'
+      return phase !== 'settled'
+    }
+    if (isLoaderOccluding()) {
+      canvas.style.opacity = '0'
+      canvas.style.transition = 'opacity 450ms ease-out'
+    } else {
+      canvas.style.opacity = '1'
+      canvas.style.transition = ''
     }
     let lastTime = performance.now()
     let width = window.innerWidth
@@ -540,6 +547,7 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
           mixRef.current = targetMixRef.current
           paletteRef.current = targetPaletteRef.current
           paletteProgressRef.current = 1
+          canvas.style.opacity = '1'
           paintStaticBackdrop()
         }
       }
@@ -622,14 +630,20 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
       }
     })
 
-    // Pause background passes while InitialLoaderOverlay fully occludes '/'
+    // Pause 15-pass background loop until InitialLoaderOverlay fully settles at 2.86s,
+    // then compositor-fade opacity 0 -> 1 over 450ms above the pre-hydrated --bg-void surface.
     const unsubLoader = useSiteLoaderStore.subscribe((state, prevState) => {
       if (state.phase === prevState?.phase) return
       if (isLoaderOccluding()) {
         stopLoop()
-      } else if (usePerformanceStore.getState().enableBackgroundFx && !isPaused) {
-        bumpActivity()
-        resumeLoop()
+        canvas.style.opacity = '0'
+      } else {
+        canvas.style.transition = 'opacity 450ms ease-out'
+        canvas.style.opacity = '1'
+        if (usePerformanceStore.getState().enableBackgroundFx && !isPaused) {
+          bumpActivity()
+          resumeLoop()
+        }
       }
     })
 
@@ -1099,12 +1113,14 @@ export function useArcaneLoop(canvasRef: React.RefObject<HTMLCanvasElement | nul
 
     if (usePerformanceStore.getState().enableBackgroundFx) {
       resumeLoop()
-    } else {
+    } else if (!isLoaderOccluding()) {
       paintStaticBackdrop()
     }
 
     // Complete lifecycle cleanup
     return () => {
+      canvas.style.transition = ''
+      canvas.style.opacity = '1'
       if (fogSpritesRef.current) {
         releaseFogSpriteHolders(fogSpritesRef.current)
         fogSpritesRef.current = null

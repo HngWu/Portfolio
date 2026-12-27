@@ -185,11 +185,12 @@ export function BentoGrid({
     if (prefersReduced) return
 
     if (!isLoaded) {
-      gsap.set(tiles, { y: 18, scale: 0.965 })
+      gsap.set(tiles, { y: 16, scale: 0.98 })
       return
     }
 
     hasPlayedInitialRef.current = true
+    gridEl.setAttribute("data-grid-entering", "true")
     const activeGlintCleanups: Array<() => void> = []
     const ctx = gsap.context(() => {
       // Determine wave epicenter from live [data-hero-anchor], stored heroAnchorRect, or hero tile
@@ -223,8 +224,17 @@ export function BentoGrid({
         ey = hr.top + hr.height / 2
       }
 
-      const WAVE_SPEED_PX_PER_SEC = 2100
-      const MAX_DELAY_SEC = 0.38
+      const WAVE_SPEED_PX_PER_SEC = 2600
+      const MAX_DELAY_SEC = 0.22
+
+      const tl = gsap.timeline({
+        defaults: { duration: 0.42, ease: "expo.out", force3D: true },
+        onComplete: () => {
+          gridEl.removeAttribute("data-grid-entering")
+        },
+      })
+
+      gsap.set(tiles, { willChange: "transform" })
 
       tiles.forEach((tile) => {
         const r = tile.getBoundingClientRect()
@@ -233,16 +243,13 @@ export function BentoGrid({
         const dist = Math.hypot(cx - ex!, cy - ey!)
         const delay = Math.min(MAX_DELAY_SEC, dist / WAVE_SPEED_PX_PER_SEC)
 
-        gsap.fromTo(
+        tl.fromTo(
           tile,
-          { y: 18, scale: 0.965 },
+          { y: 16, scale: 0.98 },
           {
             y: 0,
             scale: 1,
-            duration: 0.58,
-            delay,
-            ease: "expo.out",
-            clearProps: "transform",
+            clearProps: "transform,willChange",
             onStart: () => {
               tile.setAttribute("data-wave-glint", "true")
               const handleEnd = () => {
@@ -254,12 +261,14 @@ export function BentoGrid({
                 tile.removeAttribute("data-wave-glint")
               })
             },
-          }
+          },
+          delay
         )
       })
     }, gridEl)
 
     return () => {
+      gridEl.removeAttribute("data-grid-entering")
       activeGlintCleanups.forEach((fn) => fn())
       ctx.revert()
     }

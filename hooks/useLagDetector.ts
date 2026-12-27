@@ -5,7 +5,7 @@ import { usePerformanceStore } from "@/store/usePerformanceStore"
 
 const FPS_THRESHOLD = 28
 const SUSTAINED_LAG_MS = 2500
-const WARMUP_GRACE_PERIOD_MS = 4000
+const WARMUP_GRACE_PERIOD_MS = 5500
 const SAMPLE_WINDOW_SIZE = 60
 
 declare global {

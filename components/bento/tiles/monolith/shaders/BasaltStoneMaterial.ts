@@ -4,8 +4,11 @@ import * as THREE from "three"
  * Procedural rough basalt stone bump texture generator.
  * Creates an unpolished, porous volcanic stone texture with micro-cavities.
  */
+let cachedBasaltBumpTexture: THREE.CanvasTexture | null = null
+
 function createBasaltBumpTexture(): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null
+  if (cachedBasaltBumpTexture) return cachedBasaltBumpTexture
 
   const size = 256
   const canvas = document.createElement("canvas")
@@ -42,6 +45,7 @@ function createBasaltBumpTexture(): THREE.CanvasTexture | null {
   texture.wrapS = THREE.RepeatWrapping
   texture.wrapT = THREE.RepeatWrapping
   texture.repeat.set(2, 2)
+  cachedBasaltBumpTexture = texture
   return texture
 }
 
@@ -58,17 +62,7 @@ export function createBasaltStoneMaterial(): THREE.MeshStandardMaterial {
     envMapIntensity: 0.4,
   })
 
-  // THREE.MeshStandardMaterial.dispose() does not automatically dispose maps
-  // created programmatically, so we chain bumpMap cleanup here.
-  // Without this, every material remount (HMR, feature toggle) leaks a
-  // 256×256 GPU texture upload in VRAM.
-  if (bumpMap) {
-    const originalDispose = material.dispose.bind(material)
-    material.dispose = () => {
-      bumpMap.dispose()
-      originalDispose()
-    }
-  }
-
+  // Note: bumpMap is a module-level cached singleton reused across remounts
+  // (avoids recomputing 65k noise pixels and keeps VRAM usage fixed at 1 texture).
   return material
 }

@@ -89,15 +89,15 @@ export function Navbar() {
 
   return (
     <motion.header
-      initial={isReturningHome ? { opacity: 0, y: -8 } : { opacity: 0, y: -24 }}
+      initial={isReturningHome ? { opacity: 0, y: -8 } : { opacity: 0, y: -16 }}
       animate={{
         opacity: isLoaded && revealReady ? 1 : 0,
-        y: isLoaded && revealReady ? 0 : isReturningHome ? -8 : -24,
+        y: isLoaded && revealReady ? 0 : isReturningHome ? -8 : -16,
       }}
       transition={
         isReturningHome
           ? { duration: 0.3, ease: [0.22, 1, 0.36, 1], delay: 0 }
-          : { duration: 0.55, ease: [0.16, 1, 0.3, 1], delay: 0.18 }
+          : { duration: 0.42, ease: [0.16, 1, 0.3, 1], delay: 0.16 }
       }
       className="fixed top-3 left-3 right-3 sm:top-6 sm:left-6 sm:right-6 z-50 flex justify-between items-center pointer-events-none select-none"
     >

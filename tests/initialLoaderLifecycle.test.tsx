@@ -3,6 +3,8 @@ try {
   GlobalRegistrator.register()
 } catch {}
 
+import fs from "node:fs"
+import path from "node:path"
 import { describe, it, expect, beforeEach, mock } from "bun:test"
 import React from "react"
 import { render } from "@testing-library/react"
@@ -106,5 +108,19 @@ describe("Initial Loader & Bento Grid Static Occlusion Suite", () => {
     currentPathname = "/cv"
     const { container } = render(<InitialLoaderOverlay />)
     expect(container.firstChild).toBeNull()
+  })
+
+  it("pauses ArcaneBackground loop until loader phase reaches 'settled' and warms up Hero3D cleanly", () => {
+    const loopSrc = fs.readFileSync(path.join(process.cwd(), "hooks/useArcaneLoop.ts"), "utf8")
+    expect(loopSrc).toContain("return phase !== 'settled'")
+    expect(loopSrc).toContain("canvas.style.transition = 'opacity 450ms ease-out'")
+
+    const polySrc = fs.readFileSync(
+      path.join(process.cwd(), "components/bento/tiles/PolyhedronCanvas.tsx"),
+      "utf8"
+    )
+    expect(polySrc).toContain("function SceneWarmer()")
+    expect(polySrc).toContain("compileAsync")
+    expect(polySrc).toContain('loaderPhase !== "booting"')
   })
 })

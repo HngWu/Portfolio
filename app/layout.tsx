@@ -85,6 +85,13 @@ export default async function RootLayout({
   return (
     <html lang="en" className="dark overflow-x-hidden" suppressHydrationWarning>
       <head>
+        <link
+          rel="preload"
+          href="/fonts/NotoSansRunic-Regular.ttf"
+          as="font"
+          type="font/ttf"
+          crossOrigin="anonymous"
+        />
         <script dangerouslySetInnerHTML={{ __html: preHydrationScript }} />
       </head>
       <body

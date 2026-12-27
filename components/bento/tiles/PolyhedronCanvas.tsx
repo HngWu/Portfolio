@@ -987,6 +987,140 @@ function LightningArcs({
   )
 }
 
+// Module-level cached procedural PBR textures (256x256 CPU noise runs at most once per tab)
+let cachedMetallicTexture: THREE.CanvasTexture | null = null
+let cachedMetallicBumpMap: THREE.CanvasTexture | null = null
+
+function getCachedMetallicTexture(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null
+  if (cachedMetallicTexture) return cachedMetallicTexture
+  const canvas = document.createElement("canvas")
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext("2d")
+  if (ctx) {
+    ctx.fillStyle = "#08090f"
+    ctx.fillRect(0, 0, 256, 256)
+    const imgData = ctx.getImageData(0, 0, 256, 256)
+    const d = imgData.data
+    for (let i = 0; i < d.length; i += 4) {
+      const grain = (((Math.sin(i * 12.9898) * 43758.5453) % 1) - 0.5) * 16
+      d[i] = Math.min(255, Math.max(0, 9 + grain))
+      d[i + 1] = Math.min(255, Math.max(0, 11 + grain))
+      d[i + 2] = Math.min(255, Math.max(0, 17 + grain))
+      d[i + 3] = 255
+    }
+    ctx.putImageData(imgData, 0, 0)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(2, 2)
+  cachedMetallicTexture = tex
+  return tex
+}
+
+function getCachedMetallicBumpMap(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null
+  if (cachedMetallicBumpMap) return cachedMetallicBumpMap
+  const canvas = document.createElement("canvas")
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext("2d")
+  if (ctx) {
+    const imgData = ctx.createImageData(256, 256)
+    const d = imgData.data
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < 256; x++) {
+        const idx = (y * 256 + x) * 4
+        const rand1 = (((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1) - 0.5)
+        const rand2 = (((Math.cos(x * 39.34 + y * 11.12) * 23421.631) % 1) - 0.5)
+        const streak = Math.sin(x * 1.5 + rand1 * 2.0) * 10
+        const n = 128 + streak + rand2 * 12
+        const val = Math.min(255, Math.max(0, n))
+        d[idx] = val
+        d[idx + 1] = val
+        d[idx + 2] = val
+        d[idx + 3] = 255
+      }
+    }
+    ctx.putImageData(imgData, 0, 0)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(4, 4)
+  cachedMetallicBumpMap = tex
+  return tex
+}
+
+/**
+ * Compiles WebGL shaders asynchronously and executes one isolated warm-up frame
+ * during the loader's quiet boot slot before reporting real readiness.
+ */
+function SceneWarmer() {
+  const { gl, scene, camera } = useThree()
+
+  useEffect(() => {
+    let cancelled = false
+    let raf1: number | null = null
+    let raf2: number | null = null
+    let raf3: number | null = null
+
+    const markReady = () => {
+      if (cancelled) return
+      if (!useSiteLoaderStore.getState().isModelReady) {
+        useSiteLoaderStore.getState().markModelReady()
+      }
+    }
+
+    const warmRender = () => {
+      if (cancelled) return
+      raf2 = requestAnimationFrame(() => {
+        if (cancelled) return
+        try {
+          gl.render(scene, camera)
+        } catch {
+          // Safe fallback if WebGL context was lost during warm-up
+        }
+        raf3 = requestAnimationFrame(markReady)
+      })
+    }
+
+    raf1 = requestAnimationFrame(() => {
+      if (cancelled) return
+      const renderer = gl as THREE.WebGLRenderer & {
+        compileAsync?: (s: THREE.Object3D, c: THREE.Camera) => Promise<THREE.Object3D>
+      }
+      if (typeof renderer.compileAsync === "function") {
+        renderer
+          .compileAsync(scene, camera)
+          .then(warmRender)
+          .catch(() => {
+            try {
+              gl.compile(scene, camera)
+            } catch {}
+            warmRender()
+          })
+      } else {
+        try {
+          gl.compile(scene, camera)
+        } catch {}
+        warmRender()
+      }
+    })
+
+    return () => {
+      cancelled = true
+      if (raf1 !== null) cancelAnimationFrame(raf1)
+      if (raf2 !== null) cancelAnimationFrame(raf2)
+      if (raf3 !== null) cancelAnimationFrame(raf3)
+    }
+  }, [gl, scene, camera])
+
+  return null
+}
+
 /**
  * MAIN 3D POLYHEDRON SCENE
  */
@@ -1024,15 +1158,9 @@ function PolyhedronScene({
     window.addEventListener("scroll", handleScrollOrResize, { passive: true })
     window.addEventListener("resize", handleScrollOrResize)
 
-    // Notify loader that WebGL scene is ready
-    const timer = setTimeout(() => {
-      useSiteLoaderStore.getState().markModelReady()
-    }, 150)
-
     return () => {
       window.removeEventListener("scroll", handleScrollOrResize)
       window.removeEventListener("resize", handleScrollOrResize)
-      clearTimeout(timer)
     }
   }, [])
 
@@ -1113,65 +1241,10 @@ function PolyhedronScene({
     })
   }, [ring2Uniforms])
 
-  // Procedural brushed black metallic texture & anisotropic micro-groove bump map
-  const metallicTexture = useMemo(() => {
-    if (typeof document === 'undefined') return null
-    const canvas = document.createElement('canvas')
-    canvas.width = 256
-    canvas.height = 256
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      ctx.fillStyle = '#08090f'
-      ctx.fillRect(0, 0, 256, 256)
-      const imgData = ctx.getImageData(0, 0, 256, 256)
-      const d = imgData.data
-      for (let i = 0; i < d.length; i += 4) {
-        const grain = (((Math.sin(i * 12.9898) * 43758.5453) % 1) - 0.5) * 16
-        d[i] = Math.min(255, Math.max(0, 9 + grain))
-        d[i + 1] = Math.min(255, Math.max(0, 11 + grain))
-        d[i + 2] = Math.min(255, Math.max(0, 17 + grain))
-        d[i + 3] = 255
-      }
-      ctx.putImageData(imgData, 0, 0)
-    }
-    const tex = new THREE.CanvasTexture(canvas)
-    tex.wrapS = THREE.RepeatWrapping
-    tex.wrapT = THREE.RepeatWrapping
-    tex.repeat.set(2, 2)
-    return tex
-  }, [])
+  // Procedural brushed black metallic texture & anisotropic micro-groove bump map (cached singletons)
+  const metallicTexture = useMemo(() => getCachedMetallicTexture(), [])
 
-  const metallicBumpMap = useMemo(() => {
-    if (typeof document === 'undefined') return null
-    const canvas = document.createElement('canvas')
-    canvas.width = 256
-    canvas.height = 256
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      const imgData = ctx.createImageData(256, 256)
-      const d = imgData.data
-      for (let y = 0; y < 256; y++) {
-        for (let x = 0; x < 256; x++) {
-          const idx = (y * 256 + x) * 4
-          const rand1 = (((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1) - 0.5)
-          const rand2 = (((Math.cos(x * 39.34 + y * 11.12) * 23421.631) % 1) - 0.5)
-          const streak = Math.sin(x * 1.5 + rand1 * 2.0) * 10
-          const n = 128 + streak + rand2 * 12
-          const val = Math.min(255, Math.max(0, n))
-          d[idx] = val
-          d[idx + 1] = val
-          d[idx + 2] = val
-          d[idx + 3] = 255
-        }
-      }
-      ctx.putImageData(imgData, 0, 0)
-    }
-    const tex = new THREE.CanvasTexture(canvas)
-    tex.wrapS = THREE.RepeatWrapping
-    tex.wrapT = THREE.RepeatWrapping
-    tex.repeat.set(4, 4)
-    return tex
-  }, [])
+  const metallicBumpMap = useMemo(() => getCachedMetallicBumpMap(), [])
 
   // Shared single PBR material — stable instance across mode toggles; maps/colors update in-place
   const sharedMaterial = useMemo(() => new THREE.MeshStandardMaterial({
@@ -1284,7 +1357,7 @@ function PolyhedronScene({
       // Magnetic snap assembly of 54 pyramids from zero-G dispersal
       gsap.to(sharedSpellState, {
         assemblyProgress: 1.0,
-        duration: 0.65,
+        duration: 0.60,
         ease: "expo.out",
         overwrite: "auto"
       })
@@ -1303,8 +1376,6 @@ function PolyhedronScene({
       ring1TextMaterial.dispose()
       ring2TextMaterial.dispose()
       pyramidRuneMaterial.dispose()
-      metallicTexture?.dispose()
-      metallicBumpMap?.dispose()
 
       ring1Geo.dispose()
       ring2Geo.dispose()
@@ -1321,8 +1392,6 @@ function PolyhedronScene({
     ring1TextMaterial,
     ring2TextMaterial,
     pyramidRuneMaterial,
-    metallicTexture,
-    metallicBumpMap,
     ring1Geo,
     ring2Geo,
     innerRing1Geo,
@@ -2222,6 +2291,8 @@ export default function PolyhedronCanvas({
   const isTabVisibleRef = useRef(typeof document === "undefined" || !document.hidden)
   const isContextLostRef = useRef(false)
   const [isCanvasActive, setIsCanvasActive] = useState(true)
+  const loaderPhase = useSiteLoaderStore((s) => s.phase)
+  const shouldAnimate = isCanvasActive && loaderPhase !== "booting"
   const [canvasGeneration, setCanvasGeneration] = useState(0)
   const [ready, setReady] = useState(true)
   const forceMobile = useContext(ForceMobileContext)
@@ -2563,7 +2634,7 @@ export default function PolyhedronCanvas({
             clockElapsedRef.current = null
           }
         }}
-        frameloop={isCanvasActive ? "always" : "never"}
+        frameloop={shouldAnimate ? "always" : "never"}
         camera={{ position: [0, 0, isEffectiveMobile ? 11.0 : 12], fov: 35 }}
         dpr={[1, 1.5]}
         gl={{ alpha: true, powerPreference: "high-performance" }}
@@ -2584,6 +2655,7 @@ export default function PolyhedronCanvas({
             isEffectiveMobile={isEffectiveMobile}
             onHoverFragment={NOOP_HOVER_FRAGMENT}
           />
+          <SceneWarmer />
         </Suspense>
 
         {/* Volumetric Bloom Postprocessing - Calibrated for sleek cinematic balance */}

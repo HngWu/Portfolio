@@ -30,9 +30,13 @@ import {
   drawGyroscope,
   triggerImplosion,
   disposeGyroscope,
+  computeActEnvelopes,
+  BOOT_DURATION_MS,
   INHALE_DURATION,
   ARC_DURATION,
   IRIS_DURATION,
+  SETTLE_TAIL_MS,
+  TOTAL_ENTRY_DURATION_MS,
   toGyroPalette,
 } from "@/components/layout/gyroscope-engine"
 import { resolveCanvasPalette } from "@/lib/theme-palette"
@@ -238,6 +242,41 @@ describe("gyroscope-engine Single-Shot Singularity Conduit", () => {
     expect(state.sprites).toBeNull()
     expect(() => disposeGyroscope(state)).not.toThrow()
   })
+
+  it("budgets the 3-act cold-boot sequence to exactly 3000ms total to settled homepage", () => {
+    const handoffMs = Math.round((INHALE_DURATION + ARC_DURATION + IRIS_DURATION) * 1000)
+    expect(BOOT_DURATION_MS + handoffMs).toBe(2860)
+    expect(BOOT_DURATION_MS + handoffMs + SETTLE_TAIL_MS).toBe(3000)
+    expect(TOTAL_ENTRY_DURATION_MS).toBe(3000)
+  })
+
+  it("ramps sequential 3-act ring lock-in envelopes monotonically from 0 to 1", () => {
+    const start = computeActEnvelopes(0, 0)
+    expect(start.coreAlpha).toBe(0)
+    expect(start.outerAlpha).toBe(0)
+    expect(start.glyphAlpha).toBe(0)
+    expect(start.gimbalAlpha).toBe(0)
+
+    const beat1 = computeActEnvelopes(0.45, 0.25)
+    expect(beat1.coreAlpha).toBe(1)
+    expect(beat1.outerAlpha).toBeGreaterThan(0.5)
+    expect(beat1.glyphAlpha).toBe(0)
+    expect(beat1.gimbalAlpha).toBe(0)
+
+    const beat2 = computeActEnvelopes(0.95, 0.50)
+    expect(beat2.outerAlpha).toBe(1)
+    expect(beat2.glyphAlpha).toBeGreaterThan(0.8)
+    expect(beat2.gimbalAlpha).toBe(0)
+
+    const beat3 = computeActEnvelopes(1.45, 0.78)
+    expect(beat3.coreAlpha).toBe(1)
+    expect(beat3.outerAlpha).toBe(1)
+    expect(beat3.glyphAlpha).toBe(1)
+    expect(beat3.gimbalAlpha).toBe(1)
+
+    const handoff = computeActEnvelopes(0.1, 0.1, true)
+    expect(handoff).toEqual({ coreAlpha: 1, outerAlpha: 1, glyphAlpha: 1, gimbalAlpha: 1 })
+  })
 })
 
 describe("Hero3DTile anchor & PolyhedronCanvas 54-pyramid magnetic snap", () => {
@@ -312,7 +351,11 @@ describe("BentoGrid zero-blur radial wave", () => {
     const tilesAfter = Array.from(container.querySelectorAll<HTMLElement>("[data-id]"))
     for (const tile of tilesAfter) {
       expect(tile.style.filter).toBe("")
+      expect(tile.style.opacity).toBe("")
     }
+
+    const enteringGrid = container.querySelector<HTMLElement>("[data-grid-entering='true']")
+    expect(enteringGrid).not.toBeNull()
     unmount()
   })
 })

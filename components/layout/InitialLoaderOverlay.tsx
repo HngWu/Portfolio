@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState, useRef, useMemo, useCallback } from "react"
+import React, { useEffect, useRef, useMemo, useCallback } from "react"
 import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
 import { useViewModeStore } from "@/store/useViewModeStore"
 import { useThemeStore } from "@/store/useThemeStore"
@@ -9,10 +9,10 @@ import { emitBackgroundEvent } from "@/lib/background/events"
 import { resolveCanvasPalette } from "@/lib/theme-palette"
 import type { ThemeDefaults } from "@/app/actions/theme-settings"
 import { usePathname } from "next/navigation"
-import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { ArrowRight } from "lucide-react"
 import {
+  BOOT_DURATION_MS,
   initGyroscope,
   drawGyroscope,
   resizeGyroscope,
@@ -25,8 +25,17 @@ import {
 } from "./gyroscope-engine"
 
 const MILESTONE_THRESHOLDS = [25, 50, 75, 95] as const
-const STORE_MILESTONES = [25, 50, 75, 92] as const
-const HANDOFF_FAILSAFE_MS = 1800
+const STORE_MILESTONES = [25, 50, 75, 95] as const
+const HANDOFF_FAILSAFE_MS = 2400
+const MODEL_READY_FALLBACK_MS = 5000
+const FINAL_SWEEP_MS = 120
+
+/** Monotonic 3-Act progress curve: ~25% at 0.51s, 50% at 0.93s, 75% at 1.34s, 100% at 1.85s. */
+function computeBootProgress(t: number): number {
+  const c = t < 0 ? 0 : t > 1 ? 1 : t
+  const smooth = c * c * (3 - 2 * c)
+  return (0.7 * c + 0.3 * smooth) * 100
+}
 
 function measureHeroAnchor(
   w: number,
@@ -60,7 +69,6 @@ export interface InitialLoaderOverlayProps {
 
 export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayProps = {}) {
   const pathname = usePathname()
-  const isModelReady = useSiteLoaderStore((s) => s.isModelReady)
   const markModelReady = useSiteLoaderStore((s) => s.markModelReady)
   const setProgress = useSiteLoaderStore((s) => s.setProgress)
   const forceComplete = useSiteLoaderStore((s) => s.forceComplete)
@@ -84,13 +92,12 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
     [themePalette]
   )
 
-  const [finishedSequence, setFinishedSequence] = useState(false)
-  const [readyForHandoff, setReadyForHandoff] = useState(false)
-
   const isOverchargingRef = useRef(false)
   const handoffStartedRef = useRef(false)
   const progressRef = useRef(0)
+  const boostOffsetRef = useRef(0)
   const lastStoreMilestoneRef = useRef(0)
+  const readySweepStartRef = useRef<number | null>(null)
   const failsafeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -102,6 +109,7 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
   const rafRef = useRef<number | null>(null)
   const paletteRef = useRef(gyroPalette)
   const modeRef = useRef(mode)
+  const heroAnchorRectRef = useRef(heroAnchorRect)
 
   useEffect(() => {
     paletteRef.current = gyroPalette
@@ -109,6 +117,9 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
   useEffect(() => {
     modeRef.current = mode
   }, [mode])
+  useEffect(() => {
+    heroAnchorRectRef.current = heroAnchorRect
+  }, [heroAnchorRect])
 
   const clearFailsafe = useCallback(() => {
     if (failsafeTimerRef.current !== null) {
@@ -117,10 +128,11 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
     }
   }, [])
 
-  // Update bar scaleX, numeric readout, and milestone pips directly on DOM (zero React churn)
+  // Update bar scaleX, numeric readout, and milestone pip opacity directly on DOM (zero React churn)
   const paintProgressDom = useCallback(
     (value: number) => {
       const clamped = Math.max(0, Math.min(100, Math.round(value)))
+      if (clamped === progressRef.current && clamped !== 0) return
       progressRef.current = clamped
 
       if (progressBarRef.current) {
@@ -130,16 +142,13 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
         progressTextRef.current.textContent = `${clamped}%`
       }
 
-      const pal = paletteRef.current
       for (let i = 0; i < MILESTONE_THRESHOLDS.length; i++) {
         const pip = milestonePipRefs.current[i]
         if (!pip) continue
-        const active = clamped >= MILESTONE_THRESHOLDS[i]
-        pip.style.backgroundColor = active ? pal.accentBright : "rgba(255, 255, 255, 0.1)"
-        pip.style.boxShadow = active ? `0 0 8px rgba(${pal.glowRgb}, 0.5)` : "none"
+        pip.style.opacity = clamped >= MILESTONE_THRESHOLDS[i] ? "1" : "0"
       }
 
-      // Sync store strictly at milestones to avoid ~92 React re-renders
+      // Sync store strictly at milestones to avoid per-frame React re-renders
       for (let i = 0; i < STORE_MILESTONES.length; i++) {
         const m = STORE_MILESTONES[i]
         if (clamped >= m && lastStoreMilestoneRef.current < m) {
@@ -147,13 +156,65 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
           setProgress(m)
         }
       }
-
-      if (clamped >= 90) {
-        setReadyForHandoff(true)
-      }
     },
     [setProgress]
   )
+
+  const launchHandoff = useCallback(() => {
+    if (handoffStartedRef.current) return
+    handoffStartedRef.current = true
+    isOverchargingRef.current = true
+    paintProgressDom(100)
+    setProgress(100)
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+    if (prefersReduced || (pathname && pathname !== "/")) {
+      triggerIgnition()
+      completeTransition()
+      return
+    }
+
+    const w = window.innerWidth
+    const h = window.innerHeight
+    const storedAnchor = heroAnchorRectRef.current
+    const target = measureHeroAnchor(
+      w,
+      h,
+      storedAnchor ? { x: storedAnchor.x, y: storedAnchor.y } : null
+    )
+
+    if (stateRef.current) {
+      triggerImplosion(stateRef.current, target.x, target.y, w, h)
+    }
+    startTransition()
+
+    // Single safety failsafe if browser tab sleeps mid-handoff
+    clearFailsafe()
+    failsafeTimerRef.current = setTimeout(() => {
+      if (veilRef.current) {
+        veilRef.current.style.opacity = "0"
+        veilRef.current.style.pointerEvents = "none"
+      }
+      triggerIgnition()
+      completeTransition()
+    }, HANDOFF_FAILSAFE_MS)
+  }, [
+    pathname,
+    paintProgressDom,
+    setProgress,
+    startTransition,
+    triggerIgnition,
+    completeTransition,
+    clearFailsafe,
+  ])
+
+  const launchHandoffRef = useRef(launchHandoff)
+  useEffect(() => {
+    launchHandoffRef.current = launchHandoff
+  }, [launchHandoff])
 
   // Immediately settle loader on subpages so they render without delay
   useEffect(() => {
@@ -162,7 +223,7 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
     }
   }, [pathname, forceComplete])
 
-  // 1. Canvas Lifecycle & Single-Shot rAF Loop
+  // 1. Single Unified rAF Loop: Progress Curve + 3-Act Canvas + Handoff
   useEffect(() => {
     if (pathname && pathname !== "/") return
 
@@ -177,6 +238,15 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
       reducedMotion = e.matches
     }
     motionQuery.addEventListener("change", onMotionChange)
+
+    // Respect prefers-reduced-motion immediately without holding a 3s veil
+    if (reducedMotion) {
+      markModelReady()
+      triggerIgnition()
+      completeTransition()
+      motionQuery.removeEventListener("change", onMotionChange)
+      return
+    }
 
     const updateCanvasDimensions = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
@@ -197,34 +267,77 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
 
     window.addEventListener("resize", updateCanvasDimensions)
 
+    let bootStartTime: number | null = null
+    let lastTargetX = window.innerWidth / 2
+    let lastTargetY = window.innerHeight / 2
+
     const callbacks = {
       onImpact: (tx: number, ty: number) => {
+        lastTargetX = tx
+        lastTargetY = ty
         // Hide solid veil synchronously AFTER frame 0 of evenodd opaque iris is painted
         if (veilRef.current) {
           veilRef.current.style.opacity = "0"
           veilRef.current.style.pointerEvents = "none"
         }
         triggerIgnition()
-        emitBackgroundEvent({
-          type: "shockwave",
-          x: tx,
-          y: ty,
-          kind: modeRef.current === "deep" ? "emp" : "ignite",
-          strength: 1.0,
-          maxRadius: Math.max(window.innerWidth, window.innerHeight) * 0.65,
-          ringCount: 2,
-        })
       },
       onComplete: () => {
         clearFailsafe()
         completeTransition()
+        // Emit subtle arrival pulse after iris finishes so ArcaneBackground wakes smoothly
+        emitBackgroundEvent({
+          type: "shockwave",
+          x: lastTargetX,
+          y: lastTargetY,
+          kind: modeRef.current === "deep" ? "emp" : "ignite",
+          strength: 0.72,
+          maxRadius: Math.max(window.innerWidth, window.innerHeight) * 0.55,
+          ringCount: 1,
+        })
       },
     }
 
     const loop = (now: number) => {
       if (!stateRef.current) return
+      if (bootStartTime === null) bootStartTime = now
+
       const currentModelReady = useSiteLoaderStore.getState().isModelReady
-      const overcharging = isOverchargingRef.current || progressRef.current >= 95
+
+      // Drive boot progress monotonically on the same frame as the gyroscope render
+      if (!handoffStartedRef.current) {
+        const elapsedMs = now - bootStartTime
+        const rampDurationMs = BOOT_DURATION_MS - FINAL_SWEEP_MS
+        const t = Math.min(1, elapsedMs / rampDurationMs)
+        const naturalProgress = Math.min(96, computeBootProgress(t) * 0.96) + boostOffsetRef.current
+
+        if (elapsedMs < rampDurationMs) {
+          const next = Math.min(96, naturalProgress)
+          if (next > progressRef.current) {
+            paintProgressDom(next)
+          }
+        } else if (!currentModelReady) {
+          // Hold gracefully at 96% if an ultra-slow GPU is still compiling shaders
+          if (progressRef.current < 96) {
+            paintProgressDom(96)
+          }
+        } else {
+          // Smooth final glide 96% -> 100% completing right at BOOT_DURATION_MS (1850ms)
+          if (readySweepStartRef.current === null) {
+            readySweepStartRef.current = now
+          }
+          const sweepT = Math.min(1, (now - readySweepStartRef.current) / FINAL_SWEEP_MS)
+          const swept = 96 + sweepT * 4
+          if (swept > progressRef.current) {
+            paintProgressDom(swept)
+          }
+          if (sweepT >= 1) {
+            launchHandoffRef.current()
+          }
+        }
+      }
+
+      const overcharging = isOverchargingRef.current || progressRef.current >= 96
 
       const alive = drawGyroscope(
         ctx,
@@ -262,9 +375,16 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
       motionQuery.removeEventListener("change", onMotionChange)
       window.removeEventListener("resize", updateCanvasDimensions)
     }
-  }, [pathname, triggerIgnition, completeTransition, clearFailsafe])
+  }, [
+    pathname,
+    markModelReady,
+    triggerIgnition,
+    completeTransition,
+    clearFailsafe,
+    paintProgressDom,
+  ])
 
-  // 2. Fast ready in Template Mode (!enable3DModel), plus 4.5s fail-safe for Live 3D stalls
+  // 2. Fast ready in Template Mode (!enable3DModel), plus 5.0s fail-safe for Live 3D stalls
   useEffect(() => {
     if (pathname && pathname !== "/") {
       markModelReady()
@@ -284,7 +404,7 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
       if (!useSiteLoaderStore.getState().isModelReady) {
         markModelReady()
       }
-    }, 4500)
+    }, MODEL_READY_FALLBACK_MS)
 
     return () => {
       if (quickTemplateTimer) clearTimeout(quickTemplateTimer)
@@ -292,86 +412,7 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
     }
   }, [pathname, markModelReady])
 
-  // 3. Smooth rAF-paced progress simulation (~1.35s ease-out cubic to 92%)
-  useEffect(() => {
-    if (finishedSequence || (pathname && pathname !== "/")) return
-
-    let rafId: number | null = null
-    let startTime: number | null = null
-    const DURATION_MS = 1350
-
-    const tick = (now: number) => {
-      if (startTime === null) startTime = now
-      const t = Math.min(1, (now - startTime) / DURATION_MS)
-      const eased = 1 - Math.pow(1 - t, 3)
-      const target = Math.min(92, Math.round(eased * 92))
-      if (target > progressRef.current) {
-        paintProgressDom(target)
-      }
-      if (t < 1 && progressRef.current < 92) {
-        rafId = requestAnimationFrame(tick)
-      }
-    }
-
-    rafId = requestAnimationFrame(tick)
-    return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId)
-    }
-  }, [paintProgressDom, finishedSequence, pathname])
-
-  const launchHandoff = useCallback(() => {
-    if (handoffStartedRef.current) return
-    handoffStartedRef.current = true
-    isOverchargingRef.current = true
-    setFinishedSequence(true)
-    paintProgressDom(100)
-    setProgress(100)
-
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-
-    if (prefersReduced || (pathname && pathname !== "/")) {
-      triggerIgnition()
-      completeTransition()
-      return
-    }
-
-    const w = window.innerWidth
-    const h = window.innerHeight
-    const target = measureHeroAnchor(
-      w,
-      h,
-      heroAnchorRect ? { x: heroAnchorRect.x, y: heroAnchorRect.y } : null
-    )
-
-    if (stateRef.current) {
-      triggerImplosion(stateRef.current, target.x, target.y, w, h)
-    }
-    startTransition()
-
-    // Single safety failsafe if browser tab sleeps mid-handoff
-    clearFailsafe()
-    failsafeTimerRef.current = setTimeout(() => {
-      if (veilRef.current) {
-        veilRef.current.style.opacity = "0"
-        veilRef.current.style.pointerEvents = "none"
-      }
-      triggerIgnition()
-      completeTransition()
-    }, HANDOFF_FAILSAFE_MS)
-  }, [
-    pathname,
-    heroAnchorRect,
-    paintProgressDom,
-    setProgress,
-    startTransition,
-    triggerIgnition,
-    completeTransition,
-    clearFailsafe,
-  ])
-
-  // 4. Instant Skip Keyboard Shortcut (Space, Enter, Escape)
+  // 3. Instant Skip Keyboard Shortcut (Space, Enter, Escape)
   useEffect(() => {
     if (phase !== "booting" || (pathname && pathname !== "/")) return
 
@@ -387,16 +428,7 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
     return () => window.removeEventListener("keydown", handleKeySkip)
   }, [phase, pathname, markModelReady, launchHandoff])
 
-  // 5. Trigger Singularity Conduit when both model and progress are ready
-  useEffect(() => {
-    if (finishedSequence || handoffStartedRef.current) return
-    if (isModelReady && (readyForHandoff || progressRef.current >= 90)) {
-      const frame = requestAnimationFrame(() => launchHandoff())
-      return () => cancelAnimationFrame(frame)
-    }
-  }, [isModelReady, readyForHandoff, finishedSequence, launchHandoff])
-
-  // 6. Prevent scrollbar issues during loading
+  // 4. Prevent scrollbar issues during loading
   useEffect(() => {
     if (phase === "booting") {
       document.body.style.overflow = "hidden"
@@ -426,8 +458,9 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
       if (stateRef.current) {
         triggerPulse(stateRef.current, e.clientX, e.clientY, paletteRef.current, true)
       }
-      if (progressRef.current < 92) {
-        paintProgressDom(Math.min(92, progressRef.current + 4))
+      if (progressRef.current < 96) {
+        boostOffsetRef.current = Math.min(20, boostOffsetRef.current + 4)
+        paintProgressDom(Math.min(96, progressRef.current + 4))
       }
     },
     [phase, paintProgressDom]
@@ -460,18 +493,19 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
         }}
       />
 
-      {/* 2. Zero-shadowBlur Gyroscope + Conduit Bolt + Iris Canvas */}
+      {/* 2. Zero-shadowBlur Pre-Baked Gyroscope + Conduit Bolt + Iris Canvas */}
       <canvas
         ref={canvasRef}
         className="absolute inset-0 pointer-events-none z-10"
         aria-hidden
       />
 
-      {/* 3. Subtle Theme-Tinted Scanline Overlay */}
-      <motion.div
-        animate={{ opacity: phase === "booting" ? 0.1 : 0 }}
-        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-        className="absolute inset-0 bg-[size:100%_2px,6px_100%] pointer-events-none z-10"
+      {/* 3. Subtle Theme-Tinted Scanline Overlay (compositor opacity transition) */}
+      <div
+        className={cn(
+          "absolute inset-0 bg-[size:100%_2px,6px_100%] pointer-events-none z-10 transition-opacity duration-200 ease-out",
+          phase === "booting" ? "opacity-10" : "opacity-0"
+        )}
         style={{
           backgroundImage: `linear-gradient(rgba(${themePalette.voidBgRgb}, 0) 50%, rgba(${themePalette.accentDeepRgb}, 0.14) 50%), linear-gradient(90deg, rgba(${themePalette.accentRgb}, 0.012), rgba(${themePalette.accentBrightRgb}, 0.008))`,
         }}
@@ -480,76 +514,72 @@ export function InitialLoaderOverlay({ initialDefaults }: InitialLoaderOverlayPr
       {/* 4. Center Gyroscope Spacer */}
       <div className="w-64 h-64 sm:w-80 sm:h-80 pointer-events-none relative z-10 mx-auto my-auto" />
 
-      {/* 5. Minimal Floating Progress Line (ref-driven scaleX, zero React churn) */}
-      <AnimatePresence initial={false}>
-        {phase === "booting" && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } }}
-            exit={{
-              opacity: 0,
-              y: -8,
-              transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
-            }}
-            className="absolute inset-x-0 bottom-12 sm:bottom-16 z-20 w-full max-w-xs mx-auto px-6 pointer-events-none"
-          >
-            <div className="pointer-events-auto">
-              <div className="h-[3px] w-full bg-white/[0.08] rounded-full overflow-hidden relative mb-3">
-                <div
-                  ref={progressBarRef}
-                  data-loader-progress-bar
-                  className="h-full w-full origin-left rounded-full relative overflow-hidden will-change-transform"
-                  style={{
-                    transform: "scaleX(0)",
-                    background: `linear-gradient(90deg, ${themePalette.secondary}, ${themePalette.accent}, ${themePalette.accentBright})`,
-                    boxShadow: `0 0 12px rgba(${themePalette.glowRgb}, 0.65)`,
-                  }}
-                >
-                  <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.45),transparent)] bg-[length:200%_100%] animate-shimmer-pulse" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-4 gap-1.5 mb-2.5">
-                {MILESTONE_THRESHOLDS.map((threshold, idx) => (
-                  <div
-                    key={threshold}
-                    ref={(el) => {
-                      milestonePipRefs.current[idx] = el
-                    }}
-                    className="h-[2px] rounded-full transition-[background-color,box-shadow] duration-300 ease-out"
-                    style={{
-                      backgroundColor: "rgba(255, 255, 255, 0.1)",
-                      boxShadow: "none",
-                    }}
-                  />
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] font-mono">
-                <span
-                  ref={progressTextRef}
-                  className="tracking-[0.14em] tabular-nums opacity-85"
-                  style={{ color: themePalette.accentBright }}
-                >
-                  0%
-                </span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    markModelReady()
-                    launchHandoff()
-                  }}
-                  aria-label="Skip boot sequence"
-                  className="inline-flex items-center gap-1 p-1.5 -m-1.5 rounded-full text-white/45 hover:text-white/90 hover:bg-white/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
-                >
-                  <ArrowRight className="size-3.5" aria-hidden />
-                </button>
-              </div>
-            </div>
-          </motion.div>
+      {/* 5. Minimal Floating Progress Line (compositor-only scaleX + translateX sheen + opacity exit) */}
+      <div
+        className={cn(
+          "absolute inset-x-0 bottom-12 sm:bottom-16 z-20 w-full max-w-xs mx-auto px-6 pointer-events-none transition-[opacity,transform] duration-200 ease-out will-change-transform",
+          phase === "booting" ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2"
         )}
-      </AnimatePresence>
+      >
+        <div className={phase === "booting" ? "pointer-events-auto" : "pointer-events-none"}>
+          <div className="h-[3px] w-full bg-white/[0.08] rounded-full overflow-hidden relative mb-3">
+            <div
+              ref={progressBarRef}
+              data-loader-progress-bar
+              className="h-full w-full origin-left rounded-full relative overflow-hidden will-change-transform"
+              style={{
+                transform: "scaleX(0)",
+                background: `linear-gradient(90deg, ${themePalette.secondary}, ${themePalette.accent}, ${themePalette.accentBright})`,
+                boxShadow: `0 0 12px rgba(${themePalette.glowRgb}, 0.55)`,
+              }}
+            >
+              <div className="absolute inset-y-0 left-0 w-2/5 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-loader-sheen will-change-transform" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5 mb-2.5">
+            {MILESTONE_THRESHOLDS.map((threshold, idx) => (
+              <div
+                key={threshold}
+                className="h-[2px] rounded-full relative overflow-hidden bg-white/10"
+              >
+                <div
+                  ref={(el) => {
+                    milestonePipRefs.current[idx] = el
+                  }}
+                  className="absolute inset-0 rounded-full transition-opacity duration-300 ease-out"
+                  style={{
+                    opacity: 0,
+                    backgroundColor: themePalette.accentBright,
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] font-mono">
+            <span
+              ref={progressTextRef}
+              className="tracking-[0.14em] tabular-nums opacity-85"
+              style={{ color: themePalette.accentBright }}
+            >
+              0%
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                markModelReady()
+                launchHandoff()
+              }}
+              aria-label="Skip boot sequence"
+              className="inline-flex items-center gap-1 p-1.5 -m-1.5 rounded-full text-white/45 hover:text-white/90 hover:bg-white/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
+            >
+              <ArrowRight className="size-3.5" aria-hidden />
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

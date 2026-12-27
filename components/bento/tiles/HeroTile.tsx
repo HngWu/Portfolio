@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { BentoTile } from "../BentoTile"
 import { Download } from "lucide-react"
 import { useViewModeStore } from "@/store/useViewModeStore"
+import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
 import { usePageTransition } from "@/hooks/usePageTransition"
 import type { HeroContent } from "@/lib/tiles/schemas"
 
@@ -25,6 +26,7 @@ export function HeroTile({ id, size, index = 0, content, isDragging, sortablePro
   const deepMarkRef = React.useRef<HTMLHeadingElement>(null)
 
   const mode = useViewModeStore((state) => state.mode)
+  const isSettled = useSiteLoaderStore((state) => state.phase === "settled")
   
   const formattedMark = React.useMemo(() => {
     if (!mark) return ""
@@ -90,12 +92,13 @@ export function HeroTile({ id, size, index = 0, content, isDragging, sortablePro
   }, [router])
 
   React.useEffect(() => {
-    // Warm up CV assets during idle time after initial mount (1.5s delay)
+    if (!isSettled) return
+    // Warm up CV assets during idle time after initial loader settles
     const timer = setTimeout(() => {
       prefetchCvAssets()
-    }, 1500)
+    }, 800)
     return () => clearTimeout(timer)
-  }, [prefetchCvAssets])
+  }, [isSettled, prefetchCvAssets])
 
   const intervalsRef = React.useRef<{ [key: string]: NodeJS.Timeout }>({})
 
@@ -127,6 +130,7 @@ export function HeroTile({ id, size, index = 0, content, isDragging, sortablePro
   }
 
   React.useEffect(() => {
+    if (!isSettled) return
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -138,9 +142,10 @@ export function HeroTile({ id, size, index = 0, content, isDragging, sortablePro
     } else {
       if (deepMarkRef.current) scramble("deepMark", deepMarkRef.current, formattedMark, chars.split(""))
     }
-  }, [mode, formattedMark])
+  }, [isSettled, mode, formattedMark])
 
   React.useEffect(() => {
+    if (!isSettled) return
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -157,7 +162,7 @@ export function HeroTile({ id, size, index = 0, content, isDragging, sortablePro
     }, 5000)
 
     return () => clearInterval(timer)
-  }, [mode, formattedMark])
+  }, [isSettled, mode, formattedMark])
 
   React.useEffect(() => {
     // Cleanup on unmount
