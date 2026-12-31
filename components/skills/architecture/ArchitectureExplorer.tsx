@@ -75,10 +75,22 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
     zoomToSelection: () => void
   } | null>(null)
   const didHydrateRef = React.useRef(false)
+  const [mobileRailOpen, setMobileRailOpen] = React.useState(false)
 
   // Signal full-screen route ready so transition curtain lifts immediately (matches /education)
   React.useEffect(() => {
     useNavigationStore.getState().reportPageLoaded("/skills")
+  }, [])
+
+  // Collapse right inspector on initial small-laptop mount (< 1280px) unless URL selected an item
+  React.useEffect(() => {
+    if (typeof window === "undefined") return
+    const hasSelected = Boolean(searchParams.get("node") || searchParams.get("edge"))
+    if (window.innerWidth < 1280 && !hasSelected) {
+      setInspectorOpen(false)
+    }
+    // Run only once on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Hydrate state from URL query params on mount
@@ -153,6 +165,9 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
         if (isStackOpen) {
           e.preventDefault()
           setStackOpen(false)
+        } else if (mobileRailOpen) {
+          e.preventDefault()
+          setMobileRailOpen(false)
         } else if (selectedNodeId || selectedEdgeId) {
           e.preventDefault()
           selectNode(null)
@@ -165,16 +180,20 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
 
       if (e.key === "/") {
         e.preventDefault()
-        setRailOpen(true)
-        setTimeout(() => searchInputRef.current?.focus(), 20)
+        if (window.innerWidth < 1024) {
+          setMobileRailOpen(true)
+        } else {
+          setRailOpen(true)
+        }
+        setTimeout(() => searchInputRef.current?.focus(), 40)
       } else if (e.key === "v" || e.key === "V") {
         setToolMode("select")
       } else if (e.key === "h" || e.key === "H") {
         setToolMode("hand")
-      } else if (e.shiftKey && e.key === "!") {
+      } else if (e.shiftKey && (e.key === "!" || e.code === "Digit1")) {
         e.preventDefault()
         canvasActionsRef.current?.fit()
-      } else if (e.shiftKey && e.key === "@") {
+      } else if (e.shiftKey && (e.key === "@" || e.code === "Digit2")) {
         e.preventDefault()
         canvasActionsRef.current?.zoomToSelection()
       } else if (viewMode === "map" && (e.key === "+" || e.key === "=")) {
@@ -193,6 +212,7 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [
     isStackOpen,
+    mobileRailOpen,
     selectedNodeId,
     selectedEdgeId,
     setStackOpen,
@@ -232,23 +252,74 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
     Boolean(activeTag) ||
     Boolean(searchQuery.trim())
 
+  const toolDockNode = (
+    <FigmaToolDock
+      toolMode={toolMode}
+      viewMode={viewMode}
+      showMinimap={showMinimap}
+      hasSelectedNode={Boolean(selectedNodeId)}
+      experienceCount={dataset.additionalExperienceStack.length}
+      onSetToolMode={setToolMode}
+      onSetViewMode={setViewMode}
+      onFitView={() => canvasActionsRef.current?.fit()}
+      onZoomToSelection={() => canvasActionsRef.current?.zoomToSelection()}
+      onToggleMinimap={() => setShowMinimap(!showMinimap)}
+      onOpenExperienceStack={() => {
+        setMobileRailOpen(false)
+        setStackOpen(true)
+      }}
+    />
+  )
+
+  const handleToggleRail = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileRailOpen((prev) => !prev)
+    } else {
+      setRailOpen(!isRailOpen)
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-30 flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0a0c11]">
       {/* Slim Figma Top Bar */}
       <FigmaTopBar
-        version={dataset.version}
         presets={dataset.viewPresets}
         activePresetId={activePresetId}
-        isRailOpen={isRailOpen}
+        isRailOpen={isRailOpen || mobileRailOpen}
         isInspectorOpen={isInspectorOpen}
         onSelectPreset={setActivePreset}
-        onToggleRail={() => setRailOpen(!isRailOpen)}
+        onToggleRail={handleToggleRail}
         onToggleInspector={() => setInspectorOpen(!isInspectorOpen)}
       />
 
+      {/* Mobile Viewpoint Strip (< md so phone users can switch viewpoints cleanly) */}
+      <nav
+        aria-label="Mobile Architecture Viewpoints"
+        className="flex md:hidden h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-white/[0.08] bg-[#0e1016] px-2.5 scrollbar-none"
+      >
+        {dataset.viewPresets.map((preset) => {
+          const isActive = activePresetId === preset.id
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => setActivePreset(preset.id)}
+              aria-pressed={isActive}
+              className={
+                isActive
+                  ? "shrink-0 rounded-lg bg-white/14 px-2.5 py-1 text-[11px] font-mono font-medium text-white whitespace-nowrap cursor-pointer"
+                  : "shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-mono text-white/55 hover:text-white whitespace-nowrap cursor-pointer"
+              }
+            >
+              {preset.label}
+            </button>
+          )
+        })}
+      </nav>
+
       {/* Full-Height 3-Pane Figma Workspace */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* Collapsible Left Layers / Skills Rail (Desktop) */}
+        {/* Collapsible Left Layers / Skills Rail (Desktop >= lg) */}
         {isRailOpen && (
           <div className="hidden lg:block h-full shrink-0">
             <SkillFacetRail
@@ -273,6 +344,51 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
           </div>
         )}
 
+        {/* Mobile / Tablet Slide-Over Left Layers & Filters Drawer (< lg) */}
+        {mobileRailOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Layers and Filters Drawer"
+            className="fixed inset-0 z-50 flex lg:hidden"
+          >
+            <div
+              aria-hidden="true"
+              onClick={() => setMobileRailOpen(false)}
+              className="absolute inset-0 bg-black/65 backdrop-blur-sm cursor-pointer"
+            />
+            <div className="relative z-10 h-full w-[min(86vw,304px)] shadow-2xl">
+              <SkillFacetRail
+                dataset={dataset}
+                leftTab={leftTab}
+                activeLayer={activeLayer}
+                activeSkillId={activeSkillId}
+                activeTag={activeTag}
+                selectedNodeId={selectedNodeId}
+                searchQuery={searchQuery}
+                hasActiveFilters={hasActiveFilters}
+                showMobileControls={true}
+                searchInputRef={searchInputRef}
+                onSetLeftTab={setLeftTab}
+                onSelectLayer={setActiveLayer}
+                onSelectSkill={setActiveSkill}
+                onSelectTag={setActiveTag}
+                onSelectNode={(id) => {
+                  setMobileRailOpen(false)
+                  selectNode(id, { focus: true })
+                }}
+                onSearchChange={setSearchQuery}
+                onResetFilters={resetFilters}
+                onOpenExperienceStack={() => {
+                  setMobileRailOpen(false)
+                  setStackOpen(true)
+                }}
+                onClose={() => setMobileRailOpen(false)}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Center Full-Bleed Canvas OR Scrollable Outline */}
         <div className="relative min-w-0 flex-1 overflow-hidden">
           {viewMode === "map" ? (
@@ -290,6 +406,7 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
                 isDeep={isDeep}
                 focusLayer={activeLayer}
                 focusRequest={focusRequest}
+                toolDockSlot={toolDockNode}
                 onSelectNode={(id) => selectNode(id)}
                 onSelectEdge={selectEdge}
                 onHoverNode={setHoveredNode}
@@ -300,7 +417,7 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
                 canvasActionsRef={canvasActionsRef}
               />
             ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+              <div className="relative flex h-full flex-col items-center justify-center gap-3 p-8 pb-24 text-center">
                 <p className="text-sm font-mono text-white/70">
                   No components match your current filters.
                 </p>
@@ -311,14 +428,22 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
                 >
                   Reset Filters
                 </button>
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center p-2.5 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  {toolDockNode}
+                </div>
               </div>
             )
           ) : (
-            <ArchitectureTextView
-              rows={textOutlineRows}
-              selectedNodeId={selectedNodeId}
-              onSelectNode={(id) => selectNode(id)}
-            />
+            <div className="relative h-full w-full">
+              <ArchitectureTextView
+                rows={textOutlineRows}
+                selectedNodeId={selectedNodeId}
+                onSelectNode={(id) => selectNode(id)}
+              />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center p-2.5 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                {toolDockNode}
+              </div>
+            </div>
           )}
         </div>
 
@@ -341,27 +466,16 @@ export function ArchitectureExplorer({ dataset }: ArchitectureExplorerProps) {
           onSelectNode={(id) => selectNode(id, { focus: true })}
           onSelectSkill={(skillId) => {
             setLeftTab("skills")
-            setRailOpen(true)
+            if (typeof window !== "undefined" && window.innerWidth < 1024) {
+              setMobileRailOpen(true)
+            } else {
+              setRailOpen(true)
+            }
             setActiveSkill(activeSkillId === skillId ? null : skillId)
           }}
           onSetTraceMode={setTraceMode}
         />
       </div>
-
-      {/* Bottom Floating Figma Tool Dock */}
-      <FigmaToolDock
-        toolMode={toolMode}
-        viewMode={viewMode}
-        showMinimap={showMinimap}
-        hasSelectedNode={Boolean(selectedNodeId)}
-        experienceCount={dataset.additionalExperienceStack.length}
-        onSetToolMode={setToolMode}
-        onSetViewMode={setViewMode}
-        onFitView={() => canvasActionsRef.current?.fit()}
-        onZoomToSelection={() => canvasActionsRef.current?.zoomToSelection()}
-        onToggleMinimap={() => setShowMinimap(!showMinimap)}
-        onOpenExperienceStack={() => setStackOpen(true)}
-      />
 
       {/* Slide-Over Additional Experience Stack Drawer */}
       <ExperienceStackDrawer

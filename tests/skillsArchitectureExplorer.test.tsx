@@ -31,6 +31,7 @@ describe("Full-Screen Figma-Style ArchitectureExplorer", () => {
 
     expect(html).toContain("Architecture Workspace Header")
     expect(html).toContain("Architecture Viewpoints")
+    expect(html).toContain("Mobile Architecture Viewpoints")
     expect(html).toContain("Architecture Layers and Skills")
     expect(html).toContain("Full-Screen Architecture Canvas")
     expect(html).toContain("Canvas Tool Dock")
@@ -39,6 +40,10 @@ describe("Full-Screen Figma-Style ArchitectureExplorer", () => {
     expect(html).toContain("Application Layer")
     expect(html).toContain("Data &amp; External Layer")
     expect(html).toContain("Canvas minimap")
+    expect(html).toContain("@container/canvas")
+    expect(html).toContain("@[760px]/canvas:block")
+    // Version badge removed from top-left header
+    expect(html).not.toContain("v2.0.0")
     // Confirm source files / repoPaths are NEVER shown anywhere in UI
     expect(html).not.toContain("Source Files")
     expect(html).not.toContain("components/bento/BentoTile.tsx")
@@ -118,6 +123,7 @@ describe("Full-Screen Figma-Style ArchitectureExplorer", () => {
       })
     )
     expect(html).toContain("<table")
+    expect(html).toContain("md:hidden")
     expect(html).toContain("Architectural Decision")
     expect(html).toContain("Key Trade-off")
     expect(html).not.toContain("lib/db/index.ts")

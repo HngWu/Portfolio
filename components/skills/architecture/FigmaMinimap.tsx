@@ -47,7 +47,7 @@ export function FigmaMinimap({
 
   return (
     <div
-      className="hidden xl:block rounded-xl border border-white/12 bg-[#0f1118]/92 p-1 shadow-2xl backdrop-blur-xl"
+      className="hidden @[760px]/canvas:block rounded-xl border border-white/12 bg-[#0f1118]/92 p-1 shadow-2xl backdrop-blur-xl"
       aria-label="Canvas minimap"
     >
       <svg
@@ -55,7 +55,7 @@ export function FigmaMinimap({
         height={MINI_H}
         viewBox={`0 0 ${MINI_W} ${MINI_H}`}
         onClick={handleClick}
-        className="block cursor-crosshair rounded-lg bg-[#07080d]"
+        className="block h-[108px] w-[168px] 2xl:h-[132px] 2xl:w-[204px] cursor-crosshair rounded-lg bg-[#07080d]"
       >
         {layout.lanes.map((lane) => (
           <rect

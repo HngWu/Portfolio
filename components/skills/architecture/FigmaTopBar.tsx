@@ -11,7 +11,6 @@ import { usePageTransition } from "@/hooks/usePageTransition"
 import { ArrowLeft, PanelLeft, PanelRight, ChevronRight } from "lucide-react"
 
 interface FigmaTopBarProps {
-  version: string
   presets: ArchitectureViewPreset[]
   activePresetId: string
   isRailOpen: boolean
@@ -22,7 +21,6 @@ interface FigmaTopBarProps {
 }
 
 export function FigmaTopBar({
-  version,
   presets,
   activePresetId,
   isRailOpen,
@@ -36,10 +34,10 @@ export function FigmaTopBar({
   return (
     <header
       aria-label="Architecture Workspace Header"
-      className="relative z-40 flex h-12 w-full shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101218]/95 px-2.5 sm:px-3.5 backdrop-blur-xl select-none"
+      className="relative z-40 flex h-12 w-full shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101218]/95 px-2.5 sm:px-3.5 2xl:px-5 backdrop-blur-xl select-none"
     >
-      {/* Left: Back to Home + Breadcrumb + Left Rail Toggle */}
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+      {/* Left: Back to Home + Left Rail Toggle + Breadcrumb */}
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
         <Link
           href="/"
           onClick={(e) => {
@@ -58,9 +56,9 @@ export function FigmaTopBar({
           onClick={onToggleRail}
           aria-pressed={isRailOpen}
           aria-label={isRailOpen ? "Hide layers sidebar" : "Show layers sidebar"}
-          title="Toggle Left Panel"
+          title="Toggle Layers & Filters"
           className={cn(
-            "hidden lg:flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer",
+            "flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer",
             isRailOpen
               ? "border-mode-accent/50 bg-mode-accent/15 text-mode-accent-bright"
               : "border-white/10 bg-white/[0.03] text-white/55 hover:text-white"
@@ -75,16 +73,13 @@ export function FigmaTopBar({
           <h1 className="truncate font-semibold text-white/95 tracking-tight">
             Architecture
           </h1>
-          <span className="hidden md:inline-flex items-center rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[9.5px] font-mono text-white/50 shrink-0">
-            v{version}
-          </span>
         </div>
       </div>
 
       {/* Center: Compact Figma-Style Viewpoint Tabs */}
       <nav
         aria-label="Architecture Viewpoints"
-        className="hidden md:flex items-center gap-0.5 rounded-xl border border-white/[0.08] bg-black/40 p-0.5 overflow-x-auto max-w-[44vw] scrollbar-none"
+        className="hidden md:flex min-w-0 items-center gap-0.5 rounded-xl border border-white/[0.08] bg-black/40 p-0.5 overflow-x-auto max-w-[48vw] xl:max-w-none scrollbar-none"
       >
         {presets.map((preset) => {
           const isActive = activePresetId === preset.id
@@ -96,7 +91,7 @@ export function FigmaTopBar({
               aria-pressed={isActive}
               title={preset.description}
               className={cn(
-                "px-2.5 py-1 rounded-lg text-[11px] font-mono whitespace-nowrap transition-colors cursor-pointer",
+                "px-2 lg:px-2.5 py-1 rounded-lg text-[10.5px] lg:text-[11px] font-mono whitespace-nowrap transition-colors cursor-pointer shrink-0",
                 isActive
                   ? "bg-white/12 text-white font-medium shadow-sm"
                   : "text-white/50 hover:text-white/85"
@@ -110,7 +105,7 @@ export function FigmaTopBar({
 
       {/* Right: Integrated Global Controls + Inspector Toggle */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <div className="hidden sm:flex items-center gap-1.5 scale-[0.88] origin-right">
+        <div className="hidden sm:flex items-center gap-1.5">
           <SearchButton />
           <PerformanceToggle />
           <ViewModeToggle />

@@ -20,6 +20,7 @@ interface FigmaToolDockProps {
   showMinimap: boolean
   hasSelectedNode: boolean
   experienceCount: number
+  className?: string
   onSetToolMode: (mode: FigmaToolMode) => void
   onSetViewMode: (mode: SkillsMapViewMode) => void
   onFitView: () => void
@@ -34,6 +35,7 @@ export function FigmaToolDock({
   showMinimap,
   hasSelectedNode,
   experienceCount,
+  className,
   onSetToolMode,
   onSetViewMode,
   onFitView,
@@ -45,7 +47,10 @@ export function FigmaToolDock({
     <div
       role="toolbar"
       aria-label="Canvas Tool Dock"
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1 rounded-2xl border border-white/12 bg-[#12141c]/94 p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl max-w-[96vw] overflow-x-auto scrollbar-none"
+      className={cn(
+        "pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-white/12 bg-[#12141c]/94 p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl scrollbar-none",
+        className
+      )}
     >
       {/* Select / Hand tools (Map view only) */}
       {viewMode === "map" && (
@@ -112,7 +117,7 @@ export function FigmaToolDock({
             title="Toggle Minimap"
             aria-label="Toggle minimap"
             className={cn(
-              "hidden xl:flex size-8 items-center justify-center rounded-xl transition-colors cursor-pointer",
+              "hidden @[760px]/canvas:flex size-8 items-center justify-center rounded-xl transition-colors cursor-pointer",
               showMinimap
                 ? "bg-white/12 text-white"
                 : "text-white/50 hover:bg-white/10 hover:text-white"
@@ -158,7 +163,8 @@ export function FigmaToolDock({
         className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-1.5 text-[11px] font-mono text-amber-200 hover:bg-amber-400/20 hover:text-white transition-colors cursor-pointer whitespace-nowrap ml-0.5"
       >
         <Briefcase className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="hidden sm:inline">Experience Stack</span>
+        <span className="hidden sm:inline @[760px]/canvas:hidden">Stack</span>
+        <span className="hidden @[760px]/canvas:inline">Experience Stack</span>
         <span className="rounded bg-black/40 px-1 py-0.5 text-[9.5px] tabular-nums">
           {experienceCount}
         </span>

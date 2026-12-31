@@ -154,10 +154,10 @@ export function SystemStatusPanel({
     nowMs !== null ? formatRelativeTime(status.checkedAt, nowMs) : "SSR snapshot"
 
   return (
-    <div className="flex h-full w-full flex-col justify-between gap-2.5 select-none">
+    <div className="flex h-full w-full flex-col justify-between gap-2.5 sm:gap-3 select-none">
       {/* Header Row */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <div className="flex items-center justify-between gap-2 shrink-0 px-0.5">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <Activity
             className={cn(
               "size-4 shrink-0",
@@ -202,22 +202,29 @@ export function SystemStatusPanel({
         </div>
       </div>
 
-      {/* Services Readout List (Real Data Only) */}
+      {/* Scrollable Stats Region on Desktop (Header & Footer remain pinned) */}
       <div
-        className={cn(
-          "flex flex-col divide-y rounded-xl border overflow-hidden",
-          isDeep
-            ? "divide-sky-400/10 border-sky-400/15 bg-sky-950/[0.12]"
-            : "divide-white/[0.06] border-white/[0.08] bg-white/[0.02]"
-        )}
-        role="list"
-        aria-label="Service health readout"
+        data-testid="system-status-scroll"
+        className="flex flex-col gap-2.5 min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:pr-1 custom-scrollbar md:pointer-events-auto"
       >
-        {status.services.map((svc) => (
+        {/* Services Readout List (Real Data Only) */}
+        <div
+          className={cn(
+            "flex flex-col divide-y rounded-xl border overflow-hidden shrink-0",
+            isDeep
+              ? "divide-sky-400/10 border-sky-400/15 bg-sky-950/[0.12]"
+              : "divide-white/[0.06] border-white/[0.08] bg-white/[0.02]"
+          )}
+          role="list"
+          aria-label="Service health readout"
+        >
+        {status.services
+          .filter((svc) => svc.id === "github" || svc.id === status.activeProvider)
+          .map((svc) => (
           <div
             key={svc.id}
             role="listitem"
-            className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+            className="flex items-center justify-between gap-2.5 px-3 py-2 sm:px-3.5 text-xs"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span
@@ -258,7 +265,7 @@ export function SystemStatusPanel({
         {/* Local Command Palette Search Latency Row */}
         <div
           role="listitem"
-          className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+          className="flex items-center justify-between gap-2.5 px-3 py-2 sm:px-3.5 text-xs"
         >
           <div className="flex items-center gap-2 min-w-0">
             <span
@@ -283,13 +290,13 @@ export function SystemStatusPanel({
       </div>
 
       {/* Bottom Metric Strip: Last Deploy/Build + Active Provider / Architecture Link */}
-      <div className="grid grid-cols-2 gap-2 shrink-0">
-        <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-2 space-y-0.5">
+      <div className="grid grid-cols-2 gap-2 sm:gap-2.5 shrink-0">
+        <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2 sm:px-3.5 sm:py-2.5 space-y-0.5 sm:space-y-1">
           <div className="flex items-center gap-1 text-[9.5px] font-mono uppercase tracking-wider text-white/40">
             <Clock className="size-2.5" aria-hidden="true" />
             <span>{status.deploy.label}</span>
           </div>
-          <div className="flex items-baseline justify-between gap-1 font-mono text-[11px]">
+          <div className="flex items-baseline justify-between gap-1.5 font-mono text-[11px]">
             <span className="text-white/90 font-semibold truncate">{status.deploy.sha}</span>
             <span className="text-[9.5px] text-white/45 shrink-0 tabular-nums">
               {deployRelative}
@@ -297,11 +304,11 @@ export function SystemStatusPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-2 space-y-0.5">
+        <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2 sm:px-3.5 sm:py-2.5 space-y-0.5 sm:space-y-1">
           <div className="text-[9.5px] font-mono uppercase tracking-wider text-white/40 truncate">
             {isDeep ? "Active Store" : "Architecture"}
           </div>
-          <div className="flex items-baseline justify-between gap-1 font-mono text-[11px]">
+          <div className="flex items-baseline justify-between gap-1.5 font-mono text-[11px]">
             <span className="text-white/90 font-semibold truncate uppercase">
               {isDeep
                 ? status.activeProvider
@@ -319,22 +326,28 @@ export function SystemStatusPanel({
           </div>
         </div>
       </div>
+      </div>
 
       {/* Footer Caption */}
-      <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06] shrink-0 text-[10px] font-mono">
+      <div className="flex items-center justify-between gap-2 pt-2 px-0.5 border-t border-white/[0.06] shrink-0 text-[10px] font-mono">
         <span className="text-white/40 truncate tabular-nums" aria-live="polite">
           Checked {checkedRelative}
         </span>
         <span
           className={cn(
-            "inline-flex items-center gap-1 shrink-0 transition-colors",
+            "inline-flex items-center gap-1 shrink-0 transition-all duration-300 ease-out motion-reduce:transition-none",
+            "md:opacity-0 md:translate-y-1 md:group-hover:opacity-100 md:group-hover:translate-y-0 md:group-focus-within:opacity-100 md:group-focus-within:translate-y-0",
             isDeep
               ? "text-mode-accent-bright group-hover:text-white"
               : "text-white/65 group-hover:text-white"
           )}
         >
-          <span>Architecture Map</span>
-          <ArrowUpRight className="size-3" aria-hidden="true" />
+          <span className="md:hidden">Architecture Map</span>
+          <span className="hidden md:inline">View Architecture Map</span>
+          <ArrowUpRight
+            className="size-3 transition-transform duration-300 ease-out motion-reduce:transition-none md:group-hover:translate-x-0.5 md:group-hover:-translate-y-0.5"
+            aria-hidden="true"
+          />
         </span>
       </div>
     </div>

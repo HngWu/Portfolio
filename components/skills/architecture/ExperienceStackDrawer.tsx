@@ -68,7 +68,7 @@ export function ExperienceStackDrawer({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-white/12 bg-[#101218] shadow-2xl outline-none"
+        className="relative z-10 flex h-full w-full max-w-lg 2xl:max-w-xl flex-col border-l border-white/12 bg-[#101218] shadow-2xl outline-none"
       >
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -95,7 +95,7 @@ export function ExperienceStackDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto scrollbar-custom p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto scrollbar-custom p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4">
           <p className="text-xs leading-relaxed text-white/55">
             Kept intentionally separate from the canvas so every diagram node represents what actually runs this website.
           </p>

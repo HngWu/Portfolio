@@ -16,7 +16,7 @@ export function resetPublicSystemStatusCache(): void {
   cachedStatus = null
 }
 
-function measureSqliteHealth(): SystemServiceStatus {
+function measureSqliteHealth(detail: string): SystemServiceStatus {
   const start = performance.now()
   try {
     const db = getDb()
@@ -26,7 +26,7 @@ function measureSqliteHealth(): SystemServiceStatus {
       id: "sqlite",
       label: "SQLite WAL",
       status: "operational",
-      detail: "Fallback ready",
+      detail,
       latencyMs: elapsed,
     }
   } catch {
@@ -87,49 +87,40 @@ export async function getPublicSystemStatus(options?: {
     return cachedStatus.data
   }
 
-  const activeProvider = await getActiveProvider({ allowCookie: false }).catch(
+  const configuredProvider = await getActiveProvider({ allowCookie: false }).catch(
     () => "sqlite" as const
   )
   const configured = isSupabaseConfigured()
   const cbBefore = supabaseCircuitBreaker.getStatus()
 
-  let supabaseService: SystemServiceStatus
-  if (!configured) {
-    supabaseService = {
-      id: "supabase",
-      label: "Supabase PG",
-      status: "unconfigured",
-      detail: "Not configured",
-      latencyMs: null,
-    }
-  } else if (cbBefore.isOpen) {
-    supabaseService = {
-      id: "supabase",
-      label: "Supabase PG",
-      status: "degraded",
-      detail: "Circuit open",
-      latencyMs: null,
-    }
-  } else {
+  let effectiveProvider: "supabase" | "sqlite" = configuredProvider
+  let activeDbService: SystemServiceStatus
+  let isFallbackActive = false
+
+  if (configuredProvider === "supabase" && configured && !cbBefore.isOpen) {
     const probe = await testSupabaseConnection()
-    supabaseService = probe.ok
-      ? {
-          id: "supabase",
-          label: "Supabase PG",
-          status: "operational",
-          detail: activeProvider === "supabase" ? "Primary" : "Standby",
-          latencyMs: probe.latencyMs ?? null,
-        }
-      : {
-          id: "supabase",
-          label: "Supabase PG",
-          status: "degraded",
-          detail: "Unreachable",
-          latencyMs: probe.latencyMs ?? null,
-        }
+    if (probe.ok) {
+      activeDbService = {
+        id: "supabase",
+        label: "Supabase PG",
+        status: "operational",
+        detail: "Primary",
+        latencyMs: probe.latencyMs ?? null,
+      }
+    } else {
+      isFallbackActive = true
+      effectiveProvider = "sqlite"
+      activeDbService = measureSqliteHealth("Fallback active")
+    }
+  } else if (configuredProvider === "supabase") {
+    isFallbackActive = true
+    effectiveProvider = "sqlite"
+    activeDbService = measureSqliteHealth(cbBefore.isOpen ? "Fallback (CB open)" : "Fallback active")
+  } else {
+    effectiveProvider = "sqlite"
+    activeDbService = measureSqliteHealth("Primary")
   }
 
-  const sqliteService = measureSqliteHealth()
   const gh = getGitHubCacheStatus()
   const githubService: SystemServiceStatus = {
     id: "github",
@@ -148,22 +139,19 @@ export async function getPublicSystemStatus(options?: {
 
   const cbStatus = supabaseCircuitBreaker.getStatus()
   let overall: PublicSystemStatus["overall"] = "operational"
-  if (sqliteService.status === "offline" && supabaseService.status !== "operational") {
+  if (activeDbService.status === "offline") {
     overall = "degraded"
-  } else if (
-    activeProvider === "supabase" &&
-    (supabaseService.status === "degraded" || cbStatus.isOpen)
-  ) {
+  } else if (isFallbackActive || cbStatus.isOpen) {
     overall = "fallback"
-  } else if (supabaseService.status === "degraded" || githubService.status === "fallback") {
+  } else if (githubService.status === "fallback") {
     overall = "degraded"
   }
 
   const data: PublicSystemStatus = {
     overall,
-    activeProvider,
+    activeProvider: effectiveProvider,
     circuitState: cbStatus.state,
-    services: [supabaseService, sqliteService, githubService],
+    services: [activeDbService, githubService],
     deploy: getBuildDeployMeta(),
     searchIndexCount: countSearchIndexItems(),
     checkedAt: new Date(now).toISOString(),

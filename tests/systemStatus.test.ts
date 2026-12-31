@@ -4,23 +4,27 @@ import { Database } from "bun:sqlite"
 
 const sqliteDb = new Database("data/portfolio.db", { readonly: true })
 
+let mockActiveProvider: "supabase" | "sqlite" = "supabase"
+let mockSupabaseOk = true
+let mockCircuitOpen = false
+
 mock.module("@/lib/db", () => ({
-  getActiveProvider: async () => "supabase",
+  getActiveProvider: async () => mockActiveProvider,
   getDb: () => sqliteDb,
   isSupabaseConfigured: () => true,
   supabaseCircuitBreaker: {
     getStatus: () => ({
-      state: "CLOSED",
-      isOpen: false,
-      consecutiveFailures: 0,
+      state: mockCircuitOpen ? "OPEN" : "CLOSED",
+      isOpen: mockCircuitOpen,
+      consecutiveFailures: mockCircuitOpen ? 3 : 0,
       lastFailureTime: null,
       lastErrorMessage: null,
-      cooldownRemainingMs: 0,
+      cooldownRemainingMs: mockCircuitOpen ? 25000 : 0,
     }),
   },
   testSupabaseConnection: async () => ({
-    ok: true,
-    latencyMs: 36,
+    ok: mockSupabaseOk,
+    latencyMs: mockSupabaseOk ? 36 : undefined,
   }),
 }))
 
@@ -31,23 +35,25 @@ import {
 import { getGitHubCacheStatus } from "@/lib/projects/github"
 
 describe("Public System Status & Sanitization", () => {
-  it("returns sanitized real service status without leaking secrets, URLs, or file paths", async () => {
+  it("returns only the active Supabase database when Supabase is primary and healthy", async () => {
+    mockActiveProvider = "supabase"
+    mockSupabaseOk = true
+    mockCircuitOpen = false
     resetPublicSystemStatusCache()
+
     const status = await getPublicSystemStatus({ bypassCache: true })
 
-    expect(["operational", "fallback", "degraded"]).toContain(status.overall)
-    expect(status.services.map((s) => s.id)).toEqual(["supabase", "sqlite", "github"])
+    expect(status.overall).toBe("operational")
+    expect(status.activeProvider).toBe("supabase")
+    expect(status.services.map((s) => s.id)).toEqual(["supabase", "github"])
     expect(status.deploy.sha.length).toBeGreaterThan(0)
     expect(["Last deploy", "Last build"]).toContain(status.deploy.label)
     expect(status.searchIndexCount).toBeGreaterThan(0)
 
     const supabase = status.services.find((s) => s.id === "supabase")
     expect(supabase?.status).toBe("operational")
+    expect(supabase?.detail).toBe("Primary")
     expect(supabase?.latencyMs).toBe(36)
-
-    const sqlite = status.services.find((s) => s.id === "sqlite")
-    expect(sqlite?.status).toBe("operational")
-    expect(typeof sqlite?.latencyMs).toBe("number")
 
     const serialized = JSON.stringify(status)
     expect(serialized).not.toContain("supabase.co")
@@ -55,7 +61,44 @@ describe("Public System Status & Sanitization", () => {
     expect(serialized).not.toContain("portfolio.db")
   })
 
+  it("returns only SQLite WAL when sqlite is the configured active database", async () => {
+    mockActiveProvider = "sqlite"
+    mockSupabaseOk = true
+    mockCircuitOpen = false
+    resetPublicSystemStatusCache()
+
+    const status = await getPublicSystemStatus({ bypassCache: true })
+
+    expect(status.overall).toBe("operational")
+    expect(status.activeProvider).toBe("sqlite")
+    expect(status.services.map((s) => s.id)).toEqual(["sqlite", "github"])
+
+    const sqlite = status.services.find((s) => s.id === "sqlite")
+    expect(sqlite?.status).toBe("operational")
+    expect(sqlite?.detail).toBe("Primary")
+    expect(typeof sqlite?.latencyMs).toBe("number")
+  })
+
+  it("switches the reported database to SQLite fallback when Supabase is unreachable", async () => {
+    mockActiveProvider = "supabase"
+    mockSupabaseOk = false
+    mockCircuitOpen = false
+    resetPublicSystemStatusCache()
+
+    const status = await getPublicSystemStatus({ bypassCache: true })
+
+    expect(status.overall).toBe("fallback")
+    expect(status.activeProvider).toBe("sqlite")
+    expect(status.services.map((s) => s.id)).toEqual(["sqlite", "github"])
+
+    const sqlite = status.services.find((s) => s.id === "sqlite")
+    expect(sqlite?.detail).toBe("Fallback active")
+  })
+
   it("caches subsequent status reads within TTL window", async () => {
+    mockActiveProvider = "supabase"
+    mockSupabaseOk = true
+    mockCircuitOpen = false
     resetPublicSystemStatusCache()
     const first = await getPublicSystemStatus()
     const second = await getPublicSystemStatus()

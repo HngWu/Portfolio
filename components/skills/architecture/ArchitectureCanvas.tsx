@@ -29,6 +29,7 @@ interface ArchitectureCanvasProps {
   isDeep: boolean
   focusLayer: ArchitectureLayerId | "all"
   focusRequest: { nodeId: string; nonce: number } | null
+  toolDockSlot?: React.ReactNode
   onSelectNode: (nodeId: string) => void
   onSelectEdge: (edgeId: string) => void
   onHoverNode: (nodeId: string | null) => void
@@ -56,6 +57,7 @@ export function ArchitectureCanvas({
   isDeep,
   focusLayer,
   focusRequest,
+  toolDockSlot,
   onSelectNode,
   onSelectEdge,
   onHoverNode,
@@ -65,7 +67,7 @@ export function ArchitectureCanvas({
   const prefersReducedMotion = Boolean(useReducedMotion())
   const viewportRef = React.useRef<HTMLDivElement>(null)
   const [viewportSize, setViewportSize] = React.useState({ w: 960, h: 640 })
-  const [transform, setTransform] = React.useState({ x: 32, y: 24, scale: 0.85 })
+  const [transform, setTransform] = React.useState({ x: 32, y: 44, scale: 0.85 })
   const [isPanning, setIsPanning] = React.useState(false)
   const [isSpaceHeld, setIsSpaceHeld] = React.useState(false)
   const [showMobileDiagram, setShowMobileDiagram] = React.useState(false)
@@ -74,6 +76,7 @@ export function ArchitectureCanvas({
     null
   )
   const pinchStartRef = React.useRef<{ dist: number; scale: number } | null>(null)
+  const hasUserTransformedRef = React.useRef(false)
 
   const clampPan = React.useCallback(
     (x: number, y: number, scale: number) => ({
@@ -83,24 +86,37 @@ export function ArchitectureCanvas({
     [layout.width, layout.height, viewportSize.w, viewportSize.h]
   )
 
-  const fitToViewport = React.useCallback(() => {
-    const el = viewportRef.current
-    if (!el || layout.width === 0 || layout.height === 0) return
-    const rect = el.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) return
-    setViewportSize({ w: rect.width, h: rect.height })
-    const scaleX = (rect.width - 48) / layout.width
-    const scaleY = (rect.height - 96) / layout.height
-    const scale = Math.max(0.42, Math.min(1.0, Math.min(scaleX, scaleY)))
-    const x = Math.round((rect.width - layout.width * scale) / 2)
-    const y = Math.round(Math.max(24, (rect.height - 56 - layout.height * scale) / 2))
-    setTransform({ x, y, scale })
-  }, [layout.width, layout.height])
+  const fitToViewport = React.useCallback(
+    (opts?: { resetUserTransform?: boolean }) => {
+      if (opts?.resetUserTransform) hasUserTransformedRef.current = false
+      const el = viewportRef.current
+      if (!el || layout.width === 0 || layout.height === 0) return
+      const rect = el.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+      setViewportSize({ w: rect.width, h: rect.height })
+      const topPad = 44
+      const bottomPad = rect.width < 640 ? 124 : 84
+      const sidePad = rect.width < 640 ? 24 : 48
+      const availableW = Math.max(120, rect.width - sidePad)
+      const availableH = Math.max(120, rect.height - topPad - bottomPad)
+      const minScale = rect.width < 768 ? 0.26 : 0.42
+      const maxScale = rect.width >= 1500 ? 1.28 : 1.05
+      const scale = Math.max(
+        minScale,
+        Math.min(maxScale, Math.min(availableW / layout.width, availableH / layout.height))
+      )
+      const x = Math.round((rect.width - layout.width * scale) / 2)
+      const y = Math.round(topPad + Math.max(0, (availableH - layout.height * scale) / 2))
+      setTransform({ x, y, scale })
+    },
+    [layout.width, layout.height]
+  )
 
   const zoomAt = React.useCallback(
     (nextScale: number, anchorX?: number, anchorY?: number) => {
+      hasUserTransformedRef.current = true
       setTransform((prev) => {
-        const clamped = Math.max(0.35, Math.min(1.75, Math.round(nextScale * 100) / 100))
+        const clamped = Math.max(0.24, Math.min(1.85, Math.round(nextScale * 100) / 100))
         const cx = anchorX ?? viewportSize.w / 2
         const cy = anchorY ?? viewportSize.h / 2
         const canvasX = (cx - prev.x) / prev.scale
@@ -123,9 +139,11 @@ export function ArchitectureCanvas({
       const node = layout.nodeMap.get(nodeId)
       if (!node || !viewportRef.current) return
       const rect = viewportRef.current.getBoundingClientRect()
-      const scale = Math.max(0.95, Math.min(1.15, transform.scale))
+      if (rect.width <= 0 || rect.height <= 0) return
+      hasUserTransformedRef.current = true
+      const scale = Math.max(0.85, Math.min(1.2, transform.scale))
       const x = Math.round(rect.width / 2 - (node.x + node.width / 2) * scale)
-      const y = Math.round((rect.height - 48) / 2 - (node.y + node.height / 2) * scale)
+      const y = Math.round((rect.height - 72) / 2 - (node.y + node.height / 2) * scale)
       setTransform({ x, y, scale })
     },
     [layout.nodeMap, transform.scale]
@@ -135,24 +153,41 @@ export function ArchitectureCanvas({
     if (selectedNodeId) focusNode(selectedNodeId)
   }, [selectedNodeId, focusNode])
 
-  // Track viewport size with ResizeObserver for accurate minimap & cursor zoom
+  // Track viewport size with ResizeObserver and refit automatically until user pans/zooms
   React.useEffect(() => {
     const el = viewportRef.current
     if (!el) return
+    let raf = 0
     const update = () => {
       const r = el.getBoundingClientRect()
-      if (r.width > 0 && r.height > 0) setViewportSize({ w: r.width, h: r.height })
+      if (r.width > 0 && r.height > 0) {
+        setViewportSize({ w: r.width, h: r.height })
+        if (!hasUserTransformedRef.current) {
+          cancelAnimationFrame(raf)
+          raf = requestAnimationFrame(() => fitToViewport())
+        }
+      }
     }
     update()
     const obs = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null
     obs?.observe(el)
-    return () => obs?.disconnect()
-  }, [])
+    return () => {
+      cancelAnimationFrame(raf)
+      obs?.disconnect()
+    }
+  }, [fitToViewport])
 
   React.useEffect(() => {
-    const raf = requestAnimationFrame(fitToViewport)
+    const raf = requestAnimationFrame(() => fitToViewport({ resetUserTransform: true }))
     return () => cancelAnimationFrame(raf)
   }, [fitToViewport])
+
+  // Refit immediately when switching to Full Diagram on mobile
+  React.useEffect(() => {
+    if (!showMobileDiagram) return
+    const raf = requestAnimationFrame(() => fitToViewport({ resetUserTransform: true }))
+    return () => cancelAnimationFrame(raf)
+  }, [showMobileDiagram, fitToViewport])
 
   React.useEffect(() => {
     if (focusRequest?.nodeId) {
@@ -163,7 +198,12 @@ export function ArchitectureCanvas({
 
   React.useEffect(() => {
     if (canvasActionsRef) {
-      canvasActionsRef.current = { zoomIn, zoomOut, fit: fitToViewport, zoomToSelection }
+      canvasActionsRef.current = {
+        zoomIn,
+        zoomOut,
+        fit: () => fitToViewport({ resetUserTransform: true }),
+        zoomToSelection,
+      }
     }
   }, [canvasActionsRef, zoomIn, zoomOut, fitToViewport, zoomToSelection])
 
@@ -194,13 +234,14 @@ export function ArchitectureCanvas({
     if (!el) return
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault()
+      hasUserTransformedRef.current = true
       if (e.ctrlKey || e.metaKey) {
         const rect = el.getBoundingClientRect()
         const cursorX = e.clientX - rect.left
         const cursorY = e.clientY - rect.top
         const factor = e.deltaY < 0 ? 1.09 : 0.92
         setTransform((prev) => {
-          const nextScale = Math.max(0.35, Math.min(1.75, prev.scale * factor))
+          const nextScale = Math.max(0.24, Math.min(1.85, prev.scale * factor))
           const canvasX = (cursorX - prev.x) / prev.scale
           const canvasY = (cursorY - prev.y) / prev.scale
           return {
@@ -286,6 +327,7 @@ export function ArchitectureCanvas({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isPanning || !panStartRef.current) return
+    hasUserTransformedRef.current = true
     const next = clampPan(
       panStartRef.current.startX + (e.clientX - panStartRef.current.x),
       panStartRef.current.startY + (e.clientY - panStartRef.current.y),
@@ -339,8 +381,44 @@ export function ArchitectureCanvas({
     }).filter((g) => g.lane && g.nodes.length > 0)
   }, [layout.lanes, layout.nodes])
 
+  const zoomPill = (
+    <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-white/12 bg-[#12141c]/94 p-1 shadow-xl backdrop-blur-xl">
+      <button
+        type="button"
+        onClick={zoomOut}
+        aria-label="Zoom out canvas"
+        className="flex size-7 items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+      >
+        <ZoomOut className="size-3.5" aria-hidden="true" />
+      </button>
+      <span
+        className="min-w-[42px] text-center text-[10.5px] font-mono text-white/80 tabular-nums"
+        aria-live="polite"
+      >
+        {Math.round(transform.scale * 100)}%
+      </span>
+      <button
+        type="button"
+        onClick={zoomIn}
+        aria-label="Zoom in canvas"
+        className="flex size-7 items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+      >
+        <ZoomIn className="size-3.5" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={() => fitToViewport({ resetUserTransform: true })}
+        aria-label="Fit canvas to screen"
+        title="Fit All (Shift+1)"
+        className="flex size-7 items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white transition-colors cursor-pointer border-l border-white/10 ml-0.5"
+      >
+        <Maximize2 className="size-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  )
+
   return (
-    <div className="relative h-full w-full flex-1 overflow-hidden bg-[#0a0c11]">
+    <div className="relative h-full w-full flex-1 overflow-hidden bg-[#0a0c11] @container/canvas">
       <style>{`
         @keyframes archFlow {
           from { stroke-dashoffset: 42; }
@@ -356,7 +434,7 @@ export function ArchitectureCanvas({
         <button
           type="button"
           onClick={() => setShowMobileDiagram((prev) => !prev)}
-          className="rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-mono text-white/85"
+          className="rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-mono text-white/85 cursor-pointer"
         >
           {showMobileDiagram ? "Stacked Cards" : "Full Diagram"}
         </button>
@@ -364,7 +442,7 @@ export function ArchitectureCanvas({
 
       {/* Mobile Scrollable Layer Cards (default < 768px) */}
       {!showMobileDiagram && (
-        <div className="flex h-[calc(100%-44px)] flex-col gap-4 overflow-y-auto p-3 pb-24 md:hidden scrollbar-custom">
+        <div className="flex h-[calc(100%-44px)] flex-col gap-4 overflow-y-auto p-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:hidden scrollbar-custom">
           {mobileLaneGroups.map(({ id, lane, nodes }) => {
             if (!lane) return null
             const accentVar = `var(${lane.accentToken})`
@@ -514,9 +592,25 @@ export function ArchitectureCanvas({
             )
           })}
         </div>
+      </div>
 
-        {/* Bottom-left Compact Legend */}
-        <div className="pointer-events-none absolute bottom-4 left-4 hidden lg:flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-[#101218]/90 px-3 py-1.5 text-[9.5px] font-mono text-white/55 backdrop-blur-xl">
+      {/* Unified Non-Overlapping Bottom HUD (scoped to actual center canvas pane) */}
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-2 p-2.5 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] @[640px]/canvas:flex-row @[640px]/canvas:items-end @[640px]/canvas:justify-between"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Stacked Zoom Pill for narrow canvas / mobile Full Diagram */}
+        <div
+          className={cn(
+            "justify-end @[640px]/canvas:hidden",
+            showMobileDiagram ? "flex" : "hidden md:flex"
+          )}
+        >
+          {zoomPill}
+        </div>
+
+        {/* Left: Compact Legend (only shown when actual canvas pane >= 920px) */}
+        <div className="hidden @[920px]/canvas:flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-[#101218]/90 px-3 py-2 text-[9.5px] font-mono text-white/55 backdrop-blur-xl">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-3 bg-lume-primary" /> data
           </span>
@@ -531,11 +625,13 @@ export function ArchitectureCanvas({
           </span>
         </div>
 
-        {/* Bottom-right Minimap + Figma Zoom Pill */}
-        <div
-          className="absolute bottom-4 right-4 flex flex-col items-end gap-2"
-          onClick={(e) => e.stopPropagation()}
-        >
+        {/* Center: Figma Tool Dock */}
+        <div className="flex min-w-0 justify-center @[640px]/canvas:flex-1">
+          {toolDockSlot}
+        </div>
+
+        {/* Right: Minimap (canvas >= 760px) + Zoom Pill (canvas >= 640px) */}
+        <div className="hidden @[640px]/canvas:flex shrink-0 flex-col items-end gap-2">
           {showMinimap && (
             <FigmaMinimap
               layout={layout}
@@ -546,40 +642,7 @@ export function ArchitectureCanvas({
               onJumpToCanvasPoint={handleJumpFromMinimap}
             />
           )}
-
-          <div className="flex items-center gap-0.5 rounded-xl border border-white/12 bg-[#12141c]/94 p-1 shadow-xl backdrop-blur-xl">
-            <button
-              type="button"
-              onClick={zoomOut}
-              aria-label="Zoom out canvas"
-              className="flex size-7 items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
-            >
-              <ZoomOut className="size-3.5" aria-hidden="true" />
-            </button>
-            <span
-              className="min-w-[42px] text-center text-[10.5px] font-mono text-white/80 tabular-nums"
-              aria-live="polite"
-            >
-              {Math.round(transform.scale * 100)}%
-            </span>
-            <button
-              type="button"
-              onClick={zoomIn}
-              aria-label="Zoom in canvas"
-              className="flex size-7 items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
-            >
-              <ZoomIn className="size-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={fitToViewport}
-              aria-label="Fit canvas to screen"
-              title="Fit All (Shift+1)"
-              className="flex size-7 items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white transition-colors cursor-pointer border-l border-white/10 ml-0.5"
-            >
-              <Maximize2 className="size-3.5" aria-hidden="true" />
-            </button>
-          </div>
+          {zoomPill}
         </div>
       </div>
     </div>

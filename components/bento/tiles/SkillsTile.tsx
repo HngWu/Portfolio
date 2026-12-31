@@ -24,8 +24,7 @@ function createInitialFallbackStatus(): PublicSystemStatus {
     activeProvider: "sqlite",
     circuitState: "CLOSED",
     services: [
-      { id: "supabase", label: "Supabase PG", status: "idle", detail: "Standby", latencyMs: null },
-      { id: "sqlite", label: "SQLite WAL", status: "operational", detail: "Fallback ready", latencyMs: null },
+      { id: "sqlite", label: "SQLite WAL", status: "operational", detail: "Active", latencyMs: null },
       { id: "github", label: "GitHub API", status: "idle", detail: "On-demand cache", latencyMs: null },
     ],
     deploy: {

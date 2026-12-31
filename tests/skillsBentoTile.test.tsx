@@ -45,7 +45,6 @@ const SAMPLE_STATUS: PublicSystemStatus = {
   circuitState: "CLOSED",
   services: [
     { id: "supabase", label: "Supabase PG", status: "operational", detail: "Primary", latencyMs: 38 },
-    { id: "sqlite", label: "SQLite WAL", status: "operational", detail: "Fallback ready", latencyMs: 0.4 },
     { id: "github", label: "GitHub API", status: "idle", detail: "On-demand cache", latencyMs: null },
   ],
   deploy: {
@@ -89,8 +88,7 @@ describe("SystemStatusPanel", () => {
     expect(html).toContain("Operational")
     expect(html).toContain("Supabase PG")
     expect(html).toContain("38ms")
-    expect(html).toContain("SQLite WAL")
-    expect(html).toContain("0.4ms")
+    expect(html).not.toContain("SQLite WAL")
     expect(html).toContain("GitHub API")
     expect(html).toContain("Search Latency")
     expect(html).toContain("Local · 19 items")
@@ -98,11 +96,48 @@ describe("SystemStatusPanel", () => {
     expect(html).toContain("3d5e8ea")
     expect(html).toContain("Re-check system status")
     expect(html).toContain("Architecture Map")
+    expect(html).toContain("View Architecture Map")
+    // Desktop scrollable stats region + pointer-events override inside BentoTile
+    expect(html).toContain('data-testid="system-status-scroll"')
+    expect(html).toContain("md:overflow-y-auto")
+    expect(html).toContain("md:pointer-events-auto")
+    expect(html).toContain("custom-scrollbar")
+    // Desktop-only hover/focus reveal animation while keeping mobile label visible
+    expect(html).toContain("md:opacity-0")
+    expect(html).toContain("md:group-hover:opacity-100")
+    expect(html).toContain("md:group-focus-within:opacity-100")
+    expect(html).toContain("md:hidden")
+    expect(html).toContain("hidden md:inline")
     // Zero nested backdrop-filter or GPU canvas inside GlassCard
     expect(html).not.toContain("backdrop-blur")
     expect(html).not.toContain("<canvas")
     // Zero fake uptime marketing numbers
     expect(html).not.toContain("99.9")
+  })
+
+  it("shows only SQLite WAL when sqlite is the active database", () => {
+    const sqliteStatus: PublicSystemStatus = {
+      ...SAMPLE_STATUS,
+      activeProvider: "sqlite",
+      services: [
+        { id: "sqlite", label: "SQLite WAL", status: "operational", detail: "Primary", latencyMs: 0.4 },
+        { id: "github", label: "GitHub API", status: "idle", detail: "On-demand cache", latencyMs: null },
+      ],
+    }
+
+    const html = renderToStaticMarkup(
+      React.createElement(SystemStatusPanel, {
+        status: sqliteStatus,
+        isDeep: false,
+        isRefreshing: false,
+        cooldownActive: false,
+        onRefresh: () => {},
+      })
+    )
+
+    expect(html).toContain("SQLite WAL")
+    expect(html).toContain("0.4ms")
+    expect(html).not.toContain("Supabase PG")
   })
 })
 
