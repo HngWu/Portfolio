@@ -25,6 +25,7 @@ import { useThemeStore } from "@/store/useThemeStore"
 import { useViewModeStore } from "@/store/useViewModeStore"
 import { useModeTransitionStore } from "@/store/useModeTransitionStore"
 import { usePerformanceStore } from "@/store/usePerformanceStore"
+import { useSearchTelemetryStore } from "@/store/useSearchTelemetryStore"
 import { SEARCHABLE_CONTENT, type SearchResult } from "@/lib/search"
 
 interface CommandAction {
@@ -190,8 +191,8 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
     return [...quickActions, ...contentActions]
   }, [setThemeForMode, activeTheme, mode, startModeTransition, initialContent, setPerfPromptOpen])
 
-  // Filter commands by search term
-  const filteredCommands = React.useMemo(() => {
+  // Filter commands by search term (pure memo for React Compiler rules)
+  const filteredItems = React.useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return commands
     return commands.filter(
@@ -200,6 +201,22 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
         (cmd.description && cmd.description.toLowerCase().includes(q)) ||
         cmd.category.toLowerCase().includes(q)
     )
+  }, [search, commands])
+
+  // Record real filter execution latency outside render
+  React.useEffect(() => {
+    const q = search.trim().toLowerCase()
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now()
+    if (q) {
+      commands.filter(
+        (cmd) =>
+          cmd.label.toLowerCase().includes(q) ||
+          (cmd.description && cmd.description.toLowerCase().includes(q)) ||
+          cmd.category.toLowerCase().includes(q)
+      )
+    }
+    const elapsed = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0
+    useSearchTelemetryStore.getState().recordSearch(elapsed, commands.length, q)
   }, [search, commands])
 
   // Action executor
@@ -221,25 +238,25 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
     if (!isOpen) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (filteredCommands.length === 0) return
+      if (filteredItems.length === 0) return
 
       if (e.key === "ArrowDown") {
         e.preventDefault()
-        setSelectedIndex((prev) => (prev + 1) % filteredCommands.length)
+        setSelectedIndex((prev) => (prev + 1) % filteredItems.length)
       } else if (e.key === "ArrowUp") {
         e.preventDefault()
-        setSelectedIndex((prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length)
+        setSelectedIndex((prev) => (prev - 1 + filteredItems.length) % filteredItems.length)
       } else if (e.key === "Enter") {
         e.preventDefault()
-        if (filteredCommands[selectedIndex]) {
-          handleAction(filteredCommands[selectedIndex])
+        if (filteredItems[selectedIndex]) {
+          handleAction(filteredItems[selectedIndex])
         }
       }
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [isOpen, filteredCommands, selectedIndex, handleAction])
+  }, [isOpen, filteredItems, selectedIndex, handleAction])
 
   // Auto-scroll selected item into view
   React.useEffect(() => {
@@ -258,9 +275,9 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
   // Group commands by category preserving order
   const categories = React.useMemo(() => {
     const set = new Set<string>()
-    filteredCommands.forEach((c) => set.add(c.category))
+    filteredItems.forEach((c) => set.add(c.category))
     return Array.from(set)
-  }, [filteredCommands])
+  }, [filteredItems])
 
   return (
     <AnimatePresence>
@@ -375,10 +392,10 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
               aria-label="Command palette results"
               className="p-2 overflow-y-auto max-h-[55vh] scrollbar-custom relative z-10"
             >
-              {filteredCommands.length > 0 ? (
+              {filteredItems.length > 0 ? (
                 <div className="flex flex-col gap-1">
                   {categories.map((category) => {
-                    const categoryCommands = filteredCommands.filter((c) => c.category === category)
+                    const categoryCommands = filteredItems.filter((c) => c.category === category)
                     return (
                       <React.Fragment key={category}>
                         <div className="px-3 py-1.5 text-[10px] font-bold text-white/30 uppercase tracking-[0.2em] font-mono flex items-center justify-between mt-1">
@@ -387,7 +404,7 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
                         </div>
 
                         {categoryCommands.map((cmd) => {
-                          const globalIndex = filteredCommands.indexOf(cmd)
+                          const globalIndex = filteredItems.indexOf(cmd)
                           const isSelected = globalIndex === selectedIndex
                           const Icon = cmd.icon || Compass
 
@@ -516,7 +533,7 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-white/30">{filteredCommands.length} results</span>
+                <span className="text-[10px] text-white/30">{filteredItems.length} results</span>
                 <span className="size-1 rounded-full bg-white/20" />
                 <span className="text-[10px] text-[var(--mode-accent)] capitalize">
                   {mode === "quick" ? "Quick-Pitch" : "Deep Dive"}

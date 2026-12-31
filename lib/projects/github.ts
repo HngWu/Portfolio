@@ -28,9 +28,48 @@ interface CacheEntry {
 
 const CACHE_TTL_MS = 60 * 60 * 1000 // 1 hour
 const MAX_CACHE_ENTRIES = 50
-const serverStatsCache = new Map<string, { timestamp: number; data: GitHubRepoStats }>()
+const serverStatsCache = new Map<string, { timestamp: number; data: GitHubRepoStats; isFallback?: boolean }>()
 
-function setServerCache(key: string, entry: { timestamp: number; data: GitHubRepoStats }) {
+export interface GitHubCacheStatus {
+  status: "live" | "cached" | "fallback" | "idle"
+  cachedRepos: number
+  lastFetchedAt: string | null
+  cacheTtlMinutes: number
+}
+
+/**
+ * Returns real in-memory GitHub cache state without triggering extra unauthenticated API calls.
+ */
+export function getGitHubCacheStatus(): GitHubCacheStatus {
+  if (serverStatsCache.size === 0) {
+    return {
+      status: "idle",
+      cachedRepos: 0,
+      lastFetchedAt: null,
+      cacheTtlMinutes: Math.round(CACHE_TTL_MS / 60000),
+    }
+  }
+  let newestTs = 0
+  let anyLive = false
+  let anyFallback = false
+  const now = Date.now()
+  for (const entry of serverStatsCache.values()) {
+    if (entry.timestamp > newestTs) newestTs = entry.timestamp
+    if (entry.isFallback) anyFallback = true
+    else if (now - entry.timestamp < CACHE_TTL_MS) anyLive = true
+  }
+  return {
+    status: anyLive ? (now - newestTs < 60_000 ? "live" : "cached") : anyFallback ? "fallback" : "idle",
+    cachedRepos: serverStatsCache.size,
+    lastFetchedAt: newestTs > 0 ? new Date(newestTs).toISOString() : null,
+    cacheTtlMinutes: Math.round(CACHE_TTL_MS / 60000),
+  }
+}
+
+function setServerCache(
+  key: string,
+  entry: { timestamp: number; data: GitHubRepoStats; isFallback?: boolean }
+) {
   if (serverStatsCache.has(key)) {
     serverStatsCache.delete(key)
   } else if (serverStatsCache.size >= MAX_CACHE_ENTRIES) {
@@ -148,7 +187,11 @@ export async function fetchGitHubRepoStats(
   }
 
   // Cache fallback briefly (5 minutes) to avoid repeated rate-limit timeouts
-  setServerCache(normalizedRepo, { timestamp: Date.now() - (CACHE_TTL_MS - 5 * 60 * 1000), data: fallbackStats })
+  setServerCache(normalizedRepo, {
+    timestamp: Date.now() - (CACHE_TTL_MS - 5 * 60 * 1000),
+    data: fallbackStats,
+    isFallback: true,
+  })
 
   return fallbackStats
 }

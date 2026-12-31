@@ -15,7 +15,9 @@ import { EasterEggTile } from "@/components/bento/tiles/EasterEggTile"
 import { TileError } from "@/components/bento/TileError"
 import { Database } from "@/types/supabase"
 import { parseTileContent } from "@/lib/tiles/schemas"
+import { deriveTerminalSkillGroups } from "@/lib/skills/architecture-graph"
 import { resolveProjectSlug } from "@/lib/content/utils"
+import type { PublicSystemStatus } from "@/types/system-status"
 
 type Tile = Database["public"]["Tables"]["tiles"]["Row"]
 
@@ -25,6 +27,7 @@ interface TileRendererProps {
   isDragging?: boolean
   sortableProps?: Record<string, unknown>
   allTiles?: Tile[]
+  systemStatus?: PublicSystemStatus
 }
 
 /**
@@ -35,7 +38,7 @@ interface TileRendererProps {
  * that keeps the grid intact instead of rendering `undefined` fields). Each
  * tile type lives in its own component under `components/bento/tiles/`.
  */
-export function TileRenderer({ tile, index = 0, isDragging, sortableProps, allTiles }: TileRendererProps) {
+export function TileRenderer({ tile, index = 0, isDragging, sortableProps, allTiles, systemStatus }: TileRendererProps) {
 
   const common = {
     id: tile.id,
@@ -81,7 +84,7 @@ export function TileRenderer({ tile, index = 0, isDragging, sortableProps, allTi
     case "skill": {
       const parsed = parseTileContent("skill", tile.content)
       if (!parsed.ok) return <TileError id={tile.id} size={tile.size} index={index} type="skill" message={parsed.error} />
-      return <SkillsTile key={tile.id} {...common} content={parsed.data} />
+      return <SkillsTile key={tile.id} {...common} content={parsed.data} systemStatus={systemStatus} />
     }
     case "contact": {
       const parsed = parseTileContent("contact", tile.content)
@@ -96,6 +99,10 @@ export function TileRenderer({ tile, index = 0, isDragging, sortableProps, allTi
       const skillTile = allTiles?.find(t => t.type === "skill")
       const parsedSkill = skillTile ? parseTileContent("skill", skillTile.content) : null
       const skillsTags = parsedSkill?.ok ? parsedSkill.data.tags : undefined
+      const skillGroups =
+        parsedSkill?.ok && parsedSkill.data.architecture
+          ? deriveTerminalSkillGroups(parsedSkill.data.architecture)
+          : undefined
 
       const projectTiles = allTiles?.filter(t => t.type === "project") ?? []
       const projects = projectTiles.flatMap(p => {
@@ -126,7 +133,7 @@ export function TileRenderer({ tile, index = 0, isDragging, sortableProps, allTi
         ]
       })
 
-      return <TerminalTile key={tile.id} {...common} bio={bio} skillsTags={skillsTags} projects={projects} />
+      return <TerminalTile key={tile.id} {...common} bio={bio} skillsTags={skillsTags} skillGroups={skillGroups} projects={projects} />
     }
     case "easter_egg":
       return <EasterEggTile key={tile.id} index={index} isDragging={isDragging} sortableProps={sortableProps} />

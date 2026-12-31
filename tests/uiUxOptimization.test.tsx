@@ -42,10 +42,11 @@ describe("UI/UX Optimization Regressions", () => {
     expect(portfolioSrc).toContain("resolveProjectSlug(")
   })
 
-  it("ensures skill-tree-data.json has no broken internal project URLs", () => {
-    const raw = fs.readFileSync(path.join(process.cwd(), "lib/data/skill-tree-data.json"), "utf8")
-    expect(raw).not.toContain("/projects/triviaduel")
-    expect(raw).not.toContain("/projects/lumeglassportfolio")
+  it("ensures seeded skill architecture has no broken internal project or experience URLs", async () => {
+    const { SEED_SKILLS_ARCHITECTURE } = await import("@/lib/skills/seed-architecture-data")
+    const serialized = JSON.stringify(SEED_SKILLS_ARCHITECTURE)
+    expect(serialized).not.toContain("/projects/triviaduel")
+    expect(serialized).not.toContain("/projects/lumeglassportfolio")
   })
 
   it("categorizes DevOps and AI technologies separately from Databases in terminalCommands", async () => {

@@ -19,6 +19,11 @@
  */
 
 import type { Json } from "@/types/supabase"
+import type { SkillsArchitectureDataset } from "@/types/skills-architecture"
+import {
+  deriveTagsFromArchitecture,
+  validateSkillsArchitecture,
+} from "@/lib/skills/validate-architecture"
 
 export type TileType =
   | "hero"
@@ -140,6 +145,7 @@ export interface StatContent {
 
 export interface SkillContent {
   tags: string[]
+  architecture?: SkillsArchitectureDataset
 }
 
 export interface AwardContent {
@@ -389,8 +395,17 @@ const parseStat = (raw: unknown): ParseResult<StatContent> => {
 
 const parseSkill = (raw: unknown): ParseResult<SkillContent> => {
   if (!isObject(raw)) return err("skill content must be an object")
+  const rawTags = asStringArray(raw.tags) ?? []
+  if (raw.architecture === undefined || raw.architecture === null) {
+    return ok({ tags: rawTags })
+  }
+  const validated = validateSkillsArchitecture(raw.architecture)
+  if (!validated.ok) {
+    return err(`invalid skill architecture: ${validated.error}`)
+  }
   return ok({
-    tags: asStringArray(raw.tags) ?? [],
+    tags: rawTags.length > 0 ? rawTags : deriveTagsFromArchitecture(validated.data),
+    architecture: validated.data,
   })
 }
 

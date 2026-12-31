@@ -80,7 +80,8 @@ export function Navbar() {
     pathname?.startsWith("/admin") ||
     pathname === "/cv" ||
     pathname === "/education" ||
-    pathname === "/experience"
+    pathname === "/experience" ||
+    pathname === "/skills"
   ) {
     return null
   }

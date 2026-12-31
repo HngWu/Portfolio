@@ -20,6 +20,7 @@ import {
 import { Terminal } from "lucide-react"
 import { TerminalHeader } from "./terminal/TerminalHeader"
 import { TerminalHistory } from "./terminal/TerminalHistory"
+import type { TerminalSkillGroup } from "@/types/skills-architecture"
 
 interface TerminalTileProps {
   id: string
@@ -29,6 +30,7 @@ interface TerminalTileProps {
   sortableProps?: Record<string, unknown>
   bio?: string
   skillsTags?: string[]
+  skillGroups?: TerminalSkillGroup[]
   projects?: { name: string; slug: string; description: string; notes?: string }[]
 }
 
@@ -40,9 +42,13 @@ export function TerminalTile({
   sortableProps,
   bio,
   skillsTags,
+  skillGroups,
   projects,
 }: TerminalTileProps) {
   const skillsList = React.useMemo(() => {
+    if (skillGroups && skillGroups.length > 0) {
+      return skillGroups
+    }
     if (!skillsTags || skillsTags.length === 0) {
       return SKILLS_FALLBACK
     }
@@ -63,7 +69,7 @@ export function TerminalTile({
     return Object.entries(groups)
       .filter(([, items]) => items.length > 0)
       .map(([category, items]) => ({ category, items }))
-  }, [skillsTags])
+  }, [skillGroups, skillsTags])
 
   const [input, setInput] = React.useState("")
   const os = React.useSyncExternalStore<OSType>(

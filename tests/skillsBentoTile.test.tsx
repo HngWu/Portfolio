@@ -3,8 +3,9 @@ import { describe, it, expect, mock } from "bun:test"
 import { Database } from "bun:sqlite"
 import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
+import { SEED_SKILLS_ARCHITECTURE } from "@/lib/skills/seed-architecture-data"
+import type { PublicSystemStatus } from "@/types/system-status"
 
-// Mock next/navigation
 mock.module("next/navigation", () => ({
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
@@ -17,9 +18,9 @@ mock.module("next/navigation", () => ({
   }),
 }))
 
-let lastBentoTileProps: any = null
+let lastBentoTileProps: Record<string, unknown> | null = null
 mock.module("@/components/bento/BentoTile", () => ({
-  BentoTile: (props: any) => {
+  BentoTile: (props: Record<string, unknown>) => {
     lastBentoTileProps = props
     return React.createElement(
       "div",
@@ -27,65 +28,108 @@ mock.module("@/components/bento/BentoTile", () => ({
         "data-testid": "bento-tile",
         "data-id": props.id,
         "data-size": props.size,
-        className: props.className,
+        className: props.className as string,
       },
-      props.children,
-      props.deepContent
+      props.children as React.ReactNode,
+      props.deepContent as React.ReactNode
     )
   },
 }))
 
-import { MiniAstrolabeGraphic } from "@/components/bento/tiles/MiniAstrolabeGraphic"
+import { SystemStatusPanel } from "@/components/bento/tiles/skills/SystemStatusPanel"
 import { SkillsTile } from "@/components/bento/tiles/SkillsTile"
+
+const SAMPLE_STATUS: PublicSystemStatus = {
+  overall: "operational",
+  activeProvider: "supabase",
+  circuitState: "CLOSED",
+  services: [
+    { id: "supabase", label: "Supabase PG", status: "operational", detail: "Primary", latencyMs: 38 },
+    { id: "sqlite", label: "SQLite WAL", status: "operational", detail: "Fallback ready", latencyMs: 0.4 },
+    { id: "github", label: "GitHub API", status: "idle", detail: "On-demand cache", latencyMs: null },
+  ],
+  deploy: {
+    sha: "3d5e8ea",
+    timestamp: "2026-12-31T05:55:13.000Z",
+    isProductionDeploy: false,
+    label: "Last build",
+  },
+  searchIndexCount: 19,
+  checkedAt: "2026-12-31T07:30:00.000Z",
+}
 
 describe("Skills Bento Tile Database Sizing", () => {
   it("has size 4x4 configured in the database for the skill tile", () => {
-    const db = new Database("data/portfolio.db")
-    const tile = db.query<{ size: string }, [string]>(
-      "SELECT size FROM tiles WHERE type = ? LIMIT 1"
-    ).get("skill")
+    const db = new Database("data/portfolio.db", { readonly: true })
+    const tile = db
+      .query<{ size: string }, [string]>("SELECT size FROM tiles WHERE type = ? LIMIT 1")
+      .get("skill")
+    db.close()
 
     expect(tile).not.toBeNull()
     expect(tile?.size).toBe("4x4")
   })
 })
 
-describe("MiniAstrolabeGraphic Density & Sizing", () => {
-  it("renders with responsive height classes h-28 sm:h-30 md:h-32", () => {
-    const html = renderToStaticMarkup(React.createElement(MiniAstrolabeGraphic))
-    expect(html).toContain("h-28 sm:h-30 md:h-32")
-    expect(html).toContain("viewBox=\"0 0 320 160\"")
-  })
+describe("SystemStatusPanel", () => {
+  it("renders real service readouts, honest build label, local search latency, and zero canvas/blur bloat", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(SystemStatusPanel, {
+        status: SAMPLE_STATUS,
+        isDeep: false,
+        isRefreshing: false,
+        cooldownActive: false,
+        onRefresh: () => {},
+        nodeCount: 22,
+        skillCount: 22,
+      })
+    )
 
-  it("renders brass ticks, center glow, and constellation stars", () => {
-    const html = renderToStaticMarkup(React.createElement(MiniAstrolabeGraphic))
-    expect(html).toContain("astrolabe-center-glow")
-    expect(html).toContain("animate-astrolabe-orbit-cw")
-    expect(html).toContain("Core CS")
-    expect(html).toContain("Web Arch")
-    expect(html).toContain("Enterprise")
+    expect(html).toContain("System Status")
+    expect(html).toContain("Operational")
+    expect(html).toContain("Supabase PG")
+    expect(html).toContain("38ms")
+    expect(html).toContain("SQLite WAL")
+    expect(html).toContain("0.4ms")
+    expect(html).toContain("GitHub API")
+    expect(html).toContain("Search Latency")
+    expect(html).toContain("Local · 19 items")
+    expect(html).toContain("Last build")
+    expect(html).toContain("3d5e8ea")
+    expect(html).toContain("Re-check system status")
+    expect(html).toContain("Architecture Map")
+    // Zero nested backdrop-filter or GPU canvas inside GlassCard
+    expect(html).not.toContain("backdrop-blur")
+    expect(html).not.toContain("<canvas")
+    // Zero fake uptime marketing numbers
+    expect(html).not.toContain("99.9")
   })
 })
 
-describe("SkillsTile 4x4 Density & Component Integration", () => {
-  it("renders with custom compact padding p-4 sm:p-5 md:p-5 and 4x4 layout", () => {
+describe("SkillsTile System Status Integration", () => {
+  it("preserves 4x4 sizing, compact padding, and deep-dive parity props", () => {
     lastBentoTileProps = null
     const html = renderToStaticMarkup(
       React.createElement(SkillsTile, {
         id: "skills-test",
         size: "4x4",
         content: {
-          tags: ["Java", "Spring Boot", "Next.js 16", "TypeScript", "Three.js", "Docker", "Go", "OpenShift", "Jenkins"],
+          tags: ["Next.js 16", "TypeScript", "Supabase"],
+          architecture: SEED_SKILLS_ARCHITECTURE,
         },
+        systemStatus: SAMPLE_STATUS,
       })
     )
 
-    expect(lastBentoTileProps?.size).toBe("4x4")
-    expect(lastBentoTileProps?.className).toBe("p-4 sm:p-5 md:p-5")
-    expect(html).toContain("Technical Skills")
-    expect(html).not.toContain("CORE DISCIPLINES")
-    expect(html).not.toContain("Interactive Telemetry")
+    const captured = lastBentoTileProps as Record<string, unknown> | null
+    expect(captured?.size).toBe("4x4")
+    expect(captured?.className).toBe("p-4 sm:p-5 md:p-5")
+    expect(captured?.href).toBe("/skills")
+    expect(captured?.canDeepDive).toBe(true)
+    expect(captured?.canMorph).toBe(false)
+    expect(captured?.canExpand).toBe(false)
+    expect(captured?.showMobileDetailsHint).toBe(false)
+    expect(html).toContain("CB:CLOSED")
+    expect(html).toContain("supabase")
   })
 })
-
-

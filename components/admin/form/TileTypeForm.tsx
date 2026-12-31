@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { Plus, Trash2, Tag, Link2 } from "lucide-react"
+import { Plus, Trash2, Tag, Link2, Layers, AlertTriangle, CheckCircle2 } from "lucide-react"
+import { validateSkillsArchitecture } from "@/lib/skills/validate-architecture"
 
 interface TileTypeFormProps {
   type: string
@@ -1035,6 +1036,10 @@ export function TileTypeForm({
   // 5. SKILL TILE
   if (type === "skill") {
     const tags = asStringArray(content.tags)
+    const hasArchitecture = content.architecture !== undefined && content.architecture !== null
+    const archValidation = hasArchitecture
+      ? validateSkillsArchitecture(content.architecture)
+      : null
 
     const handleAddTag = () => {
       updateContentField("tags", [...tags, ""])
@@ -1051,60 +1056,117 @@ export function TileTypeForm({
     }
 
     return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <label className="block text-xs font-mono uppercase tracking-wider text-white/60 font-medium">
-              Skill Tags ({tags.length})
-            </label>
-            <p className="text-[11px] text-white/40 mt-0.5 leading-relaxed">
-              Interactive tags rendered within the skills marquee and matrix.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleAddTag}
-            aria-label="Add Skill Tag"
-            className="flex items-center gap-1.5 text-xs font-mono text-lume-primary hover:underline px-2.5 py-1 rounded-lg bg-lume-primary/10 hover:bg-lume-primary/20 transition-colors"
-          >
-            <Plus className="size-3.5" />
-            <span>Add Skill Tag</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {tags.map((tag, idx) => (
-            <div
-              key={idx}
-              className="flex items-center gap-2 bg-black/50 border border-white/10 rounded-xl px-3 py-1.5 focus-within:border-lume-primary/60 focus-within:ring-1 focus-within:ring-lume-primary/20 transition-all"
-            >
-              <input
-                id={`skill-tag-${idx}`}
-                type="text"
-                value={tag}
-                onChange={(e) => handleTagChange(idx, e.target.value)}
-                placeholder="e.g. Next.js 16"
-                aria-label={`Skill tag ${idx + 1}`}
-                className="w-full bg-transparent py-1 text-xs text-white placeholder:text-white/25 focus:outline-none font-mono"
-              />
-              <button
-                type="button"
-                onClick={() => handleRemoveTag(idx)}
-                aria-label={`Remove skill tag ${idx + 1}`}
-                className="p-1 text-white/40 hover:text-red-400 rounded-lg transition-colors shrink-0"
-                title="Remove tag"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
+      <div className="space-y-6">
+        {/* Exploded Layers Architecture Dataset Summary (preserved on tag edits) */}
+        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Layers className="size-4 text-lume-secondary shrink-0" aria-hidden="true" />
+              <div>
+                <h3 className="text-xs font-mono uppercase tracking-wider text-white/85 font-semibold">
+                  Architecture Map Dataset
+                </h3>
+                <p className="text-[11px] text-white/45 mt-0.5 leading-relaxed">
+                  Stored in <code className="text-white/70">content.architecture</code> across SQLite and Supabase. Edit the full graph in the <strong className="text-white/75">Raw JSON</strong> tab — saving validates all IDs, references, and URLs.
+                </p>
+              </div>
             </div>
-          ))}
+            {archValidation?.ok ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 shrink-0">
+                <CheckCircle2 className="size-3" aria-hidden="true" />
+                v{archValidation.data.version} Valid
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 border border-amber-500/25 text-amber-300 shrink-0">
+                <AlertTriangle className="size-3" aria-hidden="true" />
+                {hasArchitecture ? "Invalid" : "Missing"}
+              </span>
+            )}
+          </div>
+
+          {archValidation?.ok ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+              <div className="rounded-xl bg-black/40 border border-white/5 p-2.5 text-center">
+                <div className="text-sm font-mono font-bold text-white">{archValidation.data.nodes.length}</div>
+                <div className="text-[10px] font-mono text-white/40 uppercase">Judgments</div>
+              </div>
+              <div className="rounded-xl bg-black/40 border border-white/5 p-2.5 text-center">
+                <div className="text-sm font-mono font-bold text-white">{archValidation.data.edges.length}</div>
+                <div className="text-[10px] font-mono text-white/40 uppercase">Links</div>
+              </div>
+              <div className="rounded-xl bg-black/40 border border-white/5 p-2.5 text-center">
+                <div className="text-sm font-mono font-bold text-white">{archValidation.data.skills.length}</div>
+                <div className="text-[10px] font-mono text-white/40 uppercase">Site Skills</div>
+              </div>
+              <div className="rounded-xl bg-black/40 border border-white/5 p-2.5 text-center">
+                <div className="text-sm font-mono font-bold text-white">{archValidation.data.additionalExperienceStack.length}</div>
+                <div className="text-[10px] font-mono text-white/40 uppercase">Exp. Stack</div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-[11px] font-mono text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-xl p-2.5">
+              {archValidation && !archValidation.ok
+                ? archValidation.error
+                : "No content.architecture payload found. Run scripts/seed-skills-architecture.ts or paste a validated dataset in Raw JSON."}
+            </p>
+          )}
         </div>
 
-        {tags.length === 0 && (
-          <div className="p-4 rounded-xl border border-dashed border-white/10 text-center text-xs text-white/30 font-mono">
-            No skill tags added. Click &quot;Add Skill Tag&quot; to begin.
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <label className="block text-xs font-mono uppercase tracking-wider text-white/60 font-medium">
+                Compatibility Skill Tags ({tags.length})
+              </label>
+              <p className="text-[11px] text-white/40 mt-0.5 leading-relaxed">
+                Auto-synced from <code className="text-white/60">content.architecture</code> on save. Editing here preserves the architecture graph.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddTag}
+              aria-label="Add Skill Tag"
+              className="flex items-center gap-1.5 text-xs font-mono text-lume-primary hover:underline px-2.5 py-1 rounded-lg bg-lume-primary/10 hover:bg-lume-primary/20 transition-colors"
+            >
+              <Plus className="size-3.5" />
+              <span>Add Skill Tag</span>
+            </button>
           </div>
-        )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {tags.map((tag, idx) => (
+              <div
+                key={idx}
+                className="flex items-center gap-2 bg-black/50 border border-white/10 rounded-xl px-3 py-1.5 focus-within:border-lume-primary/60 focus-within:ring-1 focus-within:ring-lume-primary/20 transition-all"
+              >
+                <input
+                  id={`skill-tag-${idx}`}
+                  type="text"
+                  value={tag}
+                  onChange={(e) => handleTagChange(idx, e.target.value)}
+                  placeholder="e.g. Next.js 16"
+                  aria-label={`Skill tag ${idx + 1}`}
+                  className="w-full bg-transparent py-1 text-xs text-white placeholder:text-white/25 focus:outline-none font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveTag(idx)}
+                  aria-label={`Remove skill tag ${idx + 1}`}
+                  className="p-1 text-white/40 hover:text-red-400 rounded-lg transition-colors shrink-0"
+                  title="Remove tag"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {tags.length === 0 && (
+            <div className="p-4 rounded-xl border border-dashed border-white/10 text-center text-xs text-white/30 font-mono">
+              No skill tags added. Click &quot;Add Skill Tag&quot; to begin.
+            </div>
+          )}
+        </div>
       </div>
     )
   }

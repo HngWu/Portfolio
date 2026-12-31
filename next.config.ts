@@ -1,5 +1,32 @@
 import type { NextConfig } from "next";
+import { execSync } from "child_process";
 import path from "path";
+
+function resolveBuildMeta() {
+  let sha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "";
+  let commitTime = "";
+  try {
+    if (!sha) {
+      sha = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+        .toString()
+        .trim();
+    }
+    commitTime = execSync("git log -1 --format=%cI", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    if (!sha) sha = "local";
+  }
+  const deployEnv = process.env.VERCEL_DEPLOYMENT_ID ? "vercel" : "local";
+  return {
+    NEXT_PUBLIC_BUILD_SHA: sha || "local",
+    NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
+    NEXT_PUBLIC_COMMIT_TIME: commitTime || new Date().toISOString(),
+    NEXT_PUBLIC_DEPLOY_ENV: deployEnv,
+  };
+}
+
+const buildMeta = resolveBuildMeta();
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -24,6 +51,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  env: buildMeta,
   reactStrictMode: false,
   async headers() {
     return [

@@ -5,17 +5,20 @@ import { BentoGrid } from "./BentoGrid"
 import { TileRenderer } from "./TileRenderer"
 import { EasterEggTile } from "./tiles/EasterEggTile"
 import { Database } from "@/types/supabase"
+import type { PublicSystemStatus } from "@/types/system-status"
 
 type Tile = Database["public"]["Tables"]["tiles"]["Row"]
 
 interface ClientBentoGridProps {
   initialTiles: Tile[]
   showEasterEgg: boolean
+  systemStatus?: PublicSystemStatus
 }
 
 export default function ClientBentoGrid({
   initialTiles,
   showEasterEgg,
+  systemStatus,
 }: ClientBentoGridProps) {
   const isMobile = React.useSyncExternalStore(
     React.useCallback((callback: () => void) => {
@@ -50,7 +53,7 @@ export default function ClientBentoGrid({
   return (
     <BentoGrid>
       {sortedTiles.map((tile) => (
-        <TileRenderer key={tile.id} tile={tile} allTiles={initialTiles} />
+        <TileRenderer key={tile.id} tile={tile} allTiles={initialTiles} systemStatus={systemStatus} />
       ))}
       {showEasterEgg && <EasterEggTile />}
     </BentoGrid>
