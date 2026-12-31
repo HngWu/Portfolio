@@ -36,7 +36,7 @@ export default function NotFound() {
                 Route Not Found
               </h1>
               <p className="text-sm text-white/60 leading-relaxed max-w-sm mx-auto">
-                This coordinate doesn't exist in the portfolio matrix, or its path was updated.
+                This coordinate doesn&apos;t exist in the portfolio matrix, or its path was updated.
               </p>
             </div>
 

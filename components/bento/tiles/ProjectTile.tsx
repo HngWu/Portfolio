@@ -30,7 +30,7 @@ const DEFAULT_PROJECT_ITEMS: ProjectItem[] = [
     category: "Web Application",
     year: "2025",
     githubUrl: "https://github.com/HngWu",
-    liveUrl: "https://triviaduel.dev",
+    liveUrl: "",
     featured: true,
     notes: "Sub-100ms synchronization for 10 players. Multi-model fallback strategy (Gemini → DeepSeek). Features Synapse V2 interactive canvas and AI-powered match roasts."
   },
@@ -42,7 +42,7 @@ const DEFAULT_PROJECT_ITEMS: ProjectItem[] = [
     category: "Cybersecurity",
     year: "2025",
     githubUrl: "https://github.com/HngWu",
-    liveUrl: "https://secureasset.dev",
+    liveUrl: "",
     featured: true,
     notes: "Supports LSB, DCT, and EXIF embedding layers. Features deep-scan integrity authentication and verifiable digital signatures. Architected as an npm monorepo."
   },
@@ -54,7 +54,7 @@ const DEFAULT_PROJECT_ITEMS: ProjectItem[] = [
     category: "Creative Engineering",
     year: "2026",
     githubUrl: "https://github.com/HngWu/Portfolio",
-    liveUrl: "https://portfolio.dev",
+    liveUrl: "",
     featured: false,
     notes: "Implements custom GSAP timelines for bento grid navigation and R3F interactive canvas layers."
   }

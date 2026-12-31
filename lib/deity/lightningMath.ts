@@ -156,7 +156,8 @@ export function updateCosmicSpark(
   delta: number,
   rng: () => number = Math.random
 ): CosmicSpark {
-  let { life, maxLife, x, y, vx, vy, wobblePhase, wobbleSpeed, maxAlpha } = spark
+  const { maxLife, vx, vy, wobbleSpeed, maxAlpha } = spark
+  let { life, x, y, wobblePhase } = spark
 
   life -= delta
   if (life <= 0 || y < -20 || x < -20 || x > bounds.width + 20) {

@@ -4,6 +4,7 @@ import fs from "fs"
 mock.module("next/font/google", () => ({
   Geist: () => ({ variable: "--font-ui" }),
   Geist_Mono: () => ({ variable: "--font-mono" }),
+  IBM_Plex_Sans_Condensed: () => ({ variable: "--font-deep-dive" }),
   Playfair_Display: () => ({ variable: "--font-display" }),
 }))
 

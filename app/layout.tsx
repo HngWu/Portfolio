@@ -1,21 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, IBM_Plex_Sans_Condensed } from "next/font/google";
 import { Playfair_Display } from "next/font/google";
-import { CommandPalette } from "@/components/cli/CommandPalette";
-import { UnifiedTransitionOverlay } from "@/components/layout/UnifiedTransitionOverlay";
-import { ModeTransitionOverlay } from "@/components/layout/ModeTransitionOverlay";
-import { InitialLoaderOverlay } from "@/components/layout/InitialLoaderOverlay";
-import { ArcaneBackground } from "@/components/background/ArcaneBackground";
 import { ThemeApplier } from "@/components/providers/ThemeApplier";
 import { ModeApplier } from "@/components/providers/ModeApplier";
 import { DynamicFavicon } from "@/components/ui/DynamicFavicon";
-import { PerformanceMonitor } from "@/components/performance/PerformanceMonitor";
-import { PageTransitionsProvider } from "@/components/providers/PageTransitionsProvider";
 import { buildPreHydrationThemeScript } from "@/lib/theme-palette";
-import { getPageTransitions } from "@/app/actions/page-transitions";
 import { getThemeDefaults } from "@/app/actions/theme-settings";
-import { getPortfolioContent, getSearchableContent } from "@/lib/content/portfolio";
-import { Navbar } from "@/components/nav/Navbar";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -54,12 +44,32 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "Portfolio",
-    template: "%s | Portfolio",
+    default: "Tan Hng Wu | Software Engineer",
+    template: "%s | Tan Hng Wu",
   },
-  description: "Creative Developer & Software Engineer Portfolio",
+  description:
+    "Full-stack software engineer portfolio featuring enterprise systems, real-time web applications, interactive 3D visuals, and technical case studies.",
+  openGraph: {
+    type: "website",
+    locale: "en_SG",
+    siteName: "Tan Hng Wu",
+    title: "Tan Hng Wu | Software Engineer",
+    description:
+      "Full-stack software engineer portfolio featuring enterprise systems, real-time web applications, interactive 3D visuals, and technical case studies.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Tan Hng Wu | Software Engineer",
+    description:
+      "Full-stack software engineer portfolio featuring enterprise systems, real-time web applications, and interactive 3D visuals.",
+  },
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
@@ -73,9 +83,6 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const content = await getPortfolioContent();
-  const searchableContent = getSearchableContent(content);
-  const transitionRules = await getPageTransitions();
   const themeDefaults = await getThemeDefaults().catch(() => ({
     quick: "legacy" as const,
     deep: "legacy" as const,
@@ -97,19 +104,10 @@ export default async function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${deepDiveFont.variable} ${playfair.variable} antialiased overflow-x-hidden w-full max-w-full min-h-screen relative`}
       >
-        <InitialLoaderOverlay initialDefaults={themeDefaults} />
         <ThemeApplier initialDefaults={themeDefaults} />
         <ModeApplier />
         <DynamicFavicon />
-        <PerformanceMonitor />
-        <ArcaneBackground />
-        <ModeTransitionOverlay />
-        <UnifiedTransitionOverlay />
-        <CommandPalette initialContent={searchableContent} />
-        <Navbar />
-        <PageTransitionsProvider initialRules={transitionRules}>
-          {children}
-        </PageTransitionsProvider>
+        {children}
       </body>
     </html>
   );

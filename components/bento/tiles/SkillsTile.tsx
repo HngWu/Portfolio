@@ -71,12 +71,13 @@ export function SkillsTile({ id, size, index = 0, content, isDragging, sortableP
     )
   }
 
+  const contentTags = content?.tags
   const tags = React.useMemo(() => {
-    if (content?.tags && content.tags.length > 0) {
-      return Array.from(new Set([...DEFAULT_TAGS, ...content.tags]))
+    if (contentTags && contentTags.length > 0) {
+      return Array.from(new Set([...DEFAULT_TAGS, ...contentTags]))
     }
     return DEFAULT_TAGS
-  }, [content?.tags])
+  }, [contentTags])
 
   const renderBadges = (isDeep: boolean = false) => (
     <div className="flex flex-wrap gap-1.5 sm:gap-2 my-2 sm:my-2.5" role="toolbar" aria-label="Skill badges">

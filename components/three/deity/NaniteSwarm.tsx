@@ -54,7 +54,9 @@ export function NaniteSwarm() {
       const theta = goldenAngle * i
 
       // Shell radius variation between 2.2 and 5.5 units
-      const r = 2.4 + (i % 7) * 0.45 + Math.random() * 0.3
+      const seeded = Math.sin(i * 12.9898 + 78.233) * 43758.5453
+      const frac = seeded - Math.floor(seeded)
+      const r = 2.4 + (i % 7) * 0.45 + frac * 0.3
       radii[i] = r
       inclinations[i] = Math.acos(y)
       azimuths[i] = theta

@@ -66,7 +66,11 @@ export function TerminalTile({
   }, [skillsTags])
 
   const [input, setInput] = React.useState("")
-  const [os, setOS] = React.useState<OSType>("linux")
+  const os = React.useSyncExternalStore<OSType>(
+    React.useCallback(() => () => {}, []),
+    () => detectOS(),
+    () => "linux"
+  )
   const [history, setHistory] = React.useState<HistoryItem[]>([])
   const [commandHistory, setCommandHistory] = React.useState<string[]>([])
   const [historyIndex, setHistoryIndex] = React.useState(-1)
@@ -108,11 +112,6 @@ export function TerminalTile({
   const mode = useViewModeStore((state) => state.mode)
   const config = React.useMemo(() => getTerminalConfig(os), [os])
   const hasUserTypedRef = React.useRef(false)
-
-  React.useEffect(() => {
-    const detected = detectOS()
-    setOS(detected)
-  }, [])
 
   React.useEffect(() => {
     if (!hasUserTypedRef.current) {

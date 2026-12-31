@@ -116,7 +116,7 @@ export default function EditAdminUserPage() {
         <GlassCard interactive={false} className="p-6 sm:p-8 bg-white/[0.01] border-white/5 rounded-3xl" contentClassName="space-y-6">
           <div>
             <label htmlFor="reset-new-password" className="block text-xs font-mono uppercase tracking-wider text-white/60 mb-2 font-medium">
-              New Password (min 6 chars) <span className="text-lume-primary">*</span>
+              New Password (min 10 chars) <span className="text-lume-primary">*</span>
             </label>
             <div className="relative">
               <input
@@ -126,7 +126,7 @@ export default function EditAdminUserPage() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
                 required
-                minLength={6}
+                minLength={10}
                 className="w-full bg-black/50 border border-white/10 rounded-xl pl-4 pr-10 py-3 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-lume-primary/60 focus:ring-1 focus:ring-lume-primary/20 transition-all font-mono"
               />
               <button
@@ -155,7 +155,7 @@ export default function EditAdminUserPage() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"
                 required
-                minLength={6}
+                minLength={10}
                 className="w-full bg-black/50 border border-white/10 rounded-xl pl-4 pr-10 py-3 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-lume-primary/60 focus:ring-1 focus:ring-lume-primary/20 transition-all font-mono"
               />
               <button

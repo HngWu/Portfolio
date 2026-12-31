@@ -67,6 +67,28 @@ export async function validateSession(token: string): Promise<{ valid: boolean; 
       return { valid: false }
     }
 
+    // Verify server-side session revocation record in active_sessions when not on ephemeral serverless /tmp
+    const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)
+    if (!isServerless) {
+      try {
+        const tokenHash = hashToken(token)
+        const session = getActiveSessionByTokenHashDb(tokenHash)
+        if (!session) {
+          return { valid: false }
+        }
+        if (new Date(session.expires_at).getTime() < Date.now()) {
+          try {
+            deleteActiveSessionDb(tokenHash)
+          } catch {
+            // Ignore cleanup failures
+          }
+          return { valid: false }
+        }
+      } catch {
+        return { valid: false }
+      }
+    }
+
     return { valid: true, userId }
   }
 

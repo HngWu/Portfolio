@@ -45,17 +45,16 @@ const FLOURISH_PARTICLES: FlourishParticle[] = [
 
 export function SpellOpeningFlourish({ mode, className = "" }: SpellOpeningFlourishProps) {
   // Check reduced motion
-  const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false)
-
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
+  const prefersReducedMotion = React.useSyncExternalStore(
+    React.useCallback((cb: () => void) => {
+      if (typeof window === "undefined") return () => {}
       const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
-      setPrefersReducedMotion(mq.matches)
-      const listener = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches)
-      mq.addEventListener("change", listener)
-      return () => mq.removeEventListener("change", listener)
-    }
-  }, [])
+      mq.addEventListener("change", cb)
+      return () => mq.removeEventListener("change", cb)
+    }, []),
+    () => (typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false),
+    () => false
+  )
 
   if (prefersReducedMotion || mode === "idle") {
     return null

@@ -3,6 +3,7 @@
 import * as React from "react"
 import Image from "next/image"
 import { cn } from "@/lib/utils"
+import { sanitizeHref } from "@/lib/utils/safe-url"
 import type { ProjectItemData } from "@/lib/projects/types"
 import type { CardTransform3D } from "@/lib/projects/layoutMath"
 import { useViewModeStore } from "@/store/useViewModeStore"
@@ -300,11 +301,11 @@ export function ProjectCard({
 
           {/* Interactive Child Links (elevated above stretched button) */}
           <div className="relative z-20 flex items-center gap-2 pointer-events-auto">
-            {project.githubUrl && (
+            {sanitizeHref(project.githubUrl) && (
               <a
-                href={project.githubUrl}
+                href={sanitizeHref(project.githubUrl)}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 title={`View ${project.name} GitHub Repository`}
                 aria-label={`View ${project.name} GitHub Repository`}
                 className="p-1.5 rounded-lg border border-white/5 bg-white/[0.02] text-white/50 hover:text-white hover:bg-white/10 transition-colors"
@@ -313,11 +314,11 @@ export function ProjectCard({
               </a>
             )}
 
-            {project.liveUrl && (
+            {sanitizeHref(project.liveUrl) && (
               <a
-                href={project.liveUrl}
+                href={sanitizeHref(project.liveUrl)}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 title={`Open ${project.name} Live Deployment`}
                 aria-label={`Open ${project.name} Live Deployment`}
                 className="p-1.5 rounded-lg border border-white/5 bg-white/[0.02] text-white/50 hover:text-white hover:bg-white/10 transition-colors"

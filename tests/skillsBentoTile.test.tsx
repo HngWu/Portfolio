@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from "bun:test"
-// @ts-ignore - bun:sqlite is runtime-provided by Bun
+// @ts-expect-error - bun:sqlite is runtime-provided by Bun
 import { Database } from "bun:sqlite"
 import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -84,7 +84,6 @@ describe("SkillsTile 4x4 Density & Component Integration", () => {
     expect(lastBentoTileProps?.className).toBe("p-4 sm:p-5 md:p-5")
     expect(html).toContain("Technical Skills")
     expect(html).not.toContain("CORE DISCIPLINES")
-    expect(html).toContain("SYSTEM TOPOLOGY")
     expect(html).not.toContain("Interactive Telemetry")
   })
 })

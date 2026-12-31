@@ -68,11 +68,10 @@ describe("ContactTile", () => {
     expect(headerSpan.props.children).toContain("Contact")
     expect(mailIcon.props["aria-hidden"]).toBe("true")
 
-    // Email container
+    // Email container is now a native <button type="button"> for built-in keyboard accessibility
+    expect(emailDiv.type).toBe("button")
+    expect(emailDiv.props.type).toBe("button")
     expect(typeof emailDiv.props.onClick).toBe("function")
-    expect(typeof emailDiv.props.onKeyDown).toBe("function")
-    expect(emailDiv.props.role).toBe("button")
-    expect(emailDiv.props.tabIndex).toBe(0)
     expect(emailDiv.props["aria-label"]).toBe("Copy email address")
     expect(emailDiv.props.className).toContain("hover:border-mode-accent/30")
     expect(emailDiv.props.className).toContain("group/email")
@@ -92,7 +91,7 @@ describe("ContactTile", () => {
     expect(capsules).toHaveLength(3) // LinkedIn, Telegram, GitHub
 
     capsules.forEach((capsule) => {
-      expect(capsule.props.className).toContain("font-mono text-[10px] text-white/40 hover:text-mode-accent-bright")
+      expect(capsule.props.className).toContain("font-mono text-[10px] text-white/60 hover:text-mode-accent-bright")
       expect(capsule.props.className).toContain("border border-white/5 hover:border-mode-accent/30")
       expect(typeof capsule.props.onPointerDown).toBe("function")
     })

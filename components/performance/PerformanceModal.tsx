@@ -58,14 +58,12 @@ function PerformanceModalContent() {
   const restoreHighQuality = usePerformanceStore((s) => s.restoreHighQuality)
   const dismissPrompt = usePerformanceStore((s) => s.dismissPrompt)
 
-  const [neverShowAgain, setNeverShowAgain] = React.useState(neverShowAutoPrompt)
+  const [neverShowOverride, setNeverShowOverride] = React.useState<boolean | null>(null)
+  const neverShowAgain = neverShowOverride ?? neverShowAutoPrompt
+  const setNeverShowAgain = (val: boolean) => setNeverShowOverride(val)
   const modalRef = React.useRef<HTMLDivElement>(null)
   const closeBtnRef = React.useRef<HTMLButtonElement>(null)
   const previousFocusRef = React.useRef<HTMLElement | null>(null)
-
-  React.useEffect(() => {
-    setNeverShowAgain(neverShowAutoPrompt)
-  }, [neverShowAutoPrompt])
 
   // Manage focus trap, previous focus restoration & body scroll lock
   React.useEffect(() => {

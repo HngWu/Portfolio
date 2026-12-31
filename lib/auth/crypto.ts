@@ -3,10 +3,15 @@ import { promisify } from 'util'
 
 const scryptAsync = promisify(crypto.scrypt)
 
-const ENCRYPTION_SECRET = process.env.ENCRYPTION_SECRET || 'lume_glass_portfolio_encryption_master_key_32bytes!'
-
 export function getMasterKey(): Buffer {
-  return crypto.createHash('sha256').update(ENCRYPTION_SECRET).digest()
+  const secret = process.env.ENCRYPTION_SECRET
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("ENCRYPTION_SECRET environment variable must be configured in production.")
+    }
+    return crypto.createHash('sha256').update('lume_glass_dev_only_local_secret').digest()
+  }
+  return crypto.createHash('sha256').update(secret).digest()
 }
 
 /**

@@ -51,10 +51,10 @@ export async function timeoutFetch(
       signal = AbortSignal.any([controller.signal, incomingSignal])
     } else {
       if (incomingSignal.aborted) {
-        controller.abort((incomingSignal as any).reason)
+        controller.abort((incomingSignal as AbortSignal & { reason?: unknown }).reason)
       } else {
         const onAbort = () => {
-          controller.abort((incomingSignal as any).reason)
+          controller.abort((incomingSignal as AbortSignal & { reason?: unknown }).reason)
         }
         incomingSignal.addEventListener('abort', onAbort, { once: true })
         cleanupSignalListener = () => {
@@ -146,7 +146,9 @@ export async function testSupabaseConnection(forceFresh = false): Promise<Connec
       supabaseCircuitBreaker.recordFailure(error)
       let detailedMsg = error.message
       if (error.message && error.message.includes('fetch failed')) {
-        const details = (error as any).details || ''
+        const details = typeof (error as { details?: unknown }).details === 'string'
+          ? (error as { details?: string }).details ?? ''
+          : ''
         detailedMsg = `Unable to reach Supabase at ${url}. ${details}`.trim()
       } else if (
         error.message &&
@@ -191,6 +193,24 @@ export async function testSupabaseConnection(forceFresh = false): Promise<Connec
   }
 }
 
+function safeParseJson<T = unknown>(raw: unknown, fallback: T): T {
+  if (raw === null || raw === undefined) return fallback
+  if (typeof raw !== 'string') return raw as T
+  try {
+    return JSON.parse(raw || '{}') as T
+  } catch {
+    return fallback
+  }
+}
+
+function normalizeJsonFields<T extends { content: unknown; deep_dive: unknown }>(row: T): T {
+  return {
+    ...row,
+    content: safeParseJson(row.content, {}),
+    deep_dive: safeParseJson(row.deep_dive, {}),
+  }
+}
+
 // -------------------------------------------------------------
 // Tiles Supabase Operations
 // -------------------------------------------------------------
@@ -206,11 +226,7 @@ export async function getTilesSupabase(): Promise<TileRow[]> {
     throw new Error(`[Supabase] getTiles failed: ${error.message}`)
   }
 
-  return ((data as unknown as TileRow[]) || []).map(row => ({
-    ...row,
-    content: typeof row.content === 'string' ? JSON.parse(row.content || '{}') : row.content,
-    deep_dive: typeof row.deep_dive === 'string' ? JSON.parse(row.deep_dive || '{}') : row.deep_dive,
-  }))
+  return ((data as unknown as TileRow[]) || []).map(normalizeJsonFields)
 }
 
 export async function getTileByIdSupabase(id: string): Promise<TileRow | null> {
@@ -226,13 +242,7 @@ export async function getTileByIdSupabase(id: string): Promise<TileRow | null> {
   }
 
   if (!data) return null
-
-  const row = data as unknown as TileRow
-  return {
-    ...row,
-    content: typeof row.content === 'string' ? JSON.parse((row.content as string) || '{}') : row.content,
-    deep_dive: typeof row.deep_dive === 'string' ? JSON.parse((row.deep_dive as string) || '{}') : row.deep_dive,
-  }
+  return normalizeJsonFields(data as unknown as TileRow)
 }
 
 export async function getTilesByTypeSupabase(type: string): Promise<TileRow[]> {
@@ -247,16 +257,14 @@ export async function getTilesByTypeSupabase(type: string): Promise<TileRow[]> {
     throw new Error(`[Supabase] getTilesByType failed: ${error.message}`)
   }
 
-  return ((data as unknown as TileRow[]) || []).map(row => ({
-    ...row,
-    content: typeof row.content === 'string' ? JSON.parse((row.content as string) || '{}') : row.content,
-    deep_dive: typeof row.deep_dive === 'string' ? JSON.parse((row.deep_dive as string) || '{}') : row.deep_dive,
-  }))
+  return ((data as unknown as TileRow[]) || []).map(normalizeJsonFields)
 }
 
 export async function createTileSupabase(tile: TileInsert): Promise<TileRow> {
   const client = getSupabaseClient()
-  const { data, error } = await (client.from('tiles') as any)
+  const { data, error } = await (client.from('tiles') as unknown as {
+    insert: (v: TileInsert) => { select: (cols: string) => { single: () => Promise<{ data: unknown; error: { message: string } | null }> } }
+  })
     .insert(tile)
     .select('*')
     .single()
@@ -265,12 +273,7 @@ export async function createTileSupabase(tile: TileInsert): Promise<TileRow> {
     throw new Error(`[Supabase] createTile failed: ${error.message}`)
   }
 
-  const row = data as unknown as TileRow
-  return {
-    ...row,
-    content: typeof row.content === 'string' ? JSON.parse((row.content as string) || '{}') : row.content,
-    deep_dive: typeof row.deep_dive === 'string' ? JSON.parse((row.deep_dive as string) || '{}') : row.deep_dive,
-  }
+  return normalizeJsonFields(data as unknown as TileRow)
 }
 
 export async function updateTileSupabase(id: string, updates: TileUpdate): Promise<TileRow> {
@@ -281,7 +284,9 @@ export async function updateTileSupabase(id: string, updates: TileUpdate): Promi
     updated_at: now
   }
 
-  const { data, error } = await (client.from('tiles') as any)
+  const { data, error } = await (client.from('tiles') as unknown as {
+    update: (v: typeof payload) => { eq: (col: string, val: string) => { select: (cols: string) => { single: () => Promise<{ data: unknown; error: { message: string } | null }> } } }
+  })
     .update(payload)
     .eq('id', id)
     .select('*')
@@ -291,12 +296,7 @@ export async function updateTileSupabase(id: string, updates: TileUpdate): Promi
     throw new Error(`[Supabase] updateTile failed: ${error.message}`)
   }
 
-  const row = data as unknown as TileRow
-  return {
-    ...row,
-    content: typeof row.content === 'string' ? JSON.parse((row.content as string) || '{}') : row.content,
-    deep_dive: typeof row.deep_dive === 'string' ? JSON.parse((row.deep_dive as string) || '{}') : row.deep_dive,
-  }
+  return normalizeJsonFields(data as unknown as TileRow)
 }
 
 export async function updateTilesSupabase(tiles: TileRow[]): Promise<void> {
@@ -307,7 +307,9 @@ export async function updateTilesSupabase(tiles: TileRow[]): Promise<void> {
     updated_at: now
   }))
 
-  const { error } = await (client.from('tiles') as any)
+  const { error } = await (client.from('tiles') as unknown as {
+    upsert: (v: typeof rows) => Promise<{ error: { message: string } | null }>
+  })
     .upsert(rows)
 
   if (error) {
@@ -345,11 +347,7 @@ export async function getDetailedItemsSupabase(type?: string): Promise<DetailedI
     throw new Error(`[Supabase] getDetailedItems failed: ${error.message}`)
   }
 
-  return ((data as unknown as DetailedItemRow[]) || []).map(row => ({
-    ...row,
-    content: typeof row.content === 'string' ? JSON.parse((row.content as string) || '{}') : row.content,
-    deep_dive: typeof row.deep_dive === 'string' ? JSON.parse((row.deep_dive as string) || '{}') : row.deep_dive,
-  }))
+  return ((data as unknown as DetailedItemRow[]) || []).map(normalizeJsonFields)
 }
 
 export async function getDetailedItemByIdSupabase(id: string): Promise<DetailedItemRow | null> {
@@ -365,18 +363,14 @@ export async function getDetailedItemByIdSupabase(id: string): Promise<DetailedI
   }
 
   if (!data) return null
-
-  const row = data as unknown as DetailedItemRow
-  return {
-    ...row,
-    content: typeof row.content === 'string' ? JSON.parse((row.content as string) || '{}') : row.content,
-    deep_dive: typeof row.deep_dive === 'string' ? JSON.parse((row.deep_dive as string) || '{}') : row.deep_dive,
-  }
+  return normalizeJsonFields(data as unknown as DetailedItemRow)
 }
 
 export async function createDetailedItemSupabase(item: DetailedItemInsert): Promise<DetailedItemRow> {
   const client = getSupabaseClient()
-  const { data, error } = await (client.from('detailed_items') as any)
+  const { data, error } = await (client.from('detailed_items') as unknown as {
+    insert: (v: DetailedItemInsert) => { select: (cols: string) => { single: () => Promise<{ data: unknown; error: { message: string } | null }> } }
+  })
     .insert(item)
     .select('*')
     .single()
@@ -385,12 +379,7 @@ export async function createDetailedItemSupabase(item: DetailedItemInsert): Prom
     throw new Error(`[Supabase] createDetailedItem failed: ${error.message}`)
   }
 
-  const row = data as unknown as DetailedItemRow
-  return {
-    ...row,
-    content: typeof row.content === 'string' ? JSON.parse((row.content as string) || '{}') : row.content,
-    deep_dive: typeof row.deep_dive === 'string' ? JSON.parse((row.deep_dive as string) || '{}') : row.deep_dive,
-  }
+  return normalizeJsonFields(data as unknown as DetailedItemRow)
 }
 
 export async function updateDetailedItemSupabase(id: string, updates: DetailedItemUpdate): Promise<DetailedItemRow> {
@@ -401,7 +390,9 @@ export async function updateDetailedItemSupabase(id: string, updates: DetailedIt
     updated_at: now
   }
 
-  const { data, error } = await (client.from('detailed_items') as any)
+  const { data, error } = await (client.from('detailed_items') as unknown as {
+    update: (v: typeof payload) => { eq: (col: string, val: string) => { select: (cols: string) => { single: () => Promise<{ data: unknown; error: { message: string } | null }> } } }
+  })
     .update(payload)
     .eq('id', id)
     .select('*')
@@ -411,12 +402,7 @@ export async function updateDetailedItemSupabase(id: string, updates: DetailedIt
     throw new Error(`[Supabase] updateDetailedItem failed: ${error.message}`)
   }
 
-  const row = data as unknown as DetailedItemRow
-  return {
-    ...row,
-    content: typeof row.content === 'string' ? JSON.parse((row.content as string) || '{}') : row.content,
-    deep_dive: typeof row.deep_dive === 'string' ? JSON.parse((row.deep_dive as string) || '{}') : row.deep_dive,
-  }
+  return normalizeJsonFields(data as unknown as DetailedItemRow)
 }
 
 export async function deleteDetailedItemSupabase(id: string): Promise<void> {

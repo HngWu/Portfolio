@@ -25,12 +25,12 @@ export function DeityGltfModel({
 
     // Traverse and enhance materials for metallic gold & cyan glow
     if (typeof cloned.traverse === "function") {
-      cloned.traverse((node: any) => {
-        if (node.isMesh && node.material) {
+      cloned.traverse((node: THREE.Object3D) => {
+        if (node instanceof THREE.Mesh && node.material) {
           node.castShadow = true
           node.receiveShadow = true
 
-          if (node.material.isMeshStandardMaterial) {
+          if (node.material instanceof THREE.MeshStandardMaterial) {
             node.material.envMapIntensity = 1.5
             // Enhance emissive bloom
             if (node.material.emissive && node.material.emissive.getHex() > 0) {

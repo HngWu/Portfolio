@@ -78,7 +78,7 @@ export default function NewAdminUserPage() {
 
           <div>
             <label htmlFor="new-admin-password" className="block text-xs font-mono uppercase tracking-wider text-white/60 mb-2 font-medium">
-              Password (min 6 chars) <span className="text-lume-primary">*</span>
+              Password (min 10 chars) <span className="text-lume-primary">*</span>
             </label>
             <div className="relative">
               <input
@@ -88,7 +88,7 @@ export default function NewAdminUserPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 required
-                minLength={6}
+                minLength={10}
                 className="w-full bg-black/50 border border-white/10 rounded-xl pl-4 pr-10 py-3 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-lume-primary/60 focus:ring-1 focus:ring-lume-primary/20 transition-all font-mono"
               />
               <button
@@ -101,7 +101,7 @@ export default function NewAdminUserPage() {
               </button>
             </div>
             <p className="text-[11px] text-white/40 mt-1.5 leading-relaxed">
-              Must be at least 6 characters with secure entropy.
+              Must be at least 10 characters with secure entropy.
             </p>
           </div>
 
@@ -117,7 +117,7 @@ export default function NewAdminUserPage() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"
                 required
-                minLength={6}
+                minLength={10}
                 className="w-full bg-black/50 border border-white/10 rounded-xl pl-4 pr-10 py-3 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-lume-primary/60 focus:ring-1 focus:ring-lume-primary/20 transition-all font-mono"
               />
               <button

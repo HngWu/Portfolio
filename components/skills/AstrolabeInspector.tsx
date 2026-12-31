@@ -206,7 +206,7 @@ export function AstrolabeInspector({
                       aria-hidden="true"
                     />
                     <span className="text-[10px] font-mono tracking-widest uppercase text-white/60">
-                      Tier {node.tier} // {houseDef?.label || node.category} • {houseElement}
+                      Tier {node.tier} {"//"} {houseDef?.label || node.category} • {houseElement}
                     </span>
                   </div>
 

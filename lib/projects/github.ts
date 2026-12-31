@@ -27,7 +27,18 @@ interface CacheEntry {
 }
 
 const CACHE_TTL_MS = 60 * 60 * 1000 // 1 hour
+const MAX_CACHE_ENTRIES = 50
 const serverStatsCache = new Map<string, { timestamp: number; data: GitHubRepoStats }>()
+
+function setServerCache(key: string, entry: { timestamp: number; data: GitHubRepoStats }) {
+  if (serverStatsCache.has(key)) {
+    serverStatsCache.delete(key)
+  } else if (serverStatsCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = serverStatsCache.keys().next().value
+    if (oldestKey !== undefined) serverStatsCache.delete(oldestKey)
+  }
+  serverStatsCache.set(key, entry)
+}
 
 /**
  * Deterministic fallback sparkline generator based on repo name.
@@ -86,6 +97,7 @@ export async function fetchGitHubRepoStats(
       headers: {
         Accept: "application/vnd.github.v3+json",
       },
+      signal: AbortSignal.timeout(3000),
       next: { revalidate: 3600 },
     })
 
@@ -104,7 +116,7 @@ export async function fetchGitHubRepoStats(
       }
 
       // Cache the successful response on server
-      serverStatsCache.set(normalizedRepo, { timestamp: Date.now(), data: stats })
+      setServerCache(normalizedRepo, { timestamp: Date.now(), data: stats })
 
       // Cache the successful response on client
       if (typeof window !== "undefined") {
@@ -136,7 +148,7 @@ export async function fetchGitHubRepoStats(
   }
 
   // Cache fallback briefly (5 minutes) to avoid repeated rate-limit timeouts
-  serverStatsCache.set(normalizedRepo, { timestamp: Date.now() - (CACHE_TTL_MS - 5 * 60 * 1000), data: fallbackStats })
+  setServerCache(normalizedRepo, { timestamp: Date.now() - (CACHE_TTL_MS - 5 * 60 * 1000), data: fallbackStats })
 
   return fallbackStats
 }

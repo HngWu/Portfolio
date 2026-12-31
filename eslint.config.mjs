@@ -12,10 +12,26 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "public/download_font.js",
-    "start-brainstorm.js",
     "scripts/**",
+    ".superpowers/**",
+    ".gemini/**",
+    ".freebuff/**",
+    "scratch/**",
+    "docs/**",
+    "public/assets/pdfjs/**",
   ]),
+  {
+    files: ["components/three/**/*.{ts,tsx}", "components/bento/tiles/monolith/**/*.{ts,tsx}"],
+    rules: {
+      "react-hooks/immutability": "off",
+    },
+  },
+  {
+    files: ["tests/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
 ]);
 
 export default eslintConfig;

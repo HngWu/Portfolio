@@ -21,6 +21,7 @@ import {
   MapPin,
 } from "lucide-react"
 import type { VaultDocument, DocumentFolder } from "@/lib/cv/documents"
+import { sanitizeHref } from "@/lib/utils/safe-url"
 import { VAULT_FOLDERS } from "@/lib/cv/documents"
 import { resolveCandidateName } from "@/lib/content/utils"
 import type { ParsedContact, PortfolioContent } from "@/lib/content/portfolio"
@@ -374,9 +375,9 @@ export function CvFileExplorer({
         </span>
 
         <div className="flex items-center gap-2">
-          {contact?.github && (
+          {sanitizeHref(contact?.github) && (
             <a
-              href={contact.github}
+              href={sanitizeHref(contact?.github)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/10 hover:border-mode-accent/30 text-xs text-white/70 hover:text-white transition-all font-mono shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:shadow-[0_0_15px_rgba(var(--mode-glow-rgb),0.1)] active:scale-[0.98]"
@@ -385,9 +386,9 @@ export function CvFileExplorer({
               <span>GitHub</span>
             </a>
           )}
-          {contact?.linkedin && (
+          {sanitizeHref(contact?.linkedin) && (
             <a
-              href={contact.linkedin}
+              href={sanitizeHref(contact?.linkedin)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/10 hover:border-mode-accent/30 text-xs text-white/70 hover:text-white transition-all font-mono shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:shadow-[0_0_15px_rgba(var(--mode-glow-rgb),0.1)] active:scale-[0.98]"

@@ -12,11 +12,11 @@ export function PerformanceToggle() {
   const enableBackgroundFx = usePerformanceStore((s) => s.enableBackgroundFx)
   const setPromptOpen = usePerformanceStore((s) => s.setPromptOpen)
 
-  const [mounted, setMounted] = React.useState(false)
-
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
+  const mounted = React.useSyncExternalStore(
+    React.useCallback(() => () => {}, []),
+    () => true,
+    () => false
+  )
 
   if (!mounted) {
     return (

@@ -257,12 +257,11 @@ describe("Tile Deep Dive Parity Suite", () => {
       expect(headerSpan.props.children).toContain("Contact")
       expect(mailIcon.props["aria-hidden"]).toBe("true")
 
-      // 2. Copiable email box with full keyboard accessibility
-      expect(emailDiv.props.role).toBe("button")
-      expect(emailDiv.props.tabIndex).toBe(0)
+      // 2. Copiable email box uses a native <button type="button"> for keyboard accessibility
+      expect(emailDiv.type).toBe("button")
+      expect(emailDiv.props.type).toBe("button")
       expect(emailDiv.props["aria-label"]).toBe("Copy email address")
       expect(typeof emailDiv.props.onClick).toBe("function")
-      expect(typeof emailDiv.props.onKeyDown).toBe("function")
       expect(emailDiv.props.className).toContain("hover:border-mode-accent/30")
       expect(emailDiv.props.className).toContain("focus-visible:ring-mode-accent")
 
@@ -348,7 +347,7 @@ describe("Tile Deep Dive Parity Suite", () => {
       expect(qpCapsules).toHaveLength(2)
     })
 
-    it("handles Enter and Space keydown events on copiable email box", () => {
+    it("uses a native <button type=\"button\"> for built-in Enter and Space keyboard activation", () => {
       renderToStaticMarkup(
         React.createElement(ContactTile, {
           id: "contact",
@@ -360,31 +359,11 @@ describe("Tile Deep Dive Parity Suite", () => {
       const deepContent = lastBentoTileProps.deepContent as React.ReactElement<any>
       const [topSection] = React.Children.toArray(deepContent.props.children) as React.ReactElement<any>[]
       const [, emailWrapper] = React.Children.toArray(topSection.props.children) as React.ReactElement<any>[]
-      const emailDiv = emailWrapper.props.children as React.ReactElement<any>
+      const emailBtn = emailWrapper.props.children as React.ReactElement<any>
 
-      let enterPrevented = false
-      emailDiv.props.onKeyDown({
-        key: "Enter",
-        preventDefault: () => { enterPrevented = true },
-        stopPropagation: () => {},
-      } as any)
-      expect(enterPrevented).toBe(true)
-
-      let spacePrevented = false
-      emailDiv.props.onKeyDown({
-        key: " ",
-        preventDefault: () => { spacePrevented = true },
-        stopPropagation: () => {},
-      } as any)
-      expect(spacePrevented).toBe(true)
-
-      let tabPrevented = false
-      emailDiv.props.onKeyDown({
-        key: "Tab",
-        preventDefault: () => { tabPrevented = true },
-        stopPropagation: () => {},
-      } as any)
-      expect(tabPrevented).toBe(false)
+      expect(emailBtn.type).toBe("button")
+      expect(emailBtn.props.type).toBe("button")
+      expect(typeof emailBtn.props.onClick).toBe("function")
     })
   })
 
@@ -444,9 +423,8 @@ describe("Tile Deep Dive Parity Suite", () => {
       expect(badgeSpan.props.className).toContain("text-mode-accent-bright")
       expect(badgeSpan.props.className).toContain("bg-mode-accent/10")
 
-      // Controls and Counter
-      const [counterSpan, buttonsWrapper] = React.Children.toArray(controlsGroup.props.children) as React.ReactElement<any>[]
-      expect(counterSpan.props.children).toEqual(["01", "/", "04"])
+      // Controls (hex tab indicators replaced legacy 01/04 text counter)
+      const [buttonsWrapper] = React.Children.toArray(controlsGroup.props.children) as React.ReactElement<any>[]
 
       const [prevBtn, , nextBtn] = React.Children.toArray(buttonsWrapper.props.children) as React.ReactElement<any>[]
       expect(prevBtn.props["aria-label"]).toBe("Previous education level")
@@ -662,9 +640,10 @@ describe("Tile Deep Dive Parity Suite", () => {
       expect(html).toContain("Projects")
       expect(html).toContain("Real-time multiplayer trivia platform")
 
-      // Body and tags use font-mono
+      // Body uses font-mono and displays project year & controls without legacy pill clutter
       expect(html).toContain("font-mono")
-      expect(html).toContain("Next.js 16")
+      expect(html).toContain("2025")
+      expect(html).toContain("View Details")
     })
   })
 })

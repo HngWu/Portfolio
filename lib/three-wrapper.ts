@@ -1,4 +1,4 @@
-// @ts-nocheck
+// @ts-expect-error -- three/build/three.module.js has no dedicated module declaration
 import * as THREE from 'three/build/three.module.js';
 
 class SafeClock {
@@ -57,6 +57,7 @@ const THREE_MODIFIED = {
 };
 
 // Re-export everything from original three
+// @ts-expect-error -- three/build/three.module.js has no dedicated module declaration
 export * from 'three/build/three.module.js';
 
 // Explicitly override Clock and default exports

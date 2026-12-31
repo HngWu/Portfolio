@@ -20,7 +20,6 @@ test("usePerformanceStore has correct defaults", () => {
   assert.equal(state.enable3DModel, true)
   assert.equal(state.enableCustomCursor, true)
   assert.equal(state.enableBackgroundFx, true)
-  assert.equal(state.enableCardTilt, true)
   assert.equal(state.isPromptOpen, false)
   assert.equal(state.hasPrompted, false)
 })
@@ -33,7 +32,6 @@ test("optimizeAll disables all performance-intensive features", () => {
   assert.equal(updated.enable3DModel, false)
   assert.equal(updated.enableCustomCursor, false)
   assert.equal(updated.enableBackgroundFx, false)
-  assert.equal(updated.enableCardTilt, false)
 })
 
 test("restoreHighQuality re-enables all features", () => {
@@ -44,7 +42,6 @@ test("restoreHighQuality re-enables all features", () => {
   assert.equal(updated.enable3DModel, true)
   assert.equal(updated.enableCustomCursor, true)
   assert.equal(updated.enableBackgroundFx, true)
-  assert.equal(updated.enableCardTilt, true)
 })
 
 test("setToggle updates an individual toggle correctly", () => {

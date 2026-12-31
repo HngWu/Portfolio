@@ -328,7 +328,7 @@ export default function AboutPage() {
                 <div className="font-mono text-[10px] text-lume-primary tracking-wider uppercase mb-1">
                   STAGE 01 // 2023–2026
                 </div>
-                <h4 className="text-base font-bold text-white mb-2">Foundations & Craft</h4>
+                <h3 className="text-base font-bold text-white mb-2">Foundations & Craft</h3>
                 <p className="text-xs text-white/70 leading-relaxed">
                   Forged core full-stack foundations at Nanyang Polytechnic (3.91 GPA, Merit). Awarded The Ngee Ann Kongsi Tertiary Award and earned Google UX Design credentials.
                 </p>
@@ -339,7 +339,7 @@ export default function AboutPage() {
                 <div className="font-mono text-[10px] text-yellow-400 tracking-wider uppercase mb-1">
                   STAGE 02 // 2025
                 </div>
-                <h4 className="text-base font-bold text-white mb-2">Competitive Arena</h4>
+                <h3 className="text-base font-bold text-white mb-2">Competitive Arena</h3>
                 <p className="text-xs text-white/70 leading-relaxed">
                   Earned Silver Medal at WorldSkills Singapore 2025 in IT Software Solutions for Business. Selected for Team Singapore at the 14th WorldSkills ASEAN in Manila.
                 </p>
@@ -350,7 +350,7 @@ export default function AboutPage() {
                 <div className="font-mono text-[10px] text-cyan-400 tracking-wider uppercase mb-1">
                   STAGE 03 // 2025–2026
                 </div>
-                <h4 className="text-base font-bold text-white mb-2">Enterprise Scale • DBS Bank</h4>
+                <h3 className="text-base font-bold text-white mb-2">Enterprise Scale • DBS Bank</h3>
                 <p className="text-xs text-white/70 leading-relaxed">
                   1-year Software Engineering Internship in CBGT. Migrated MarTech portals from MongoDB to MariaDB with Java Spring Boot, Liquibase, and Jenkins on OpenShift.
                 </p>
@@ -361,7 +361,7 @@ export default function AboutPage() {
                 <div className="font-mono text-[10px] text-purple-400 tracking-wider uppercase mb-1">
                   STAGE 04 // PRESENT
                 </div>
-                <h4 className="text-base font-bold text-white mb-2">Current Orbit & Horizon</h4>
+                <h3 className="text-base font-bold text-white mb-2">Current Orbit & Horizon</h3>
                 <p className="text-xs text-white/70 leading-relaxed">
                   Fulfilling National Service duties while engineering deterministic AI agent harnesses (<code className="text-purple-300">forge</code>) and preparing for NUS Computer Science.
                 </p>

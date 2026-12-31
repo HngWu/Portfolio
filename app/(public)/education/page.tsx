@@ -1,5 +1,12 @@
+import type { Metadata } from "next"
 import { getPortfolioContent } from "@/lib/content/portfolio"
 import { EducationMap } from "@/components/education/EducationMap"
+
+export const metadata: Metadata = {
+  title: "Education",
+  description:
+    "Interactive Singapore education atlas tracing academic milestones from Peiying Primary School to Nanyang Polytechnic and NUS.",
+}
 
 export const revalidate = 3600
 

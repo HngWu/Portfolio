@@ -62,8 +62,8 @@ describe("UI/UX Optimization Regressions", () => {
   })
 
   it("marks /test and /transition-lab routes as non-indexable", async () => {
-    const testLayout = await import("@/app/test/layout")
-    const transitionLayout = await import("@/app/transition-lab/layout")
+    const testLayout = await import("@/app/(public)/test/layout")
+    const transitionLayout = await import("@/app/(public)/transition-lab/layout")
     expect(testLayout.metadata.robots).toEqual({ index: false, follow: false })
     expect(transitionLayout.metadata.robots).toEqual({ index: false, follow: false })
   })

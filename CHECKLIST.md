@@ -55,8 +55,12 @@ This document tracks completed features, system architecture status, technical d
 - [x] **UI Casing Standardization** (`components/ui/Button.tsx` and `components/ui/button.tsx` re-export)
 - [x] **Centralized Type Definitions** (`types/admin.ts`, `types/bento.ts`, `types/supabase.ts`)
 - [x] **Git Hygiene & Superpowers Doc Isolation Mandate** (Strict artifact isolation: zero generated docs in git, session-scoped staging only, verified push scope in `AGENTS.md`, `GEMINI.md`, and Superpowers plugin skills)
+- [x] **Security & Hardening Audit** (`safeHref` URL sanitization, production `ENCRYPTION_SECRET` enforcement, DB-backed HMAC session revocation outside serverless, `safeParseJson`, security headers)
+- [x] **SEO & Asset Optimization** (`sitemap.ts`, `robots.ts`, `manifest.ts`, route metadata, WebP education imagery ~9.05 MB → ~579 KB, `app/(public)` layout isolation)
+- [x] **Test & ESLint Recovery** (0 ESLint errors, all 62 Bun test suites green)
+- [x] **Database Seed Extraction** (Extracted `SEED_TILES` and `SEED_DETAILED_ITEMS` into `lib/db/seed-data.ts`)
 - [ ] **HexCore 3D Canvas Modularization** (Planned decomposition of `PolyhedronCanvas.tsx` into `components/canvas/hexcore/`)
-- [ ] **Database Access Layer Split** (Planned split of `lib/db/index.ts` into `core.ts`, `tiles.ts`, `items.ts`, `admin.ts`)
+- [ ] **Database Access Layer Split** (Planned split of remaining `lib/db/index.ts` queries into `core.ts`, `tiles.ts`, `items.ts`, `admin.ts`)
 
 ---
 *Maintained in accordance with `GEMINI.md` and `AGENTS.md` mandates.*

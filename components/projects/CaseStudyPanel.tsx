@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Image from "next/image"
+import { sanitizeHref } from "@/lib/utils/safe-url"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import type { ProjectItemData } from "@/lib/projects/types"
@@ -218,11 +219,11 @@ export function CaseStudyPanel({
 
               {/* Action Buttons Row */}
               <div className="flex flex-wrap items-center gap-3">
-                {project.githubUrl && (
+                {sanitizeHref(project.githubUrl) && (
                   <a
-                    href={project.githubUrl}
+                    href={sanitizeHref(project.githubUrl)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 text-white hover:bg-white/10 transition-all font-mono text-xs uppercase tracking-wider font-semibold active:scale-95"
                   >
                     <Github className="size-4" />
@@ -230,11 +231,11 @@ export function CaseStudyPanel({
                   </a>
                 )}
 
-                {project.liveUrl && (
+                {sanitizeHref(project.liveUrl) && (
                   <a
-                    href={project.liveUrl}
+                    href={sanitizeHref(project.liveUrl)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-black hover:bg-white/90 transition-all font-mono text-xs uppercase tracking-wider font-semibold shadow-[0_0_20px_rgba(255,255,255,0.2)] active:scale-95"
                   >
                     <ExternalLink className="size-4" />

@@ -8,6 +8,17 @@ import { getTiles, getDetailedItems, getTilesDb, getDetailedItemsDb } from "@/li
 export { resolveProjectSlug, resolveCandidateName }
 
 type Tile = Database["public"]["Tables"]["tiles"]["Row"]
+type DetailedItem = Database["public"]["Tables"]["detailed_items"]["Row"]
+
+type LooseRecord = Record<string, unknown>
+
+function asString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined
+}
+
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []
+}
 
 export interface ParsedProject {
   id: string
@@ -130,14 +141,14 @@ export function parseDateRangeParts(dateRange?: string): { startDate: string; en
 }
 
 export const SINGAPORE_INSTITUTION_GEOS: Record<string, { lat: number; lng: number; city: string; country: string; type?: "degree" | "exchange" | "bootcamp" | "workshop" | "conference"; thumbnail?: string }> = {
-  "peiying primary school": { lat: 1.417416, lng: 103.830143, city: "Yishun", country: "Singapore", type: "degree", thumbnail: "/images/education/peiying-primary.jpg" },
-  "peiying": { lat: 1.417416, lng: 103.830143, city: "Yishun", country: "Singapore", type: "degree", thumbnail: "/images/education/peiying-primary.jpg" },
+  "peiying primary school": { lat: 1.417416, lng: 103.830143, city: "Yishun", country: "Singapore", type: "degree", thumbnail: "/images/education/peiying-primary.webp" },
+  "peiying": { lat: 1.417416, lng: 103.830143, city: "Yishun", country: "Singapore", type: "degree", thumbnail: "/images/education/peiying-primary.webp" },
   "chung cheng high school (yishun)": { lat: 1.419226, lng: 103.837391, city: "Yishun", country: "Singapore", type: "degree", thumbnail: "/images/education/chung-cheng-yishun.jpg" },
   "chung cheng high school": { lat: 1.419226, lng: 103.837391, city: "Yishun", country: "Singapore", type: "degree", thumbnail: "/images/education/chung-cheng-yishun.jpg" },
-  "nanyang polytechnic": { lat: 1.380270, lng: 103.848618, city: "Ang Mo Kio", country: "Singapore", type: "degree", thumbnail: "/images/education/nanyang-polytechnic.jpg" },
-  "nyp": { lat: 1.380270, lng: 103.848618, city: "Ang Mo Kio", country: "Singapore", type: "degree", thumbnail: "/images/education/nanyang-polytechnic.jpg" },
-  "national university of singapore": { lat: 1.294970, lng: 103.773800, city: "Kent Ridge", country: "Singapore", type: "degree", thumbnail: "/images/education/national-university-singapore.jpg" },
-  "nus": { lat: 1.294970, lng: 103.773800, city: "Kent Ridge", country: "Singapore", type: "degree", thumbnail: "/images/education/national-university-singapore.jpg" },
+  "nanyang polytechnic": { lat: 1.380270, lng: 103.848618, city: "Ang Mo Kio", country: "Singapore", type: "degree", thumbnail: "/images/education/nanyang-polytechnic.webp" },
+  "nyp": { lat: 1.380270, lng: 103.848618, city: "Ang Mo Kio", country: "Singapore", type: "degree", thumbnail: "/images/education/nanyang-polytechnic.webp" },
+  "national university of singapore": { lat: 1.294970, lng: 103.773800, city: "Kent Ridge", country: "Singapore", type: "degree", thumbnail: "/images/education/national-university-singapore.webp" },
+  "nus": { lat: 1.294970, lng: 103.773800, city: "Kent Ridge", country: "Singapore", type: "degree", thumbnail: "/images/education/national-university-singapore.webp" },
   "nanyang technological university": { lat: 1.3483, lng: 103.6831, city: "Jurong West", country: "Singapore", type: "degree" },
   "ntu": { lat: 1.3483, lng: 103.6831, city: "Jurong West", country: "Singapore", type: "degree" },
   "singapore management university": { lat: 1.2963, lng: 103.8502, city: "Bras Basah", country: "Singapore", type: "degree" },
@@ -148,17 +159,19 @@ export const SINGAPORE_INSTITUTION_GEOS: Record<string, { lat: number; lng: numb
   "republic polytechnic": { lat: 1.4447, lng: 103.7858, city: "Woodlands", country: "Singapore", type: "degree" },
 }
 
-export function resolveEducationGeo(institution: string, degree: string, contentVal: any, deepDiveVal: any) {
+export function resolveEducationGeo(institution: string, degree: string, contentVal: LooseRecord, deepDiveVal: LooseRecord) {
   const normInst = (institution || "").trim().toLowerCase()
   const lookup = SINGAPORE_INSTITUTION_GEOS[normInst] || Object.entries(SINGAPORE_INSTITUTION_GEOS).find(([k]) => normInst.includes(k))?.[1]
 
   const lat = typeof contentVal?.lat === 'number' ? contentVal.lat : (typeof deepDiveVal?.lat === 'number' ? deepDiveVal.lat : lookup?.lat ?? 1.3521)
   const lng = typeof contentVal?.lng === 'number' ? contentVal.lng : (typeof deepDiveVal?.lng === 'number' ? deepDiveVal.lng : lookup?.lng ?? 103.8198)
-  const city = contentVal?.city || deepDiveVal?.city || lookup?.city || "Singapore"
-  const country = contentVal?.country || deepDiveVal?.country || lookup?.country || "Singapore"
-  const type = contentVal?.type || deepDiveVal?.type || lookup?.type || "degree"
-  const thumbnail = contentVal?.thumbnail || deepDiveVal?.thumbnail || lookup?.thumbnail || undefined
-  const caption = contentVal?.caption || deepDiveVal?.caption || deepDiveVal?.notes || (deepDiveVal?.honours ? `${degree} at ${institution}. Honours: ${deepDiveVal.honours}.` : `${degree} at ${institution}.`)
+  const city = asString(contentVal?.city) || asString(deepDiveVal?.city) || lookup?.city || "Singapore"
+  const country = asString(contentVal?.country) || asString(deepDiveVal?.country) || lookup?.country || "Singapore"
+  const rawType = asString(contentVal?.type) || asString(deepDiveVal?.type) || lookup?.type || "degree"
+  const type = rawType as "degree" | "exchange" | "bootcamp" | "workshop" | "conference"
+  const thumbnail = asString(contentVal?.thumbnail) || asString(deepDiveVal?.thumbnail) || lookup?.thumbnail || undefined
+  const honours = asString(deepDiveVal?.honours)
+  const caption = asString(contentVal?.caption) || asString(deepDiveVal?.caption) || asString(deepDiveVal?.notes) || (honours ? `${degree} at ${institution}. Honours: ${honours}.` : `${degree} at ${institution}.`)
 
   return { lat, lng, city, country, type, thumbnail, caption }
 }
@@ -235,7 +248,7 @@ export function parseTilesToPortfolioContent(tiles: Tile[]): PortfolioContent {
           const { startDate, endDate } = parseDateRangeParts(dateStr)
           const instStr = parsed.data.institution || dd.institution || ""
           const degreeStr = parsed.data.degree || dd.degree || ""
-          const geo = resolveEducationGeo(instStr, degreeStr, parsed.data, dd)
+          const geo = resolveEducationGeo(instStr, degreeStr, parsed.data as unknown as LooseRecord, dd as unknown as LooseRecord)
           content.education.push({
             id: tile.id,
             institution: instStr,
@@ -321,8 +334,8 @@ export function parseTilesToPortfolioContent(tiles: Tile[]): PortfolioContent {
 }
 
 export const getPortfolioContent = cache(async function getPortfolioContent(): Promise<PortfolioContent> {
-  let tilesData: any[] = []
-  let detailedData: any[] = []
+  let tilesData: Tile[] = []
+  let detailedData: DetailedItem[] = []
 
   try {
     const [t, d] = await Promise.all([
@@ -365,50 +378,51 @@ export const getPortfolioContent = cache(async function getPortfolioContent(): P
     for (const item of detailedData) {
       switch (item.type) {
         case "project": {
-          const contentVal = (item.content || {}) as any
-          const deepDiveVal = (item.deep_dive || {}) as any
+          const contentVal = (item.content && typeof item.content === "object" && !Array.isArray(item.content) ? item.content : {}) as LooseRecord
+          const deepDiveVal = (item.deep_dive && typeof item.deep_dive === "object" && !Array.isArray(item.deep_dive) ? item.deep_dive : {}) as LooseRecord
+          const stack = asStringArray(contentVal.techStack).length > 0 ? asStringArray(contentVal.techStack) : asStringArray(contentVal.tech_stack)
           content.projects.push({
             id: item.id,
             slug: resolveProjectSlug(item.title),
             name: item.title,
             description: item.subtitle || "",
-            techStack: contentVal.techStack || contentVal.tech_stack || [],
-            githubUrl: contentVal.githubUrl || contentVal.github_url || "",
-            liveUrl: contentVal.liveUrl || contentVal.live_url || "",
-            featured: contentVal.featured || false,
-            notes: deepDiveVal.notes || "",
+            techStack: stack,
+            githubUrl: asString(contentVal.githubUrl) || asString(contentVal.github_url) || "",
+            liveUrl: asString(contentVal.liveUrl) || asString(contentVal.live_url) || "",
+            featured: Boolean(contentVal.featured),
+            notes: asString(deepDiveVal.notes) || "",
           })
           break
         }
         case "award": {
-          const contentVal = (item.content || {}) as any
+          const contentVal = (item.content && typeof item.content === "object" && !Array.isArray(item.content) ? item.content : {}) as LooseRecord
           if (!content.awards.some((a) => a.id === item.id)) {
             content.awards.push({
               id: item.id,
               name: item.title,
-              issuer: item.subtitle || contentVal.issuer || "",
-              date: item.date_range || contentVal.date || "",
-              desc: contentVal.desc || "",
+              issuer: item.subtitle || asString(contentVal.issuer) || "",
+              date: item.date_range || asString(contentVal.date) || "",
+              desc: asString(contentVal.desc) || "",
             })
           }
           break
         }
         case "experience": {
-          const contentVal = (item.content || {}) as any
-          const deepDiveVal = (item.deep_dive || {}) as any
+          const contentVal = (item.content && typeof item.content === "object" && !Array.isArray(item.content) ? item.content : {}) as LooseRecord
+          const deepDiveVal = (item.deep_dive && typeof item.deep_dive === "object" && !Array.isArray(item.deep_dive) ? item.deep_dive : {}) as LooseRecord
           content.experience.push({
             id: item.id,
             role: item.title,
             company: item.subtitle || "",
             date: item.date_range || "",
-            highlights: contentVal.highlights || [],
-            deepDiveHighlights: deepDiveVal.highlights || [],
+            highlights: asStringArray(contentVal.highlights),
+            deepDiveHighlights: asStringArray(deepDiveVal.highlights),
           })
           break
         }
         case "education": {
-          const contentVal = (item.content || {}) as any
-          const deepDiveVal = (item.deep_dive || {}) as any
+          const contentVal = (item.content && typeof item.content === "object" && !Array.isArray(item.content) ? item.content : {}) as LooseRecord
+          const deepDiveVal = (item.deep_dive && typeof item.deep_dive === "object" && !Array.isArray(item.deep_dive) ? item.deep_dive : {}) as LooseRecord
           const institution = item.subtitle || ""
           const degree = item.title
           const dateRange = item.date_range || ""
@@ -420,12 +434,12 @@ export const getPortfolioContent = cache(async function getPortfolioContent(): P
             institution,
             degree,
             date: dateRange,
-            gpa: contentVal.gpa || "",
-            deepDiveDegree: deepDiveVal.degree || undefined,
-            deepDiveInstitution: deepDiveVal.institution || undefined,
-            deepDiveDate: deepDiveVal.date || undefined,
-            deepDiveGpa: deepDiveVal.gpa || undefined,
-            honours: deepDiveVal.honours || undefined,
+            gpa: asString(contentVal.gpa) || "",
+            deepDiveDegree: asString(deepDiveVal.degree),
+            deepDiveInstitution: asString(deepDiveVal.institution),
+            deepDiveDate: asString(deepDiveVal.date),
+            deepDiveGpa: asString(deepDiveVal.gpa),
+            honours: asString(deepDiveVal.honours),
             lat: geo.lat,
             lng: geo.lng,
             type: geo.type,

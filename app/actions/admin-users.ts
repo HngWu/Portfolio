@@ -13,7 +13,7 @@ import {
   AdminUserRow
 } from "@/lib/db"
 import { hashPassword } from "@/lib/auth/crypto"
-import { validateSession } from "@/lib/auth/session"
+import { validateSession, revokeAllUserSessions } from "@/lib/auth/session"
 
 export type SafeAdminUser = Omit<AdminUserRow, "password_hash" | "salt">
 
@@ -60,8 +60,8 @@ export async function createAdminAccount(data: { email: string; password: string
   if (!currentUser) throw new Error("Unauthorized")
 
   const email = data.email.toLowerCase().trim()
-  if (!email || !data.password || data.password.length < 6) {
-    throw new Error("Email and a password of at least 6 characters are required.")
+  if (!email || !data.password || data.password.length < 10) {
+    throw new Error("Email and a password of at least 10 characters are required.")
   }
 
   const existing = getAdminUserByEmailDb(email)
@@ -83,8 +83,8 @@ export async function updateAdminPassword(id: string, newPassword: string): Prom
   const currentUser = await getAuthenticatedUser()
   if (!currentUser) throw new Error("Unauthorized")
 
-  if (!newPassword || newPassword.length < 6) {
-    throw new Error("Password must be at least 6 characters.")
+  if (!newPassword || newPassword.length < 10) {
+    throw new Error("Password must be at least 10 characters.")
   }
 
   const user = getAdminUserByIdDb(id)
@@ -93,6 +93,7 @@ export async function updateAdminPassword(id: string, newPassword: string): Prom
   const { hash, salt } = await hashPassword(newPassword)
   updateAdminUserPasswordDb(id, hash, salt)
   unlockAdminUserDb(id)
+  await revokeAllUserSessions(id)
 
   revalidatePath("/admin/users")
 }
@@ -118,6 +119,7 @@ export async function deleteAdminAccount(id: string): Promise<void> {
     throw new Error("Cannot delete the last remaining admin account.")
   }
 
+  await revokeAllUserSessions(id)
   deleteAdminUserDb(id)
   revalidatePath("/admin/users")
 }

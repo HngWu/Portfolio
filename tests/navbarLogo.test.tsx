@@ -18,9 +18,9 @@ mock.module("@/hooks/usePageTransition", () => ({
   }),
 }))
 
-mock.module("@/store/useSiteLoaderStore", () => ({
-  useSiteLoaderStore: (selector: any) => selector({ isLoaded: true }),
-}))
+import { useSiteLoaderStore } from "@/store/useSiteLoaderStore"
+
+useSiteLoaderStore.setState({ isLoaded: true })
 
 mock.module("@/components/nav/ViewModeToggle", () => ({
   ViewModeToggle: () => React.createElement("div", { "data-testid": "view-mode-toggle" }),

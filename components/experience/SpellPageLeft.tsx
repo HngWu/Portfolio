@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Image from "next/image"
 import { SpellSigil } from "./SpellSigil"
 import { SpellIngredientIcon } from "./SpellIngredientIcon"
 import type { SpellData } from "@/lib/content/experienceSpells"
@@ -34,10 +35,12 @@ function CompanyLogoEmblem({
         title="DBS Bank"
         className="relative shrink-0 h-10 px-3 py-1 rounded-xl bg-white border border-white/60 flex items-center justify-center shadow-[0_4px_16px_rgba(0,0,0,0.45)]"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           src={logoUrl || "/images/experience/dbs-bank.svg"}
           alt="DBS Bank logo"
+          width={85}
+          height={24}
+          unoptimized
           className="h-5 sm:h-6 w-auto max-w-[85px] object-contain"
         />
       </div>
@@ -50,10 +53,12 @@ function CompanyLogoEmblem({
         title="To The Point"
         className="relative shrink-0 h-10 px-2.5 rounded-xl bg-[#333399] border border-[#333399] flex items-center justify-center shadow-[0_4px_16px_rgba(0,0,0,0.4)]"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           src={logoUrl || "/images/experience/to-the-point.png"}
           alt="To The Point logo"
+          width={95}
+          height={24}
+          unoptimized
           className="h-5 sm:h-6 w-auto max-w-[95px] object-contain rounded-sm"
         />
       </div>
@@ -63,8 +68,14 @@ function CompanyLogoEmblem({
   if (logoUrl) {
     return (
       <div className="relative shrink-0 h-10 px-2.5 rounded-xl bg-white/[0.06] border border-white/15 flex items-center justify-center backdrop-blur-md">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logoUrl} alt={`${realm} logo`} className="h-5 sm:h-6 w-auto max-w-[90px] object-contain rounded" />
+        <Image
+          src={logoUrl}
+          alt={`${realm} logo`}
+          width={90}
+          height={24}
+          unoptimized
+          className="h-5 sm:h-6 w-auto max-w-[90px] object-contain rounded"
+        />
       </div>
     )
   }

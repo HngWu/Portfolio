@@ -52,6 +52,7 @@ function createMockCanvasCtx() {
     fillText: (text: string) => {
       fillTexts.push(text)
     },
+    strokeText: () => {},
     quadraticCurveTo: () => {},
     createRadialGradient: () => ({
       addColorStop: (_offset: number, color: string) => {
@@ -185,12 +186,14 @@ describe("gyroscope-engine interactivity & mode glyphs", () => {
   it("renders Elder Futhark runes in quick mode and Hextech glyphs in deep mode", () => {
     const { ctx: quickCtx, fillTexts: quickTexts } = createMockCanvasCtx()
     const quickState = initGyroscope(1280, 720)
+    quickState.displayProgress = 55
     const quickPal = toGyroPalette(resolveCanvasPalette("emerald", "quick"))
     drawGyroscope(quickCtx, quickState, 55, false, false, 1000, 1280, 720, quickPal, false)
     expect(quickTexts.some((t) => QUICK_RUNES.includes(t as (typeof QUICK_RUNES)[number]))).toBe(true)
 
     const { ctx: deepCtx, fillTexts: deepTexts } = createMockCanvasCtx()
     const deepState = initGyroscope(1280, 720)
+    deepState.displayProgress = 55
     const deepPal = toGyroPalette(resolveCanvasPalette("frozen", "deep"))
     drawGyroscope(deepCtx, deepState, 55, false, false, 1000, 1280, 720, deepPal, false)
     expect(deepTexts.some((t) => DEEP_HEXTECH_GLYPHS.includes(t as (typeof DEEP_HEXTECH_GLYPHS)[number]))).toBe(true)

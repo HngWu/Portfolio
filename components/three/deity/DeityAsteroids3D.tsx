@@ -29,25 +29,29 @@ export function DeityAsteroids3D() {
   const meshRef = useRef<THREE.InstancedMesh>(null)
   const shipsGroupRef = useRef<THREE.Group>(null)
 
-  // Generate random orbital parameters for 48 asteroids
+  // Generate deterministic orbital parameters for 48 asteroids
   const asteroids: AsteroidData[] = useMemo(() => {
+    const seeded = (n: number) => {
+      const s = Math.sin(n * 91.3458 + 47.153) * 43758.5453
+      return s - Math.floor(s)
+    }
     return Array.from({ length: COUNT }, (_, i) => {
       // Golden spiral distribution around perimeter
       const theta = (i * Math.PI * (3 - Math.sqrt(5)))
       const radius = 4.2 + (i / COUNT) * 6.5
-      const x = Math.cos(theta) * radius + (Math.random() - 0.5) * 1.5
-      const y = (Math.random() - 0.5) * 6.5
-      const z = (Math.sin(theta) * radius * 0.4) + (Math.random() - 0.5) * 3.5
+      const x = Math.cos(theta) * radius + (seeded(i * 10 + 1) - 0.5) * 1.5
+      const y = (seeded(i * 10 + 2) - 0.5) * 6.5
+      const z = (Math.sin(theta) * radius * 0.4) + (seeded(i * 10 + 3) - 0.5) * 3.5
 
       return {
         pos: [x, y, z],
-        rot: [Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI],
+        rot: [seeded(i * 10 + 4) * Math.PI, seeded(i * 10 + 5) * Math.PI, seeded(i * 10 + 6) * Math.PI],
         rotSpeed: [
-          (Math.random() - 0.5) * 0.4,
-          (Math.random() - 0.5) * 0.4,
-          (Math.random() - 0.5) * 0.4,
+          (seeded(i * 10 + 7) - 0.5) * 0.4,
+          (seeded(i * 10 + 8) - 0.5) * 0.4,
+          (seeded(i * 10 + 9) - 0.5) * 0.4,
         ],
-        scale: 0.12 + Math.random() * 0.38,
+        scale: 0.12 + seeded(i * 10 + 10) * 0.38,
       }
     })
   }, [])

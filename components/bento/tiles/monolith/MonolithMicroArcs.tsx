@@ -59,11 +59,11 @@ export const MonolithMicroArcs: React.FC<MonolithMicroArcsProps> = ({
 
   // 3. Arc instance states
   const arcs = useRef<ArcInstance[]>(
-    Array.from({ length: numArcs }, () => ({
+    Array.from({ length: numArcs }, (_, i) => ({
       idxA: 0,
       idxB: 1,
       life: 0,
-      maxLife: Math.floor(Math.random() * 4) + 3,
+      maxLife: (i % 4) + 3,
       intensity: 1.0,
     }))
   )

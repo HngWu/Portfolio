@@ -122,8 +122,8 @@ describe("Admin Bug Fixes & Regressions", () => {
     expect(src).toContain("if (!res.success)")
   })
 
-  it("TileTypeForm preserves raw draft for comma-separated tech stack and does not snap cleared deep dive fields", () => {
-    const { TileTypeForm } = require("@/components/admin/form/TileTypeForm")
+  it("TileTypeForm preserves raw draft for comma-separated tech stack and does not snap cleared deep dive fields", async () => {
+    const { TileTypeForm } = await import("@/components/admin/form/TileTypeForm")
     const heroHtml = renderToStaticMarkup(
       React.createElement(TileTypeForm, {
         type: "hero",
@@ -164,8 +164,8 @@ describe("Admin Bug Fixes & Regressions", () => {
     expect(src).toContain('toast.type === "error" ? "alert" : "status"')
   })
 
-  it("GlassCard applies contentClassName to inner flex wrapper so admin space-y/row layouts work", () => {
-    const { GlassCard } = require("@/components/ui/GlassCard")
+  it("GlassCard applies contentClassName to inner flex wrapper so admin space-y/row layouts work", async () => {
+    const { GlassCard } = await import("@/components/ui/GlassCard")
     const html = renderToStaticMarkup(
       React.createElement(
         GlassCard,

@@ -465,7 +465,7 @@ export default function TransitionLabPage() {
             </div>
             <div>
               <h1 className="text-sm md:text-base font-bold tracking-wider uppercase text-white/95 flex items-center gap-2">
-                Transition Matrix Lab <span className="text-xs text-lume-primary font-normal">// Interactive Preloader ⇄ Bento Simulation</span>
+                Transition Matrix Lab <span className="text-xs text-lume-primary font-normal">{"// Interactive Preloader ⇄ Bento Simulation"}</span>
               </h1>
               <p className="text-[10px] text-white/40 tracking-widest uppercase">Lume-Glass Cinematic Engine // R3F + GSAP Choreography</p>
             </div>

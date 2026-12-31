@@ -1,5 +1,12 @@
+import type { Metadata } from "next"
 import { getPortfolioContent } from "@/lib/content/portfolio"
 import { ExperienceSpellbook } from "@/components/experience/ExperienceSpellbook"
+
+export const metadata: Metadata = {
+  title: "Experience",
+  description:
+    "Interactive experience spellbook covering software engineering internships, enterprise migrations, and application support roles.",
+}
 
 export const revalidate = 3600
 

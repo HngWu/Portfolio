@@ -85,10 +85,10 @@ export async function login(formData: FormData): Promise<LoginState | never> {
     updateAdminUserLockoutDb(user.id, newFailedCount, newLockoutUntil)
 
     if (newLockoutUntil) {
-      return { error: "Too many failed attempts. Account locked for 15 minutes." }
+      return { error: "Too many failed attempts. Account temporarily locked. Please try again in 15 minutes." }
     }
 
-    return { error: `Invalid email or password. (${MAX_FAILED_ATTEMPTS - newFailedCount} attempts remaining)` }
+    return { error: "Invalid email or password." }
   }
 
   // Password valid - reset failed attempts

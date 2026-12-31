@@ -26,7 +26,7 @@ describe("Education Milestone Transitions & University Level Detection", () => {
     caption: "Early STEM foundation and math distinction.",
     gpa: "251",
     honours: "Top in Cohort in Mathematics",
-    thumbnail: "/images/education/peiying-primary.jpg",
+    thumbnail: "/images/education/peiying-primary.webp",
     city: "Yishun",
     country: "Singapore",
   }
@@ -58,7 +58,7 @@ describe("Education Milestone Transitions & University Level Detection", () => {
     caption: "Graduated with Merit and Gold Medalist recognition.",
     gpa: "3.91",
     honours: "Gold Medalist & Tertiary Award",
-    thumbnail: "/images/education/nanyang-polytechnic.jpg",
+    thumbnail: "/images/education/nanyang-polytechnic.webp",
     city: "Ang Mo Kio",
     country: "Singapore",
   }
@@ -75,7 +75,7 @@ describe("Education Milestone Transitions & University Level Detection", () => {
     caption: "Incoming Computer Science undergraduate.",
     gpa: "-",
     honours: "Direct Honours Track",
-    thumbnail: "/images/education/national-university-singapore.jpg",
+    thumbnail: "/images/education/national-university-singapore.webp",
     city: "Kent Ridge",
     country: "Singapore",
   }

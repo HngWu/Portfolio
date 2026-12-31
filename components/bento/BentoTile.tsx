@@ -11,6 +11,7 @@ import { useHoverStore } from "@/store/useHoverStore"
 import { useThemeStore } from "@/store/useThemeStore"
 import { usePerformanceStore } from "@/store/usePerformanceStore"
 import { getThemeAccentStyle } from "@/lib/apply-theme"
+import { sanitizeHref } from "@/lib/utils/safe-url"
 import { motion, useReducedMotion } from "framer-motion"
 
 interface BentoTileProps {
@@ -153,26 +154,26 @@ export function BentoTile({
   }, [id])
 
   const spanClass = getSizeClasses(size, canExpand && isDeepDive && !dynamicRows, forceMobile)
-  const isClickable = !!href && !sortableProps && !isDragging
-  const hasMobileDetailsHint = isClickable && !href?.startsWith("http")
+  const safeHref = href ? sanitizeHref(href) : undefined
+  const isClickable = !!safeHref && !sortableProps && !isDragging
+  const hasMobileDetailsHint = isClickable && !safeHref?.startsWith("http")
 
   const handleClick = (event?: React.MouseEvent<HTMLElement>) => {
-    if (isClickable && href) {
-      if (href.startsWith("http") || href.startsWith("mailto:")) {
-        window.open(href, "_blank", "noopener,noreferrer")
+    if (isClickable && safeHref) {
+      if (safeHref.startsWith("http") || safeHref.startsWith("mailto:") || safeHref.startsWith("tel:")) {
+        window.open(safeHref, "_blank", "noopener,noreferrer")
       } else {
         const originEl = event?.currentTarget.closest("[data-id]")
-        navigateWithTransition(href, originEl)
-      }
-    }
+        navigateWithTransition(safeHref, originEl)
+      }    }
   }
 
   const renderStretchedNavLink = (activeFace: boolean) => {
-    if (!isClickable || !href) return null
-    const isExternal = href.startsWith("http") || href.startsWith("mailto:")
+    if (!isClickable || !safeHref) return null
+    const isExternal = safeHref.startsWith("http") || safeHref.startsWith("mailto:") || safeHref.startsWith("tel:")
     return (
       <a
-        href={href}
+        href={safeHref}
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noopener noreferrer" : undefined}
         tabIndex={activeFace ? 0 : -1}

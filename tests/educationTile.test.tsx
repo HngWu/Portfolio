@@ -82,9 +82,8 @@ describe("EducationTile", () => {
     // Academic level badge
     expect(badgeSpan.props.className).toContain("font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider")
 
-    // Controls & Counter
-    const [counterSpan, buttonsWrapper] = React.Children.toArray(controlsGroup.props.children) as React.ReactElement<any>[]
-    expect(counterSpan.props.children).toEqual(["01", "/", "04"])
+    // Controls (hex dots replaced legacy 01/04 counter)
+    const [buttonsWrapper] = React.Children.toArray(controlsGroup.props.children) as React.ReactElement<any>[]
     const [prevBtn, , nextBtn] = React.Children.toArray(buttonsWrapper.props.children) as React.ReactElement<any>[]
     expect(typeof prevBtn.props.onClick).toBe("function")
     expect(typeof nextBtn.props.onClick).toBe("function")
@@ -115,15 +114,15 @@ describe("EducationTile", () => {
     const qpContent = lastBentoTileProps.children as React.ReactElement<any>
     expect(React.isValidElement(qpContent)).toBe(true)
 
-    // Quick Pitch header badge has blue theme
+    // Quick Pitch header badge uses mode-aware theme tokens
     const [headerDiv] = React.Children.toArray(qpContent.props.children) as React.ReactElement<any>[]
     const [titleGroup] = React.Children.toArray(headerDiv.props.children) as React.ReactElement<any>[]
     const [labelSpan, badgeSpan] = React.Children.toArray(titleGroup.props.children) as React.ReactElement<any>[]
 
     const [gradCapIcon] = React.Children.toArray(labelSpan.props.children) as React.ReactElement<any>[]
-    expect(gradCapIcon.props.className).toContain("text-[#4A8FFF]")
-    expect(badgeSpan.props.className).toContain("text-[#4A8FFF]")
-    expect(badgeSpan.props.className).toContain("bg-blue-500/10")
+    expect(gradCapIcon.props.className).toContain("text-[var(--mode-secondary-amethyst)]")
+    expect(badgeSpan.props.className).toContain("text-mode-accent-bright")
+    expect(badgeSpan.props.className).toContain("bg-mode-accent/10")
 
     // Quick Pitch heading typography
     expect(html).toContain("font-display text-xl sm:text-xl md:text-2xl font-medium text-white/90 tracking-tight mb-1 line-clamp-2 leading-tight")

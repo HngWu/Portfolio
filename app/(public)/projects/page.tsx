@@ -1,11 +1,12 @@
 import { DetailShell } from "@/components/detail/DetailShell"
 import { getInitialProjectItems, enrichProjectsWithLiveGitHub } from "@/lib/projects/data"
 import { Infinite3DCarousel } from "@/components/projects/Infinite3DCarousel"
+import { sanitizeHref } from "@/lib/utils/safe-url"
 
 export const revalidate = 3600
 
 export const metadata = {
-  title: "Projects Showcase | HngWu",
+  title: "Projects Showcase",
   description:
     "Explore an infinite 3D carousel of open-source projects, real-time architectures, and full-stack systems built by HngWu.",
 }
@@ -38,14 +39,31 @@ export default async function ProjectsPage() {
                 <div className="mt-2 flex gap-4 text-xs font-mono text-white/50">
                   <span>Language: {p.language}</span>
                   <span>Status: {p.status}</span>
-                  {p.githubUrl && <a href={p.githubUrl} className="underline">Repository</a>}
-                  {p.liveUrl && <a href={p.liveUrl} className="underline">Live Demo</a>}
+                  {sanitizeHref(p.githubUrl) && <a href={sanitizeHref(p.githubUrl)} target="_blank" rel="noopener noreferrer" className="underline">Repository</a>}
+                  {sanitizeHref(p.liveUrl) && <a href={sanitizeHref(p.liveUrl)} target="_blank" rel="noopener noreferrer" className="underline">Live Demo</a>}
                 </div>
               </li>
             ))}
           </ul>
         </section>
       </noscript>
+
+      <section aria-label="All projects directory" className="sr-only">
+        <h2>All Projects</h2>
+        <ul>
+          {projects.map((p) => {
+            const safeGithub = sanitizeHref(p.githubUrl)
+            const safeLive = sanitizeHref(p.liveUrl)
+            return (
+              <li key={`sr-${p.id}`}>
+                <a href={`/projects/${p.slug}`}>{p.name}</a> — {p.description}
+                {safeGithub && <a href={safeGithub} target="_blank" rel="noopener noreferrer">Repository</a>}
+                {safeLive && <a href={safeLive} target="_blank" rel="noopener noreferrer">Live Demo</a>}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
 
       {/* Interactive 3D GitHub Carousel */}
       <Infinite3DCarousel initialProjects={projects} />

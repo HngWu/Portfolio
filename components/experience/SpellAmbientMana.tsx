@@ -13,11 +13,11 @@ interface Particle {
 }
 
 export function SpellAmbientMana() {
-  const [mounted, setMounted] = React.useState(false)
-
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
+  const mounted = React.useSyncExternalStore(
+    React.useCallback(() => () => {}, []),
+    () => true,
+    () => false
+  )
 
   const particles = React.useMemo<Particle[]>(() => {
     return Array.from({ length: 18 }, (_, i) => ({

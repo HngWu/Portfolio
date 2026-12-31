@@ -17,9 +17,34 @@ export interface CvPdfViewportProps {
   pdfUrl?: string
 }
 
+interface PdfViewport {
+  width: number
+  height: number
+}
+
+interface PdfRenderTask {
+  promise: Promise<void>
+  cancel: () => void
+}
+
+interface PdfPageProxy {
+  getViewport: (params: { scale: number }) => PdfViewport
+  render: (params: { canvasContext: CanvasRenderingContext2D; viewport: PdfViewport }) => PdfRenderTask
+}
+
+interface PdfDocumentProxy {
+  numPages: number
+  getPage: (pageNum: number) => Promise<PdfPageProxy>
+}
+
+interface PdfJsLib {
+  GlobalWorkerOptions: { workerSrc: string }
+  getDocument: (url: string) => { promise: Promise<PdfDocumentProxy> }
+}
+
 declare global {
   interface Window {
-    pdfjsLib?: any
+    pdfjsLib?: PdfJsLib
   }
 }
 
@@ -51,8 +76,8 @@ export function CvPdfViewport({
   const lastTapRef = React.useRef<number>(0)
   const touchStartPosRef = React.useRef<{ x: number; y: number } | null>(null)
 
-  const pdfDocRef = React.useRef<any>(null)
-  const renderTasksRef = React.useRef<Map<number, any>>(new Map())
+  const pdfDocRef = React.useRef<PdfDocumentProxy | null>(null)
+  const renderTasksRef = React.useRef<Map<number, PdfRenderTask>>(new Map())
 
   // Track scroll container width for responsive fit-to-width base sizing
   React.useEffect(() => {
@@ -93,14 +118,17 @@ export function CvPdfViewport({
     const loadPdfJs = async () => {
       if (window.pdfjsLib) return window.pdfjsLib
 
-      return new Promise<any>((resolve, reject) => {
+      return new Promise<PdfJsLib>((resolve, reject) => {
         const existing = document.getElementById("pdfjs-local-script")
         if (existing) {
           if (window.pdfjsLib) {
             resolve(window.pdfjsLib)
             return
           }
-          existing.addEventListener("load", () => resolve(window.pdfjsLib))
+          existing.addEventListener("load", () => {
+            if (window.pdfjsLib) resolve(window.pdfjsLib)
+            else reject(new Error("pdfjsLib not available"))
+          })
           existing.addEventListener("error", reject)
           return
         }
@@ -137,8 +165,6 @@ export function CvPdfViewport({
         document.head.appendChild(script)
       })
     }
-
-    setLoading(true)
 
     loadPdfJs()
       .then(async (pdfjs) => {
@@ -243,8 +269,8 @@ export function CvPdfViewport({
           await renderTask.promise
           renderTasksRef.current.delete(pageNum)
         }
-      } catch (err: any) {
-        if (err?.name !== "RenderingCancelledException") {
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name !== "RenderingCancelledException") {
           console.warn(`Error rendering page ${pageNum}:`, err)
         }
       }
@@ -376,8 +402,9 @@ export function CvPdfViewport({
 
   const handleReload = () => {
     if (canvasContainerRef.current) {
-      canvasContainerRef.current.innerHTML = ""
+      canvasContainerRef.current.replaceChildren()
     }
+    setLoading(true)
     setReloadCounter((prev) => prev + 1)
   }
 

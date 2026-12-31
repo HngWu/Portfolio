@@ -28,17 +28,21 @@ function AmbientMagneticDust({ modeProgress, isIgnited }: { modeProgress: number
   const [positions, phases] = useMemo(() => {
     const pos = new Float32Array(count * 3)
     const ph = new Float32Array(count * 3)
+    const seeded = (n: number) => {
+      const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453
+      return s - Math.floor(s)
+    }
     for (let i = 0; i < count; i++) {
-      const theta = Math.random() * Math.PI * 2
-      const phi = (Math.random() - 0.5) * Math.PI
-      const r = 1.4 + Math.random() * 2.2
+      const theta = seeded(i * 6 + 1) * Math.PI * 2
+      const phi = (seeded(i * 6 + 2) - 0.5) * Math.PI
+      const r = 1.4 + seeded(i * 6 + 3) * 2.2
       pos[i * 3] = r * Math.cos(phi) * Math.cos(theta)
       pos[i * 3 + 1] = r * Math.sin(phi)
       pos[i * 3 + 2] = r * Math.cos(phi) * Math.sin(theta)
 
-      ph[i * 3] = Math.random() * Math.PI * 2
-      ph[i * 3 + 1] = 0.5 + Math.random() * 1.5
-      ph[i * 3 + 2] = (Math.random() - 0.5) * 0.02
+      ph[i * 3] = seeded(i * 6 + 4) * Math.PI * 2
+      ph[i * 3 + 1] = 0.5 + seeded(i * 6 + 5) * 1.5
+      ph[i * 3 + 2] = (seeded(i * 6 + 6) - 0.5) * 0.02
     }
     return [pos, ph]
   }, [count])
