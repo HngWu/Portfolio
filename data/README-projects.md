@@ -7,7 +7,7 @@ This file is the single source of truth for the interactive 3D Projects Showcase
 ```json
 {
   "username": "HngWu",
-  "featuredOrder": ["triviaduel", "secure-asset", "lumeglass-portfolio"],
+  "featuredOrder": ["triviaduel", "secure-asset", "portfolio"],
   "projects": [
     {
       "id": "unique-id",

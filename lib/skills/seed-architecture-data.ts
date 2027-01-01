@@ -95,7 +95,7 @@ export const SEED_SKILLS_ARCHITECTURE: SkillsArchitectureDataset = {
     { id: "react-19", name: "React 19", category: "Frameworks", shortSummary: "Server/Client Component split, hooks, and accessible interactive UIs." },
     { id: "tailwind-v4", name: "Tailwind CSS v4", category: "Frameworks", shortSummary: "@theme inline animations, CSS custom properties, and responsive grid layout." },
     { id: "zustand", name: "Zustand", category: "Frameworks", shortSummary: "Modular per-feature stores (mode, theme, performance, nav, telemetry, canvas)." },
-    { id: "base-ui-shadcn", name: "Base UI / shadcn", category: "Frameworks", shortSummary: "Composable accessible primitives styled with Lume-Glass tokens." },
+    { id: "base-ui-shadcn", name: "Base UI / shadcn", category: "Frameworks", shortSummary: "Composable accessible primitives styled with Obsidian Glass tokens." },
     { id: "three-r3f", name: "Three.js / R3F", category: "Graphics & Motion", shortSummary: "Hero 3D HexCore, bloom postprocessing, and /about Mechanical Deity WebGL scene." },
     { id: "canvas-2d", name: "HTML5 2D Canvas", category: "Graphics & Motion", shortSummary: "15-layer ambient background and boot/mode/route transition renderers." },
     { id: "gsap", name: "GSAP", category: "Graphics & Motion", shortSummary: "Radial bento entrance wave, page-shell reveals, and 3D timelines." },
@@ -276,7 +276,7 @@ export const SEED_SKILLS_ARCHITECTURE: SkillsArchitectureDataset = {
       summary: "Full-screen 100dvh Figma-style architecture workbench exploring real site judgments and skills.",
       judgment: {
         decision: "Build a custom hybrid HTML-cards + orthogonal SVG connector canvas instead of adopting React Flow.",
-        rationale: "This is a curated read-only map needing native Lume-Glass styling, crisp SSR/Bun testing, deterministic frame layouts, and zero extra bundle weight.",
+        rationale: "This is a curated read-only map needing native glassmorphic styling, crisp SSR/Bun testing, deterministic frame layouts, and zero extra bundle weight.",
         tradeoffs: [
           "Freeform drag-rewiring of nodes is intentionally unsupported; layout stays deterministic via coordinates.",
           "Custom pan/zoom/minimap math must be maintained in-house.",
@@ -365,7 +365,7 @@ export const SEED_SKILLS_ARCHITECTURE: SkillsArchitectureDataset = {
         ],
         alternatives: [
           { option: "CSS-only View Transitions everywhere", reason: "Browser support and 3D/custom wipe fidelity vary too widely across engines." },
-          { option: "No transitions (instant swaps)", reason: "Feels abrupt alongside the cinematic Lume-Glass design system." },
+          { option: "No transitions (instant swaps)", reason: "Feels abrupt alongside the cinematic Obsidian Glass design system." },
         ],
         revisitWhen: "Native cross-document View Transitions achieve uniform fidelity and GPU smoothness across Safari, Firefox, and Chromium.",
       },

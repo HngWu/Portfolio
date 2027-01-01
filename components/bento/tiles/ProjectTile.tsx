@@ -48,8 +48,8 @@ const DEFAULT_PROJECT_ITEMS: ProjectItem[] = [
     notes: "Supports LSB, DCT, and EXIF embedding layers. Features deep-scan integrity authentication and verifiable digital signatures. Architected as an npm monorepo."
   },
   {
-    id: "lumeglass-portfolio",
-    name: "LumeGlass Portfolio",
+    id: "portfolio",
+    name: "Interactive Bento Portfolio",
     description: "Cinematic, dark minimalist portfolio showing modern animations and 3D visual elements.",
     techStack: ["Next.js 16", "Tailwind CSS v4", "React Three Fiber", "GSAP"],
     category: "Creative Engineering",

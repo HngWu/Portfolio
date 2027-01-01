@@ -1,5 +1,5 @@
 # Portfolio — Design System & Specification
-> **Lume-Glass** · Dark Minimalist · Cinematic UX · Modular Architecture  
+> **Obsidian Glass** · Dark Minimalist · Cinematic UX · Modular Architecture  
 > **Dual Viewing Modes**: Quick-Pitch (Velocity & Impact) & Deep Dive (Architectural Depth & Rigor)
 
 ---
@@ -8,7 +8,7 @@
 
 | Principle | Expression |
 |---|---|
-| **Lume-Glass** | Every surface is a pane of glass — layered translucency, sub-surface noise, and light bleeding through chamfered edges. |
+| **Obsidian Glass** | Every surface is a pane of glass — layered translucency, sub-surface noise, and light bleeding through chamfered edges. |
 | **Dual-Mode Ergonomics** | Tailored to two distinct audiences: Quick-Pitch for 30–60s executive scanning; Deep Dive for 5–15m architectural immersion. |
 | **Negative Space as Signal** | Emptiness is intentional breathing room; it frames critical metrics and prevents visual fatigue. |
 | **Motion with Purpose** | Nothing moves without reason; every animation communicates state, hierarchy, or spatial continuity. |
@@ -250,6 +250,18 @@
 - **Deep Dive Mode**:
   - Unfolds into the **Modular Case Study Panel** with problem framing, system architecture, key trade-offs, and quantified retrospective.
 
+### 5.4 Bento Tile Category Tags, Spacing & Mobile Ergonomics
+- **Unified Category Tag (`TileCategoryTag.tsx`)**:
+  - Frosted pill badge (`h-5 px-2.5 rounded-full`, `bg-mode-accent/[0.08]`, `border-mode-accent/25`, `backdrop-blur-sm`, `shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`) with a glowing indicator dot (`size-1`, `bg-mode-accent-bright`) and `font-mono text-[9.5px] uppercase tracking-[0.08em] truncate` label.
+  - Displayed beside header labels on `sm+` viewports in `ExperienceTile.tsx`, `EducationTile.tsx`, and `ProjectTile.tsx`.
+- **Carousel Tile Padding & Hover Cue**:
+  - `ExperienceTile.tsx`, `EducationTile.tsx`, and `ProjectTile.tsx` use standardized `p-4 sm:p-5 md:p-5` tile padding, `mb-1.5` header spacing (desktop), `pt-2` footer divider rhythm, and a `View Details →` slide-in hover reveal (`opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0`).
+- **Experience Tile Mobile Ergonomics (`ExperienceTile.tsx`)**:
+  - Preserves the `4x5` mobile grid footprint (`row-span-6` Quick-Pitch / `row-span-7` Deep Dive) while tuning mobile typography and vertical rhythm: role heading `text-[26px] sm:text-2xl`, company/date `text-[13px] mb-3.5 sm:mb-2.5`, highlight points `text-xs sm:text-[13px] leading-relaxed sm:leading-snug` with `space-y-3 sm:space-y-2 pb-2 sm:pb-1` and `p-1.5 sm:p-1` icon containers, and `pt-3 sm:pt-2` footer spacing.
+  - Uses `RoleHeading` (`ResizeObserver` single-line width check against an invisible measurement span) to compact `"IT Application Support Engineer"` to `"App Support Engineer"` whenever the full title cannot fit on one line in the tile, while preserving the full title in `title` and on `/experience`.
+- **Hero Tile Scale (`HeroTile.tsx`)**:
+  - Headline `h1` scales from `text-[26px]` to `lg:text-[42px]` in Quick-Pitch (`text-[23px]` to `lg:text-[40px]` in Deep Dive), with description copy at `text-sm xs:text-[15px] sm:text-base md:text-[17px]`.
+
 ---
 
 ## 6. Arcane Experience Spellbook System (`components/experience/`)
@@ -330,4 +342,4 @@ Dashboard:  System Health Command Center (/admin)
 
 ---
 
-*This document is the single source of truth for the Lume-Glass design system.*
+*This document is the single source of truth for the Obsidian Glass design system.*

@@ -38,7 +38,7 @@ function MapSkeletonOverlay() {
       transition={{ duration: 0.45, ease: SMOOTH_EASE }}
       className="absolute inset-0 z-[5] bg-[#050505] overflow-hidden flex flex-col items-center justify-center pointer-events-none"
     >
-      {/* Animated Subtle Grid Lines matching Lume-Glass theme */}
+      {/* Animated Subtle Grid Lines matching Obsidian Glass theme */}
       <div className="absolute inset-0 opacity-20 bg-[radial-gradient(var(--lume-primary)_1px,transparent_1px)] [background-size:24px_24px]" />
 
       {/* Shimmer Pulse Auras */}

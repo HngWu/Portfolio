@@ -1,4 +1,4 @@
-# Lume-Glass Portfolio
+# Portfolio
 
 A Next.js 16 portfolio featuring a 12-column Bento grid, interactive 3D HexCore artifact, Quick-Pitch / Deep Dive dual view modes, interactive experience spellbook, Singapore education atlas, CV vault, and a protected `/admin` CMS backed by SQLite (with optional Supabase mirroring).
 

@@ -1,6 +1,6 @@
-# Lume-Glass Portfolio - Project Roadmap & Checklist
+# Portfolio - Project Roadmap & Checklist
 
-This document tracks completed features, system architecture status, technical debt resolution, and upcoming milestones for the Lume-Glass Portfolio ecosystem.
+This document tracks completed features, system architecture status, technical debt resolution, and upcoming milestones for the Portfolio ecosystem.
 
 ---
 
@@ -21,17 +21,18 @@ This document tracks completed features, system architecture status, technical d
 - [x] **Interactive Terminal Tile** (`TerminalTile.tsx`, decomposed into `lib/cli/terminalCommands.ts`, `TerminalHeader.tsx`, `TerminalHistory.tsx`)
 - [x] **Hero 3D HexCore Artifact** (3x3 Rubik's Cube shell with 54 pyramids, Runic dust streams, lightning arcs, spell bridge)
 - [x] **Feature Bento Tiles**:
-  - [x] `HeroTile.tsx`
+  - [x] `TileCategoryTag.tsx` (unified frosted category pill badge for `ExperienceTile`, `EducationTile`, and `ProjectTile`)
+  - [x] `HeroTile.tsx` (upgraded headline and description typography scale)
   - [x] `ContactTile.tsx`
-  - [x] `ExperienceTile.tsx`
+  - [x] `ExperienceTile.tsx` (mobile typography/spacing balance, `View Details →` hover cue, `RoleHeading` single-line overflow compaction)
     - [x] `ExperienceSpellbook.tsx` (3D/2D arcane spellbook with leaf page-turn engine)
     - [x] `SpellPageSpread.tsx` & `PageFlipLeaf.tsx` (dual-face 3D perspective flip physics)
     - [x] `BookCoverFace.tsx` & `BookBackCoverFace.tsx` (gold runic filigree & crests)
     - [x] `SpellOpeningFlourish.tsx` & `SpellAmbientMana.tsx` (mana particle bursts)
     - [x] Handcrafted Career Spells (`lib/content/experienceSpells.ts` for DBS Bank & TTP)
     - [x] Spatial Audio System (`lib/experience/bookAudio.ts` with book open & page flip SFX)
-  - [x] `EducationTile.tsx`
-  - [x] `ProjectTile.tsx`
+  - [x] `EducationTile.tsx` (unified `TileCategoryTag`, `p-4 sm:p-5` padding, `View Details →` hover cue)
+  - [x] `ProjectTile.tsx` (unified `TileCategoryTag`, `p-4 sm:p-5` padding, `View Details →` hover cue)
   - [x] `SkillsTile.tsx`
   - [x] `AwardTile.tsx`
   - [x] `StatTile.tsx`

@@ -294,7 +294,7 @@ export function CommandPalette({ initialContent }: { initialContent?: SearchResu
             aria-hidden="true"
           />
 
-          {/* Lume-Glass Palette Card */}
+          {/* Obsidian Glass Palette Card */}
           <motion.div
             ref={dialogRef}
             initial={{ opacity: 0, scale: 0.96, y: -12 }}

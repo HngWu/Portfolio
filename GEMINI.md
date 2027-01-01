@@ -1,6 +1,6 @@
-# Project Instructions: Lume-Glass Portfolio
+# Project Instructions: Portfolio
 
-This file contains the foundational mandates, architectural patterns, and development workflows for the Lume-Glass Portfolio project.
+This file contains the foundational mandates, architectural patterns, and development workflows for the Portfolio project.
 
 ---
 
@@ -25,6 +25,7 @@ This file contains the foundational mandates, architectural patterns, and develo
     - View Mode conditional rendering (Quick-Pitch vs Deep Dive).
     - Page transition triggers.
 - **Sizes**: Use `getSizeClasses` in `lib/utils.ts`. Supported sizes include standard (1x1, 2x2) and specialized (4x5 Mega Tile).
+- **Tile Header Tags**: Use `TileCategoryTag` (`components/bento/tiles/TileCategoryTag.tsx`) for unified frosted category pill badges across carousel tiles (`ExperienceTile`, `EducationTile`, `ProjectTile`).
 - **Arcane Experience Spellbook**: The Experience tile expands in Deep Dive mode into an interactive 3D/2D arcane spellbook (`components/experience/ExperienceSpellbook.tsx`) with realistic leaf page turns, audio cues, and handcrafted career spells (`lib/content/experienceSpells.ts`).
 
 ### 1.4 View Mode Logic
@@ -36,7 +37,7 @@ This file contains the foundational mandates, architectural patterns, and develo
 
 ## 2. Design & Visual Standards
 
-### 2.1 The "Lume-Glass" Aesthetic
+### 2.1 The "Obsidian Glass" Aesthetic
 - **Surfaces**: Every card is a `GlassCard.tsx`. Use `backdrop-blur-md` and `bg-white/5`.
 - **Glows**: Accent colors (`--lume-primary`, etc.) should be used sparingly as edge glows or hover triggers.
 - **Spacing**: Maintain symmetric divider spacing (typically `mt-6 pt-6`) in tile footers.
@@ -72,4 +73,4 @@ This file contains the foundational mandates, architectural patterns, and develo
 - **MEMORY.md**: (Private) Local setup and environment-specific notes.
 
 ---
-*Follow these rules strictly to maintain the cinematic integrity and technical rigor of the Lume-Glass ecosystem.*
+*Follow these rules strictly to maintain the cinematic integrity and technical rigor of the Portfolio ecosystem.*

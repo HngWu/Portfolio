@@ -15,7 +15,7 @@ describe("UI/UX Optimization Regressions", () => {
     const { resolveProjectSlug } = await import("@/lib/content/utils")
     expect(resolveProjectSlug("TriviaDuel")).toBe("trivia-duel")
     expect(resolveProjectSlug("SecureAsset")).toBe("secure-asset")
-    expect(resolveProjectSlug("LumeGlass Portfolio")).toBe("portfolio")
+    expect(resolveProjectSlug("Interactive Bento Portfolio")).toBe("portfolio")
     expect(resolveProjectSlug("Custom Admin App")).toBe("custom-admin-app")
   })
 
@@ -46,7 +46,7 @@ describe("UI/UX Optimization Regressions", () => {
     const { SEED_SKILLS_ARCHITECTURE } = await import("@/lib/skills/seed-architecture-data")
     const serialized = JSON.stringify(SEED_SKILLS_ARCHITECTURE)
     expect(serialized).not.toContain("/projects/triviaduel")
-    expect(serialized).not.toContain("/projects/lumeglassportfolio")
+    expect(serialized).not.toContain("/projects/interactivebentoportfolio")
   })
 
   it("categorizes DevOps and AI technologies separately from Databases in terminalCommands", async () => {

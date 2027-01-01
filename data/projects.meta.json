@@ -3,7 +3,7 @@
   "featuredOrder": [
     "triviaduel",
     "secure-asset",
-    "lumeglass-portfolio"
+    "portfolio"
   ],
   "projects": [
     {
@@ -49,9 +49,9 @@
       }
     },
     {
-      "id": "lumeglass-portfolio",
+      "id": "portfolio",
       "slug": "portfolio",
-      "name": "LumeGlass Portfolio",
+      "name": "Interactive Bento Portfolio",
       "repo": "HngWu/Portfolio",
       "status": "In progress",
       "language": "TypeScript",
@@ -63,7 +63,7 @@
       "topics": ["creative-development", "webgl", "threejs", "gsap", "turbopack"],
       "caseStudy": {
         "problem": "Standard developer portfolios are static, template-driven, and lack authentic technical personality, tactile micro-interactions, and cinematic depth.",
-        "approach": "Composed the LumeGlass system: a 54-pyramid Rubik HexCore in React Three Fiber, realistic 3D paper leaf physics with synthesised Web Audio API, and an infinite 3D project carousel with inertia physics.",
+        "approach": "Composed an interactive glassmorphic system: a 54-pyramid Rubik HexCore in React Three Fiber, realistic 3D paper leaf physics with synthesised Web Audio API, and an infinite 3D project carousel with inertia physics.",
         "keyTechnicalDecision": "Used CSS masking with compiled Tailwind v4 theme variables to drive GPU-accelerated neon border beams, keeping all animated borders off the main thread layout pipeline.",
         "result": "Consistent 60fps on mid-range devices with full keyboard accessibility, zero-JS HTML crawlability for SEO, and Supabase JSONB modularity for content management.",
         "whatIdDoDifferently": "Implement custom GLSL post-processing chromatic aberration shaders on carousel drag inertia spikes."

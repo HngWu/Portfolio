@@ -130,7 +130,7 @@ export default function AboutPage() {
 
             <div className="hidden md:flex flex-col items-end text-right font-mono text-xs text-white/50 space-y-1">
               <span>COORDINATES: 1.3521° N, 103.8198° E (SGP)</span>
-              <span>SYSTEM CHASSIS: LUME-GLASS V4.2</span>
+              <span>SYSTEM CHASSIS: OBSIDIAN GLASS V4.2</span>
               <span>STATUS: SINGULARITY NOMINAL</span>
             </div>
           </div>
@@ -155,7 +155,7 @@ export default function AboutPage() {
       </section>
 
       {/* ──────────────────────────────────────────────────────────── */}
-      {/* SECTION 2: Structured Lume-Glass Bento Grid                 */}
+      {/* SECTION 2: Structured Obsidian Glass Bento Grid            */}
       {/* ──────────────────────────────────────────────────────────── */}
       <section
         id="sanctum-grid"

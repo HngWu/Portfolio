@@ -637,7 +637,7 @@ html[data-mode="deep"] body {
   pointer-events: none;
 }
 
-/* === Lume-Glass Custom Scrollbar UI === */
+/* === Obsidian Glass Custom Scrollbar UI === */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
