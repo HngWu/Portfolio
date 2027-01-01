@@ -10,6 +10,7 @@ import { parseTileDeepDive, type ProjectContent, type ProjectItem } from "@/lib/
 import type { Json } from "@/types/supabase"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
 import { getTabGlyph } from "@/lib/tiles/tabCounter"
+import { TileCategoryTag } from "./TileCategoryTag"
 
 interface ProjectTileProps {
   id: string
@@ -189,15 +190,12 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
   const renderFace = (isDeep: boolean) => {
     const currentTypo = isDeep ? deepTypo : typo
     const accentIconClass = isDeep ? "text-mode-accent-bright" : "text-[var(--mode-secondary-amethyst)]"
-    const badgeClass = isDeep
-      ? "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] shrink"
-      : "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] shrink"
     const headingClass = isDeep
-      ? cn(deepTypo.heading, "font-mono tracking-tight font-bold text-lg sm:text-xl md:text-xl text-white/90 line-clamp-1 leading-tight mb-1")
-      : "font-display text-lg sm:text-xl font-medium text-white/90 tracking-tight mb-1 line-clamp-1 leading-tight"
+      ? cn(deepTypo.heading, "font-mono tracking-tight font-bold text-lg sm:text-xl md:text-xl text-white/90 line-clamp-1 leading-tight mb-0.5")
+      : "font-display text-lg sm:text-xl font-medium text-white/90 tracking-tight mb-0.5 line-clamp-1 leading-tight"
     const bodyClass = isDeep
-      ? cn(deepTypo.body, "font-mono text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-relaxed mb-0")
-      : cn(typo.body, "text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-relaxed mb-0")
+      ? cn(deepTypo.body, "font-mono text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-snug mt-1 mb-0")
+      : cn(typo.body, "text-white/60 text-xs sm:text-sm font-normal line-clamp-2 leading-snug mt-1 mb-0")
     return (
       <div
         role="region"
@@ -207,23 +205,13 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
         className="relative flex flex-col h-full w-full outline-none focus-visible:ring-1 focus-visible:ring-mode-accent rounded-xl"
       >
         {/* Top Header with Category badge and Desktop Controls */}
-        <div className="flex items-center justify-between mb-2 shrink-0 relative z-30">
-          <div className="flex items-center gap-2 min-w-0 shrink">
+        <div className="flex items-center justify-between gap-3 mb-1.5 shrink-0 relative z-30 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <span className={cn(currentTypo.meta, "text-white/40 uppercase tracking-widest flex items-center gap-1.5 shrink-0")}>
               <FolderGit2 className={cn(currentTypo.icon, accentIconClass)} aria-hidden="true" />
               Projects
             </span>
-            {activeItem.category && (
-              <span
-                title={activeItem.category}
-                className={cn("hidden sm:inline-flex", badgeClass)}
-              >
-                {activeItem.category}
-              </span>
-            )}
-            <span className="shrink-0 border-l border-white/10 pl-2 font-mono text-[9px] sm:text-[10px] text-white/40">
-              {activeItem.year || "2025"}
-            </span>
+            <TileCategoryTag label={activeItem.category} />
           </div>
 
           {/* Desktop Controls */}
@@ -318,7 +306,7 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
               </div>
 
               {/* Bottom Bar: project counter left, View Details right */}
-              <div className="mt-auto pt-2.5 flex items-center justify-between gap-1.5 border-t border-white/5 select-none shrink-0">
+              <div className="mt-auto pt-2 flex items-center justify-between gap-1.5 border-t border-white/5 select-none shrink-0">
                 <div className="flex min-w-0 shrink-0 items-center">
                   <div className="md:hidden">{renderMobileActionIndicator(isDeep)}</div>
                   <div
@@ -356,7 +344,7 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
                   </div>
                 </div>
                 <span className="ml-auto whitespace-nowrap text-[9px] font-mono text-white/45 md:hidden">View Details</span>
-                <span className="ml-auto hidden text-[10px] font-mono text-white/40 group-hover:text-mode-accent-bright opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap md:inline-block">
+                <span className="ml-auto hidden text-[10px] font-mono text-white/40 group-hover:text-mode-accent-bright opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 pointer-events-none whitespace-nowrap md:inline-block">
                   View Details →
                 </span>
               </div>
@@ -374,6 +362,7 @@ export function ProjectTile({ id, size, index = 0, content, deepDive, isDragging
       index={index}
       href="/projects"
       glowColor="blue"
+      className="p-4 sm:p-5 md:p-5"
       canDeepDive={true}
       canMorph={false}
       canExpand={false}

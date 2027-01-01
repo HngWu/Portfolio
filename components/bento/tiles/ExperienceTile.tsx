@@ -21,6 +21,7 @@ import type { ExperienceContent, ExperienceItem } from "@/lib/tiles/schemas"
 import { parseTileDeepDive } from "@/lib/tiles/schemas"
 import { getTabGlyph } from "@/lib/tiles/tabCounter"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
+import { TileCategoryTag } from "./TileCategoryTag"
 
 interface ExperienceTileProps {
   id: string
@@ -73,6 +74,62 @@ const DEFAULT_EXPERIENCE_ITEMS: ExperienceItem[] = [
     ]
   }
 ]
+
+const COMPACT_ROLE_LABELS: Record<string, string> = {
+  "it application support engineer": "App Support Engineer",
+}
+
+function RoleHeading({ role, isDeep }: { role: string; isDeep: boolean }) {
+  const headingRef = React.useRef<HTMLHeadingElement>(null)
+  const measureRef = React.useRef<HTMLSpanElement>(null)
+  const [useCompact, setUseCompact] = React.useState(false)
+  const compactLabel = COMPACT_ROLE_LABELS[role.trim().toLowerCase()]
+
+  React.useEffect(() => {
+    const el = headingRef.current
+    const measureEl = measureRef.current
+    if (!el || !measureEl || !compactLabel) return
+
+    const updateFit = () => {
+      const overflows = measureEl.offsetWidth > el.clientWidth + 1
+      setUseCompact(overflows)
+    }
+
+    const observer = new ResizeObserver(updateFit)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [role, isDeep, compactLabel])
+
+  const displayRole = useCompact && compactLabel ? compactLabel : role
+  const typographyClass = cn(
+    isDeep ? "font-mono font-bold" : "font-display font-medium",
+    "text-[26px] sm:text-2xl text-white/95 tracking-tight leading-snug"
+  )
+
+  return (
+    <div className="relative mb-1.5">
+      {compactLabel && (
+        <span
+          ref={measureRef}
+          aria-hidden="true"
+          className={cn(
+            typographyClass,
+            "pointer-events-none invisible absolute left-0 top-0 whitespace-nowrap"
+          )}
+        >
+          {role}
+        </span>
+      )}
+      <h3
+        ref={headingRef}
+        title={role}
+        className={cn(typographyClass, "line-clamp-2")}
+      >
+        {displayRole}
+      </h3>
+    </div>
+  )
+}
 
 export function ExperienceTile({
   id,
@@ -210,27 +267,17 @@ export function ExperienceTile({
     const accentIconClass = isDeep ? "text-mode-accent-bright" : "text-[var(--mode-secondary-amethyst)]"
     const highlights = isDeep ? deepHighlights : quickHighlights
 
-    const roleHeading = isDeep ? (
-      <h3 className="font-mono text-xl sm:text-2xl font-bold text-white/95 tracking-tight mb-1.5 line-clamp-2 leading-snug">
-        {activeItem.role}
-      </h3>
-    ) : (
-      <h3 className="font-display text-xl sm:text-2xl font-medium text-white/95 tracking-tight mb-1.5 line-clamp-2 leading-snug">
-        {activeItem.role}
-      </h3>
-    )
-
     const companyDateClass = isDeep
-      ? "text-mode-accent-bright mb-3 sm:mb-3.5 text-xs sm:text-[13px] font-mono tracking-wide"
-      : "text-white/60 mb-3 sm:mb-3.5 text-xs sm:text-[13px] font-mono tracking-wide"
+      ? "text-mode-accent-bright mb-3.5 sm:mb-2.5 text-[13px] font-mono tracking-wide"
+      : "text-white/60 mb-3.5 sm:mb-2.5 text-[13px] font-mono tracking-wide"
 
     const highlightTextClass = isDeep
-      ? "text-xs sm:text-[13.5px] text-white/80 group-hover/item:text-white/95 transition-colors leading-relaxed line-clamp-2"
-      : "text-xs sm:text-[13.5px] text-white/80 group-hover/item:text-white/95 transition-colors leading-relaxed line-clamp-2"
+      ? "text-xs sm:text-[13px] text-white/80 group-hover/item:text-white/95 transition-colors leading-relaxed sm:leading-snug line-clamp-2"
+      : "text-xs sm:text-[13px] text-white/80 group-hover/item:text-white/95 transition-colors leading-relaxed sm:leading-snug line-clamp-2"
 
     const highlightSpacingClass = isDeep
-      ? "space-y-2.5 sm:space-y-3 overflow-y-auto custom-scrollbar touch-pan-y pr-1"
-      : "space-y-2.5 sm:space-y-3 overflow-y-auto custom-scrollbar touch-pan-y pr-1"
+      ? "space-y-3 sm:space-y-2 overflow-y-auto custom-scrollbar touch-pan-y pr-1 pb-2 sm:pb-1"
+      : "space-y-3 sm:space-y-2 overflow-y-auto custom-scrollbar touch-pan-y pr-1 pb-2 sm:pb-1"
 
     return (
       <div
@@ -239,20 +286,13 @@ export function ExperienceTile({
         className="relative flex flex-col h-full w-full outline-none"
       >
         {/* Top Header with Category badge and Desktop Controls */}
-        <div className="flex items-center justify-between gap-3 mb-1.5 shrink-0 relative z-30 min-w-0">
-          <div className="flex items-center gap-2 min-w-0 shrink">
+        <div className="flex items-center justify-between gap-3 mb-3 sm:mb-1.5 shrink-0 relative z-30 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <span className={cn(currentTypo.meta, "text-white/40 uppercase tracking-widest flex items-center gap-1.5 shrink-0")}>
               <Briefcase className={cn(currentTypo.icon, accentIconClass)} aria-hidden="true" />
               Experience
             </span>
-            {activeItem.category && (
-              <span
-                title={activeItem.category}
-                className="hidden sm:inline-flex font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider truncate whitespace-nowrap max-w-[120px] sm:max-w-[150px] lg:max-w-[180px] shrink"
-              >
-                {activeItem.category}
-              </span>
-            )}
+            <TileCategoryTag label={activeItem.category} />
           </div>
 
           {/* Desktop & Mobile Controls */}
@@ -288,7 +328,7 @@ export function ExperienceTile({
         </div>
 
         {/* 3D Stack Container */}
-        <div className="relative flex-1 w-full min-h-[160px] flex flex-col justify-between pt-0">
+        <div className="relative flex-1 w-full min-h-0 flex flex-col justify-between pt-0">
           {/* Active Card Surface with Framer Motion Drag & Transitions */}
           <AnimatePresence custom={direction} mode="popLayout">
             <motion.div
@@ -335,11 +375,11 @@ export function ExperienceTile({
                   e.preventDefault()
                 }
               }}
-              className="relative z-10 flex flex-col justify-between h-full w-full cursor-grab active:cursor-grabbing touch-pan-y"
+              className="relative z-10 flex flex-col justify-between h-full w-full min-h-0 cursor-grab active:cursor-grabbing touch-pan-y"
             >
-              <div className="pr-0 select-none flex-1 flex flex-col justify-between">
-                <div>
-                  {roleHeading}
+              <div className="pr-0 select-none flex-1 min-h-0 flex flex-col justify-between">
+                <div className="min-h-0 flex flex-col">
+                  <RoleHeading role={activeItem.role} isDeep={isDeep} />
                   <p className={companyDateClass}>
                     {activeItem.company} · {activeItem.date}
                   </p>
@@ -347,11 +387,11 @@ export function ExperienceTile({
                   {/* Highlights List */}
                   <div className={highlightSpacingClass}>
                     {highlights.slice(0, 4).map((highlight, i) => (
-                      <div key={i} className="flex items-start gap-2.5 group/item">
-                        <div className="shrink-0 p-1 mt-0.5 bg-transparent rounded-md border border-white/10 group-hover/item:border-mode-accent/30 transition-colors">
+                      <div key={i} className="flex items-start gap-2.5 sm:gap-2 group/item">
+                        <div className="shrink-0 p-1.5 sm:p-1 mt-0.5 bg-transparent rounded-md border border-white/10 group-hover/item:border-mode-accent/30 transition-colors">
                           {getHighlightIcon(
                             highlight,
-                            "size-3 md:size-3.5 text-mode-accent/70 group-hover/item:text-mode-accent-bright transition-colors"
+                            "size-3.5 text-mode-accent/70 group-hover/item:text-mode-accent-bright transition-colors"
                           )}
                         </div>
                         <span className={highlightTextClass}>
@@ -363,7 +403,7 @@ export function ExperienceTile({
                 </div>
 
                 {/* Role Indicator Glyphs + View Details */}
-                <div className="mt-3 pt-2.5 flex items-center justify-between border-t border-white/5 select-none shrink-0">
+                <div className="mt-auto pt-3 sm:pt-2 flex items-center justify-between gap-1.5 border-t border-white/5 select-none shrink-0">
                   <div
                     className="flex items-center gap-2"
                     onClick={(e) => e.stopPropagation()}
@@ -379,7 +419,7 @@ export function ExperienceTile({
                             goToIndex(idx)
                           }}
                           aria-label={`Go to ${item.company}`}
-                          className="flex items-center justify-center min-w-[24px] min-h-[24px] cursor-pointer"
+                          className="flex items-center justify-center min-w-[20px] min-h-[20px] sm:min-w-[24px] sm:min-h-[24px] cursor-pointer"
                         >
                           <span
                             className={cn(
@@ -395,7 +435,8 @@ export function ExperienceTile({
                       )
                     })}
                   </div>
-                  <span className="hidden md:inline-block text-[10px] font-mono text-white/40 group-hover:text-mode-accent-bright opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap">
+                  <span className="whitespace-nowrap text-[9px] font-mono text-white/45 md:hidden">View Details</span>
+                  <span className="hidden md:inline-block text-[10px] font-mono text-white/40 group-hover:text-mode-accent-bright opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 pointer-events-none whitespace-nowrap">
                     View Details →
                   </span>
                 </div>
@@ -414,6 +455,7 @@ export function ExperienceTile({
       index={index}
       href="/experience"
       glowColor="amber"
+      className="p-4 sm:p-5 md:p-5"
       canDeepDive={true}
       canMorph={false}
       canExpand={false}

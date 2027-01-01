@@ -9,6 +9,7 @@ import { parseTileDeepDive, type EducationContent, type EducationItem } from "@/
 import type { Json } from "@/types/supabase"
 import { motion, AnimatePresence, type PanInfo } from "framer-motion"
 import { getTabGlyph } from "@/lib/tiles/tabCounter"
+import { TileCategoryTag } from "./TileCategoryTag"
 
 interface EducationTileProps {
   id: string
@@ -196,12 +197,9 @@ export function EducationTile({
   const renderFace = (isDeep: boolean) => {
     const currentTypo = isDeep ? deepTypo : typo
     const accentIconClass = isDeep ? "text-mode-accent-bright" : "text-[var(--mode-secondary-amethyst)]"
-    const badgeClass = isDeep
-      ? "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider"
-      : "font-mono text-[9px] px-2 py-0.5 rounded-full bg-mode-accent/10 border border-mode-accent/20 text-mode-accent-bright font-semibold uppercase tracking-wider"
     const headingClass = isDeep
-      ? "font-mono tracking-tight font-bold text-xl sm:text-xl md:text-2xl text-white/90 mb-1 line-clamp-2 leading-tight"
-      : "font-display text-xl sm:text-xl md:text-2xl font-medium text-white/90 tracking-tight mb-1 line-clamp-2 leading-tight"
+      ? "font-mono tracking-tight font-bold text-xl sm:text-xl md:text-2xl text-white/90 mb-0.5 line-clamp-2 leading-tight"
+      : "font-display text-xl sm:text-xl md:text-2xl font-medium text-white/90 tracking-tight mb-0.5 line-clamp-2 leading-tight"
 
     return (
       <div
@@ -212,15 +210,13 @@ export function EducationTile({
         className="relative flex flex-col h-full w-full outline-none focus-visible:ring-1 focus-visible:ring-mode-accent rounded-xl"
       >
         {/* Top Header with Level badge and Desktop Controls */}
-        <div className="flex items-center justify-between mb-2 shrink-0 relative z-30">
-          <div className="flex items-center gap-2">
-            <span className={cn(currentTypo.meta, "text-white/40 uppercase tracking-widest flex items-center gap-1.5")}>
+        <div className="flex items-center justify-between gap-3 mb-1.5 shrink-0 relative z-30 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className={cn(currentTypo.meta, "text-white/40 uppercase tracking-widest flex items-center gap-1.5 shrink-0")}>
               <GraduationCap className={cn(currentTypo.icon, accentIconClass)} aria-hidden="true" />
               Education
             </span>
-            <span className={cn("hidden sm:inline-flex", badgeClass)}>
-              {activeItem.levelLabel || activeItem.level || "Academic"}
-            </span>
+            <TileCategoryTag label={activeItem.levelLabel || activeItem.level || "Academic"} />
           </div>
 
           {/* Desktop Controls */}
@@ -307,7 +303,7 @@ export function EducationTile({
                 <p className="mt-1.5 text-[11px] font-mono text-white/40 tracking-wide">{activeItem.date}</p>
               </div>
 
-              <div className="mt-auto pt-2.5 flex items-center justify-between gap-1.5 border-t border-white/5 select-none shrink-0">
+              <div className="mt-auto pt-2 flex items-center justify-between gap-1.5 border-t border-white/5 select-none shrink-0">
                 {/* Left: glyphs */}
                 <div className="flex items-center gap-1.5">
                   <div className="md:hidden">{renderMobileActionIndicator(isDeep)}</div>
@@ -346,7 +342,7 @@ export function EducationTile({
                   </div>
                 </div>
                 {/* Right: View Details */}
-                <span className="hidden md:inline-block text-[10px] font-mono text-white/40 group-hover:text-mode-accent-bright opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap">
+                <span className="hidden md:inline-block text-[10px] font-mono text-white/40 group-hover:text-mode-accent-bright opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 pointer-events-none whitespace-nowrap">
                   View Details →
                 </span>
                 <span className="whitespace-nowrap text-[9px] font-mono text-white/45 md:hidden">View Details</span>
@@ -365,6 +361,7 @@ export function EducationTile({
       index={index}
       href="/education"
       glowColor="blue"
+      className="p-4 sm:p-5 md:p-5"
       isDragging={isDragging}
       sortableProps={sortableProps}
       canDeepDive={true}

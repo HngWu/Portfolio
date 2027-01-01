@@ -420,8 +420,9 @@ describe("Tile Deep Dive Parity Suite", () => {
       const [gradCapIcon, labelText] = React.Children.toArray(labelSpan.props.children) as React.ReactElement<any>[]
       expect(labelText).toBe("Education")
       expect(gradCapIcon.props.className).toContain("text-mode-accent-bright")
-      expect(badgeSpan.props.className).toContain("text-mode-accent-bright")
-      expect(badgeSpan.props.className).toContain("bg-mode-accent/10")
+      const badgeHtml = renderToStaticMarkup(badgeSpan)
+      expect(badgeHtml).toContain("text-mode-accent-bright")
+      expect(badgeHtml).toContain("bg-mode-accent/")
 
       // Controls (hex tab indicators replaced legacy 01/04 text counter)
       const [buttonsWrapper] = React.Children.toArray(controlsGroup.props.children) as React.ReactElement<any>[]
@@ -433,7 +434,7 @@ describe("Tile Deep Dive Parity Suite", () => {
       expect(typeof nextBtn.props.onClick).toBe("function")
 
       // 2. Active Card Body: Institution (font-mono tracking-tight font-bold), Degree, and Date
-      expect(html).toContain("font-mono tracking-tight font-bold text-xl sm:text-xl md:text-2xl text-white/90 mb-1 line-clamp-2 leading-tight")
+      expect(html).toContain("font-mono tracking-tight font-bold text-xl sm:text-xl md:text-2xl text-white/90 mb-0.5 line-clamp-2 leading-tight")
       expect(html).toContain("National University of Singapore")
       expect(html).toContain("Bachelor of Computing in Computer Science")
       expect(html).toContain("Aug 2028 - Aug 2032")

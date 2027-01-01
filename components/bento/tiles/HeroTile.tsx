@@ -188,11 +188,11 @@ export function HeroTile({ id, size, index = 0, content, isDragging, sortablePro
             <h1 
               ref={deepMarkRef}
               title={mark}
-              className="relative z-10 text-[21px] xs:text-2xl sm:text-3xl md:text-3xl lg:text-4xl font-mono tracking-tight font-bold leading-[1.2] text-white/90 min-h-[2.4em] whitespace-pre-line select-none"
+              className="relative z-10 text-[23px] xs:text-[26px] sm:text-[32px] md:text-[34px] lg:text-[40px] font-mono tracking-tight font-bold leading-[1.2] text-white/90 min-h-[2.4em] whitespace-pre-line select-none"
             >
               {formattedMark}
             </h1>
-            <p className="relative z-10 text-[13px] xs:text-[13.5px] sm:text-sm md:text-base mt-2.5 sm:mt-4 md:mt-6 text-white/60 w-full leading-relaxed">
+            <p className="relative z-10 text-sm xs:text-[15px] sm:text-base md:text-[17px] mt-2.5 sm:mt-4 md:mt-6 text-white/60 w-full leading-relaxed">
               {description}
             </p>
           </div>
@@ -264,11 +264,11 @@ export function HeroTile({ id, size, index = 0, content, isDragging, sortablePro
           <h1 
             ref={markRef}
             title={mark}
-            className="relative z-10 text-2xl xs:text-[26px] sm:text-3xl md:text-3xl lg:text-4xl font-display leading-[1.2] text-white/90 min-h-[2.4em] font-bold tracking-tight whitespace-pre-line select-none"
+            className="relative z-10 text-[26px] xs:text-[28px] sm:text-4xl md:text-4xl lg:text-[42px] font-display leading-[1.2] text-white/90 min-h-[2.4em] font-bold tracking-tight whitespace-pre-line select-none"
           >
             {formattedMark}
           </h1>
-          <p className="relative z-10 text-[13px] xs:text-[13.5px] sm:text-sm md:text-base mt-2.5 sm:mt-4 md:mt-6 text-white/60 w-full leading-relaxed">
+          <p className="relative z-10 text-sm xs:text-[15px] sm:text-base md:text-[17px] mt-2.5 sm:mt-4 md:mt-6 text-white/60 w-full leading-relaxed">
             {description}
           </p>
         </div>
